@@ -32,6 +32,13 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSFaceIDUsageDescription: "Rulyx uses Face ID to protect your accounts and moderation data."
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers:
@@ -42,9 +49,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ajung.RULYX
-        MARKETING_VERSION: "1.0.18"
-        CURRENT_PROJECT_VERSION: "384"
-        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0.19"
+        CURRENT_PROJECT_VERSION: "385"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         APS_ENVIRONMENT: production
       configs:
