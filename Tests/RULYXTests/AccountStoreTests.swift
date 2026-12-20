@@ -193,8 +193,7 @@ final class AccountStoreTests: XCTestCase {
 
         await addTestAccount(store: store, client: client, handle: "alpha.bsky.social")
         await addTestAccount(store: store, client: client, handle: "beta.bsky.social")
-        guard let firstAccount = store.accounts.first(where: { $0.handle == "alpha.bsky.social" }) else { return XCTFail() }
-        guard let secondAccount = store.accounts.first(where: { $0.handle == "beta.bsky.social" }) else { return XCTFail() }
+        guard let firstAccount = store.accounts.first(where: { $0.handle == "alpha.bsky.social" }), let secondAccount = store.accounts.first(where: { $0.handle == "beta.bsky.social" }) else { return XCTFail() }
 
         store.setActiveAccount(secondAccount)
 

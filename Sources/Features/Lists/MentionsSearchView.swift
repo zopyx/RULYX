@@ -105,8 +105,7 @@ struct MentionsSearchView: View {
                         onOpenProfile: { handle in openProfile(handle) },
                         onShowLikes: { showLikesForURI = entry.post.uri },
                         onReportPost: {
-                            guard let activeDID = accountStore.activeAccount?.did else { return }
-                            guard entry.post.author?.did != activeDID else { return }
+                            guard let activeDID = accountStore.activeAccount?.did, entry.post.author?.did != activeDID else { return }
                             likerActions.postToReport = entry
                         },
                         onBlockAllLikers: { handleBlockAllLikers(postURI: entry.post.uri) },
@@ -335,8 +334,8 @@ struct MentionsSearchView: View {
             }
         } else {
             Task {
-                guard let targets = await fetchLikerTargets(for: postURI) else { return }
-                guard let account = accountStore.activeAccount,
+                guard let targets = await fetchLikerTargets(for: postURI),
+                      let account = accountStore.activeAccount,
                       let appPassword = accountStore.appPassword(for: account) else { return }
                 addLikers(targets, to: list, account: account, appPassword: appPassword)
             }
@@ -372,8 +371,8 @@ struct MentionsSearchView: View {
 
     private func blockLikers(_ targets: [PendingLikerTarget]) {
         guard let account = accountStore.activeAccount,
-              let appPassword = accountStore.appPassword(for: account) else { return }
-        guard !targets.isEmpty else { return }
+              let appPassword = accountStore.appPassword(for: account),
+              !targets.isEmpty else { return }
         resetPendingLikerTargets()
         batchOperationConfig = BatchOperationConfig(
             targets: targets,
@@ -392,8 +391,7 @@ struct MentionsSearchView: View {
     private func collectPendingLikerTargets(from likes: [LikeItem]) -> [PendingLikerTarget] {
         var seenDIDs = Set<String>()
         return likes.compactMap { like in
-            guard let did = like.actor.did, !did.isEmpty else { return nil }
-            guard seenDIDs.insert(did).inserted else { return nil }
+            guard let did = like.actor.did, !did.isEmpty, seenDIDs.insert(did).inserted else { return nil }
             return PendingLikerTarget(
                 did: did,
                 handle: like.actor.handle
@@ -464,8 +462,8 @@ struct MentionsSearchView: View {
 
     private func loadMore() async {
         guard let account = searchAccount,
-              let appPassword = accountStore.appPassword(for: account) else { return }
-        guard loadMoreTask == nil else { return }
+              let appPassword = accountStore.appPassword(for: account),
+              loadMoreTask == nil else { return }
         let task = Task {
             await viewModel.loadMore(account: account, appPassword: appPassword, using: container.liveClient)
         }

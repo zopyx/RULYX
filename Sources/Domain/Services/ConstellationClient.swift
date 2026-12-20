@@ -75,11 +75,11 @@ final class ConstellationClient {
         let cacheURL = "constellation/listed-on/\(actorDID)"
         var staleFallback: ConstellationListedOnCache?
         if let cached = await BlueskyAPICache.shared.read(
-            scope: .shared,
-            url: cacheURL,
-            maxAge: cacheMaxAge
-        ),
-            let payload = try? JSONDecoder().decode(ConstellationListedOnCache.self, from: cached.data)
+               scope: .shared,
+               url: cacheURL,
+               maxAge: cacheMaxAge
+           ),
+           let payload = try? JSONDecoder().decode(ConstellationListedOnCache.self, from: cached.data)
         {
             if !cached.isStale {
                 AppLogger.performance.debug("Constellation listed-on cache HIT for \(actorDID) (\(payload.lists.count) lists)")
@@ -129,11 +129,11 @@ final class ConstellationClient {
         let cacheURL = "constellation/listed-on-memberships/\(actorDID)"
         var staleFallback: ConstellationListedOnMembershipCache?
         if let cached = await BlueskyAPICache.shared.read(
-            scope: .shared,
-            url: cacheURL,
-            maxAge: cacheMaxAge
-        ),
-            let payload = try? JSONDecoder().decode(ConstellationListedOnMembershipCache.self, from: cached.data)
+               scope: .shared,
+               url: cacheURL,
+               maxAge: cacheMaxAge
+           ),
+           let payload = try? JSONDecoder().decode(ConstellationListedOnMembershipCache.self, from: cached.data)
         {
             if !cached.isStale {
                 AppLogger.performance.debug("Constellation listed-on memberships cache HIT for \(actorDID) (\(payload.memberships.count))")
@@ -270,11 +270,11 @@ final class ConstellationClient {
                 let cacheURL = "constellation/blocked-by/\(actorDID)"
                 var staleFallback: ConstellationBlockerCache?
                 if let cached = await BlueskyAPICache.shared.read(
-                    scope: .shared,
-                    url: cacheURL,
-                    maxAge: cacheMaxAge
-                ),
-                    let payload = try? JSONDecoder().decode(ConstellationBlockerCache.self, from: cached.data)
+                       scope: .shared,
+                       url: cacheURL,
+                       maxAge: cacheMaxAge
+                   ),
+                   let payload = try? JSONDecoder().decode(ConstellationBlockerCache.self, from: cached.data)
                 {
                     if !cached.isStale {
                         AppLogger.performance.debug("Constellation cache HIT for \(actorDID) (\(payload.entries.count) entries)")
@@ -451,11 +451,11 @@ final class ConstellationClient {
         var misses: [String] = []
         for did in dids {
             if let cached = await BlueskyAPICache.shared.read(
-                scope: .shared,
-                url: profileCacheURL(for: did),
-                maxAge: BlueskyAPICache.DefaultTTL.profile
-            ),
-                let actor = try? JSONDecoder().decode(BlueskyActor.self, from: cached.data)
+                   scope: .shared,
+                   url: profileCacheURL(for: did),
+                   maxAge: BlueskyAPICache.DefaultTTL.profile
+               ),
+               let actor = try? JSONDecoder().decode(BlueskyActor.self, from: cached.data)
             {
                 resolved.append(actor)
             } else {

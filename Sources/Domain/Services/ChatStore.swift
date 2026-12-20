@@ -65,6 +65,13 @@ final class ChatStore: ObservableObject {
     private(set) var currentAccountDID: String?
     /// The task responsible for dismissing transient status text.
     private var statusDismissTask: Task<Void, Never>?
+    /// Identifies the status prompt currently on screen, so an older async flow can only end the
+    /// prompt it started — never one a newer rebuild has since put up.
+    private var statusToken = UUID()
+    /// Upper bound for a sticky prompt. A stalled chat request must not pin the banner forever:
+    /// the load keeps running in the background and polling retries on its own.
+    /// Internal so tests can shorten it instead of waiting 15 s.
+    static var statusPromptTimeout: Duration = .seconds(15)
     /// Tokens representing currently visible chat UI views (list or detail).
     /// When non-empty, the event-log poll runs at the fast interval.
     private var chatVisibleTokens: Set<String> = []
@@ -117,8 +124,10 @@ final class ChatStore: ObservableObject {
 
         resetConversationState(isLoading: account != nil)
 
+        var promptToken: UUID?
+
         if showPrompts, clearCaches {
-            setStatusMessage("Caches Cleared", autoDismiss: false)
+            promptToken = setStatusMessage("Caches Cleared", autoDismiss: false)
         }
 
         guard let account else {
@@ -130,16 +139,29 @@ final class ChatStore: ObservableObject {
 
         if showPrompts {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
-            guard !Task.isCancelled else { return }
-            guard context.map(isCurrentContext) ?? false else { return }
-            setStatusMessage("Reloading for \(account.handle)", autoDismiss: false)
+            guard !Task.isCancelled, context.map(isCurrentContext) ?? false else { return }
+            let token = setStatusMessage("Reloading for \(account.handle)", autoDismiss: false)
+            promptToken = token
+            scheduleStatusTimeout(for: token)
         }
 
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else {
+            if let promptToken {
+                dismissStatus(promptToken)
+            }
+            return
+        }
+        let loadStartedAt = Date()
         await loadConvos()
+        AppLogger.persistence.info(
+            "Chat rebuild finished for \(account.handle, privacy: .private) in \(Date().timeIntervalSince(loadStartedAt), privacy: .public)s; error=\(self.error?.localizedDescription ?? "none", privacy: .public)"
+        )
 
-        if showPrompts, context.map(isCurrentContext) ?? false {
-            setStatusMessage("Reloading for \(account.handle)", autoDismiss: true)
+        // Always end the prompt this flow started — success, error or a superseded context alike.
+        // Previously the dismissal was skipped when the context changed mid-load, which left
+        // "Reloading for …" on screen until the next account switch.
+        if let promptToken {
+            dismissStatus(promptToken)
         }
     }
 
@@ -230,8 +252,7 @@ final class ChatStore: ObservableObject {
 
     /// Loads older (paginated) messages for a conversation. Deduplicates against existing messages.
     func loadMoreMessages(convoId: String) async {
-        guard let account = activeAccount, let context = activeContext, let cursor = messageCursors[convoId], cursor != "" else { return }
-        guard hasMoreMessages[convoId] != false else { return }
+        guard let account = activeAccount, let context = activeContext, let cursor = messageCursors[convoId], cursor != "", hasMoreMessages[convoId] != false else { return }
         isLoadingMoreMessages = true
         do {
             let result = try await chatService.getMessages(convoId: convoId, cursor: cursor, limit: 50, account: account, appPassword: activeAppPassword)
@@ -330,11 +351,9 @@ final class ChatStore: ObservableObject {
         } catch {
             guard isCurrentContext(context) else { return }
             var updated = messages[convoId] ?? []
-            if let pendingIndex = updated.firstIndex(where: { idForMessage($0) == pendingId }) {
-                if case var .message(m) = updated[pendingIndex] {
-                    m = ChatMessage(id: pendingId, rev: "failed", text: m.text, senderDID: m.senderDID, sentAt: m.sentAt, reactions: m.reactions)
-                    updated[pendingIndex] = .message(m)
-                }
+            if let pendingIndex = updated.firstIndex(where: { idForMessage($0) == pendingId }), case var .message(m) = updated[pendingIndex] {
+                m = ChatMessage(id: pendingId, rev: "failed", text: m.text, senderDID: m.senderDID, sentAt: m.sentAt, reactions: m.reactions)
+                updated[pendingIndex] = .message(m)
             }
             messages[convoId] = updated
             self.error = error
@@ -652,8 +671,7 @@ final class ChatStore: ObservableObject {
         // message detail view.
         if needsReload || !actions.isEmpty {
             try await Task.sleep(nanoseconds: 500_000_000)
-            guard isCurrentContext(context) else { return }
-            guard let account = activeAccount else { return }
+            guard isCurrentContext(context), let account = activeAccount else { return }
             let result = try await chatService.listConvos(account: account, appPassword: activeAppPassword, status: nil, cursor: nil)
             guard isCurrentContext(context) else { return }
             conversations = result.conversations.sorted { $0.lastMessageAt > $1.lastMessageAt }
@@ -739,17 +757,45 @@ final class ChatStore: ObservableObject {
         }
     }
 
-    private func setStatusMessage(_ message: String, autoDismiss: Bool) {
+    @discardableResult
+    private func setStatusMessage(_ message: String, autoDismiss: Bool) -> UUID {
         statusDismissTask?.cancel()
+        statusDismissTask = nil
+        let token = UUID()
+        statusToken = token
         statusMessage = message
         AppLogger.persistence.info("Chat status prompt: \(message, privacy: .public)")
 
-        guard autoDismiss else { return }
+        guard autoDismiss else { return token }
+        scheduleStatusDismissal(for: token)
+        return token
+    }
+
+    /// Ends the prompt identified by `token` after the usual 2 s. A token that no longer matches
+    /// the on-screen prompt is ignored, so a newer rebuild keeps its own message.
+    private func dismissStatus(_ token: UUID) {
+        guard statusToken == token, statusMessage != nil else { return }
+        scheduleStatusDismissal(for: token)
+    }
+
+    private func scheduleStatusDismissal(for token: UUID) {
+        statusDismissTask?.cancel()
         statusDismissTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, self?.statusToken == token else { return }
             self?.statusMessage = nil
             self?.statusDismissTask = nil
+        }
+    }
+
+    /// Guarantees a sticky prompt cannot outlive a stalled network call: after
+    /// `statusPromptTimeout` the banner steps aside even though the request is still in flight.
+    private func scheduleStatusTimeout(for token: UUID) {
+        AppLogger.persistence.info("Chat prompt watchdog armed for \(Self.statusPromptTimeout, privacy: .public)")
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.statusPromptTimeout)
+            guard !Task.isCancelled else { return }
+            self?.dismissStatus(token)
         }
     }
 

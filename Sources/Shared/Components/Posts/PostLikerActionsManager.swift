@@ -94,8 +94,7 @@ class PostLikerActionsManager: ObservableObject {
             }
         } else {
             Task {
-                guard let targets = await fetchLikerTargets(for: postURI, using: blueskyClient, fetchAccount: fetchAccount, fetchPassword: fetchPassword) else { return }
-                guard !targets.isEmpty else { return }
+                guard let targets = await fetchLikerTargets(for: postURI, using: blueskyClient, fetchAccount: fetchAccount, fetchPassword: fetchPassword), !targets.isEmpty else { return }
                 batchOperationConfig = BatchOperationConfig(
                     targets: targets,
                     mode: .addToList(list: list, account: activeAccount, appPassword: activePassword)
@@ -204,8 +203,7 @@ class PostLikerActionsManager: ObservableObject {
     private func collectPendingLikerTargets(from likes: [LikeItem]) -> [PendingLikerTarget] {
         var seenDIDs = Set<String>()
         return likes.compactMap { like in
-            guard let did = like.actor.did, !did.isEmpty else { return nil }
-            guard seenDIDs.insert(did).inserted else { return nil }
+            guard let did = like.actor.did, !did.isEmpty, seenDIDs.insert(did).inserted else { return nil }
             return PendingLikerTarget(
                 did: did,
                 handle: like.actor.handle

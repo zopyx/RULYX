@@ -319,8 +319,8 @@ struct MediaBrowserView: View {
 
     private func loadMore() async {
         guard let account = searchAccount ?? accountStore.activeAccount,
-              let appPassword = accountStore.appPassword(for: account) else { return }
-        guard loadMoreTask == nil else { return }
+              let appPassword = accountStore.appPassword(for: account),
+              loadMoreTask == nil else { return }
         let task = Task {
             await viewModel.loadMore(account: account, appPassword: appPassword, using: container.liveClient)
         }

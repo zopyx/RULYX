@@ -91,6 +91,42 @@ final class ChatStoreTests: XCTestCase {
         XCTAssertEqual(store.conversations.map(\.id), ["second-account"])
     }
 
+    /// The reload prompt is a transient banner: once the conversation list has loaded it must
+    /// disappear on its own. It used to stay on screen until the next account switch, which made
+    /// the first launch look stuck on "Reloading for …".
+    func testReloadPromptIsDismissedAfterTheLoadFinishes() async throws {
+        let secondAccount = AppAccount(handle: "second.bsky.social", did: "did:plc:second")
+        service.convosResultsByHandle = [
+            secondAccount.handle: PagedConvos(conversations: [makeConvo(id: "second-account")], cursor: nil),
+        ]
+
+        await store.rebuildConversations(for: secondAccount, appPassword: "password", clearCaches: true, showPrompts: true)
+
+        XCTAssertEqual(store.statusMessage, "Reloading for second.bsky.social")
+        try await Task.sleep(for: .seconds(2.5))
+        XCTAssertNil(store.statusMessage, "the reload prompt must not outlive the load it describes")
+    }
+
+    /// A stalled chat request must not pin the banner: the load keeps running, the prompt steps
+    /// aside after `statusPromptTimeout`.
+    func testReloadPromptStepsAsideWhenTheLoadStalls() async throws {
+        ChatStore.statusPromptTimeout = .milliseconds(50)
+        defer { ChatStore.statusPromptTimeout = .seconds(15) }
+        service.listConvosDelayNanos = 60_000_000_000
+
+        let slowAccount = AppAccount(handle: "slow.bsky.social", did: "did:plc:slow")
+        let rebuild = Task { await store.rebuildConversations(for: slowAccount, appPassword: "password", clearCaches: true, showPrompts: true) }
+
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertEqual(store.statusMessage, "Reloading for slow.bsky.social", "the prompt should be visible while loading")
+
+        try await Task.sleep(for: .seconds(2.5))
+        XCTAssertNil(store.statusMessage, "a stalled load must not keep the reload prompt on screen")
+
+        rebuild.cancel()
+        _ = await rebuild.value
+    }
+
     // MARK: - Conversations
 
     func testLoadConvosPopulates() async {

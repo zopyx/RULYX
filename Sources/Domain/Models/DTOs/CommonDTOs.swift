@@ -39,6 +39,17 @@ struct PutRecordRequest<Record: Encodable>: Encodable {
     let collection: String
     let rkey: String
     let record: Record
+    /// Optional compare-and-swap guard: the write only succeeds while the stored
+    /// record still has this CID, otherwise the PDS rejects it with `InvalidSwap`.
+    var swapRecord: String?
+}
+
+/// Response from `com.atproto.repo.getRecord` with the record value kept as raw
+/// JSON so unknown or untouched fields survive an in-place rewrite.
+struct GetRawRecordResponse: Decodable {
+    let uri: String
+    let cid: String
+    let value: [String: JSONValue]
 }
 
 /// The record value for a list item (member) in a list.

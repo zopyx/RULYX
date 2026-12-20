@@ -26,6 +26,9 @@ struct FeedTimelineView: View {
     @State private var showMuteConfirmation = false
     @State private var postToDelete: RichFeedEntry?
     @State private var editPostEntry: RichFeedEntry?
+    @State private var immediateEditEntry: RichFeedEntry?
+    /// UserDefaults key `"showBetaFeatures"`: gates beta features such as "Immediate edit".
+    @AppStorage("showBetaFeatures") private var showBetaFeatures = false
     @State private var profileToShow: BlueskyActor?
     @State private var postToShare: RichFeedEntry?
     @EnvironmentObject private var localizationManager: LocalizationManager
@@ -138,6 +141,20 @@ struct FeedTimelineView: View {
                     appPassword: appPassword,
                     onComplete: { refreshAfterAction() },
                     editPost: entry
+                ))
+                .environmentObject(accountStore)
+            }
+        }
+        .sheet(item: $immediateEditEntry) { entry in
+            if let account = accountStore.activeAccount,
+               let appPassword = accountStore.appPassword(for: account)
+            {
+                ComposePostView(viewModel: ComposePostViewModel(
+                    blueskyClient: container.liveClient,
+                    account: account,
+                    appPassword: appPassword,
+                    onComplete: { refreshAfterAction() },
+                    immediateEditPost: entry
                 ))
                 .environmentObject(accountStore)
             }
@@ -299,6 +316,12 @@ struct FeedTimelineView: View {
 
     private func postRowView(for entry: RichFeedEntry) -> some View {
         let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let immediateEdit = makeImmediateEditMenuState(
+            post: entry.post,
+            isOwnPost: isOwnPost(entry),
+            betaEnabled: showBetaFeatures,
+            onOpen: { immediateEditEntry = entry }
+        )
         let postCallbacks = PostRowCallbacks(
             onTapThread: { navigationPath.append(TimelineRoute.thread(postURI: entry.post.uri)) },
             onTapImage: { index in
@@ -323,6 +346,9 @@ struct FeedTimelineView: View {
             onTranslate: { translateText(entry.post.safeRecord.text ?? "") },
             onDeletePost: isOwnPost(entry) ? { postToDelete = entry } : nil,
             onEditPost: isOwnPost(entry) ? { editPostEntry = entry } : nil,
+            onImmediateEditPost: immediateEdit.onOpen,
+            immediateEditTimeRemaining: immediateEdit.remaining,
+            isImmediateEditExpired: immediateEdit.isExpired,
             onReportPost: isOwnPost(entry) ? nil : { likerActions.postToReport = entry },
             onBlockAllLikers: {
                 guard let account = accountStore.activeAccount,
@@ -468,8 +494,8 @@ struct FeedTimelineView: View {
 
     private func loadMore() async {
         guard let account = accountStore.activeAccount,
-              let appPassword = accountStore.appPassword(for: account) else { return }
-        guard loadMoreTask == nil else { return }
+              let appPassword = accountStore.appPassword(for: account),
+              loadMoreTask == nil else { return }
         let task = Task {
             await viewModel.loadMore(account: account, appPassword: appPassword, using: container.liveClient)
         }

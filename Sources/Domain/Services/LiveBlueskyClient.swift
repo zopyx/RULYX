@@ -187,18 +187,16 @@ class LiveBlueskyClient: ObservableObject,
         let scope = BlueskyAPICache.Scope.account(account.cacheIdentity)
         if !forceRefresh {
             let cacheURL = "app.bsky.graph.getLists"
-            if let cached = await BlueskyAPICache.shared.read(scope: scope, url: cacheURL, maxAge: BlueskyAPICache.DefaultTTL.list) {
-                if let lists = try? JSONDecoder().decode([BlueskyList].self, from: cached.data) {
-                    if !cached.isStale {
-                        return lists
-                    }
-                    // Stale: return cached but fire background refresh (strong capture — self is long-lived singleton;
-                    // weak would silently drop refresh if LiveBlueskyClient were deallocated, leaving stale forever).
-                    Task { [self] in
-                        _ = try? await fetchListsNetwork(account: account, appPassword: appPassword)
-                    }
+            if let cached = await BlueskyAPICache.shared.read(scope: scope, url: cacheURL, maxAge: BlueskyAPICache.DefaultTTL.list), let lists = try? JSONDecoder().decode([BlueskyList].self, from: cached.data) {
+                if !cached.isStale {
                     return lists
                 }
+                // Stale: return cached but fire background refresh (strong capture — self is long-lived singleton;
+                // weak would silently drop refresh if LiveBlueskyClient were deallocated, leaving stale forever).
+                Task { [self] in
+                    _ = try? await fetchListsNetwork(account: account, appPassword: appPassword)
+                }
+                return lists
             }
         }
 
@@ -2425,6 +2423,140 @@ class LiveBlueskyClient: ObservableObject,
                 hostURL: authSession.pdsURL
             )
         }
+    }
+
+    // MARK: - Post Editing (Immediate Edit)
+
+    /// Edits an existing `app.bsky.feed.post` record in place via
+    /// `com.atproto.repo.putRecord`, keeping the same URI and rkey.
+    ///
+    /// Bluesky's AppView accepts at most one edit per post within five minutes
+    /// of indexing, and only when nothing but text, facets, languages and image
+    /// alt texts changed. The PDS itself accepts any write, so this reads the
+    /// record as the PDS has it, touches only those fields (everything else —
+    /// `createdAt`, reply refs, blob refs, langs, labels, unknown fields —
+    /// survives verbatim), writes it back guarded by `swapRecord`, and then
+    /// waits until the AppView serves the new CID before reporting success.
+    func editPostInPlace(
+        recordURI: String,
+        text: String,
+        altTexts: [String]? = nil,
+        expectedCID: String? = nil,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> CreateRecordResponse {
+        let components = try parseATURI(recordURI)
+        let response: CreateRecordResponse = try await sessionService.performAuthenticatedRequest(
+            account: account,
+            appPassword: appPassword
+        ) { authSession in
+            let current: GetRawRecordResponse = try await requestExecutor.send(
+                path: "com.atproto.repo.getRecord",
+                method: "GET",
+                queryItems: [
+                    URLQueryItem(name: "repo", value: components.repo),
+                    URLQueryItem(name: "collection", value: components.collection),
+                    URLQueryItem(name: "rkey", value: components.rkey),
+                ],
+                accessToken: authSession.accessJWT,
+                hostURL: authSession.pdsURL
+            )
+            if let expectedCID, current.cid != expectedCID {
+                throw PostEditError.changedElsewhere
+            }
+
+            var record = current.value
+            let previousText = record["text"]?.stringValue
+            record["text"] = .string(text)
+            if previousText != text {
+                // Facet byte ranges point into the old text, and the app does
+                // not build facets itself, so they cannot be recomputed here.
+                // Stale ranges would make the AppView reject the edit.
+                record["facets"] = nil
+            }
+            if let altTexts, let embed = record["embed"] {
+                record["embed"] = Self.setImageAltTexts(altTexts, in: embed)
+            }
+
+            let body = PutRecordRequest(
+                repo: components.repo,
+                collection: components.collection,
+                rkey: components.rkey,
+                record: record,
+                swapRecord: current.cid
+            )
+            do {
+                return try await requestExecutor.send(
+                    path: "com.atproto.repo.putRecord",
+                    method: "POST",
+                    queryItems: [],
+                    body: body,
+                    accessToken: authSession.accessJWT,
+                    hostURL: authSession.pdsURL
+                )
+            } catch let error as BlueskyAPIError {
+                if case let .server(message) = error, message.contains("InvalidSwap") {
+                    throw PostEditError.changedElsewhere
+                }
+                throw error
+            }
+        }
+
+        // The PDS stores any edit; only the AppView enforces the one-edit /
+        // five-minute / text-only rules, and it drops rejected edits silently.
+        // Confirm the AppView serves the new CID before calling the edit done.
+        if await !confirmPostCid(uri: recordURI, cid: response.cid, account: account, appPassword: appPassword) {
+            throw PostEditError.notConfirmed
+        }
+        return response
+    }
+
+    /// Polls `app.bsky.feed.getPosts` until the AppView returns `cid` for `uri`,
+    /// matching the official client's 15-second confirmation budget.
+    private func confirmPostCid(uri: String, cid: String, account: AppAccount, appPassword: String?) async -> Bool {
+        for attempt in 0 ..< 15 {
+            if attempt > 0 {
+                try? await Task.sleep(for: .seconds(1))
+            }
+            if Task.isCancelled { return false }
+            let posts: [RichPost]? = try? await sessionService.performAuthenticatedRequest(
+                account: account,
+                appPassword: appPassword
+            ) { authSession in
+                let response: GetPostsResponse = try await requestExecutor.send(
+                    path: "app.bsky.feed.getPosts",
+                    method: "GET",
+                    queryItems: [URLQueryItem(name: "uris", value: uri)],
+                    accessToken: authSession.accessJWT,
+                    hostURL: authSession.pdsURL
+                )
+                return response.posts
+            }
+            if posts?.first?.cid == cid {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Rewrites the `alt` field of every image in an images embed (including the
+    /// media half of a record-with-media embed), leaving all other fields intact.
+    /// Leaves the embed untouched when the count of alt texts does not match the
+    /// number of images.
+    nonisolated static func setImageAltTexts(_ altTexts: [String], in embed: JSONValue) -> JSONValue {
+        guard var object = embed.objectValue else { return embed }
+        if object["$type"]?.stringValue == "app.bsky.embed.recordWithMedia", let media = object["media"] {
+            object["media"] = setImageAltTexts(altTexts, in: media)
+            return .object(object)
+        }
+        guard var images = object["images"]?.arrayValue, images.count == altTexts.count else { return embed }
+        for index in images.indices {
+            guard var image = images[index].objectValue else { continue }
+            image["alt"] = .string(altTexts[index])
+            images[index] = .object(image)
+        }
+        object["images"] = .array(images)
+        return .object(object)
     }
 
     // MARK: - Search Posts

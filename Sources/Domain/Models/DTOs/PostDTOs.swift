@@ -112,6 +112,8 @@ struct ThreadPostNode: Decodable {
     let repostCount: Int?
     let likeCount: Int?
     let indexedAt: String?
+    /// Present only when the AppView accepted an in-place edit for this post.
+    var editedAt: String? = nil
     let isBlocked: Bool
     let isNotFound: Bool
 
@@ -142,6 +144,7 @@ struct ThreadPostNode: Decodable {
         repostCount: Int? = nil,
         likeCount: Int? = nil,
         indexedAt: String? = nil,
+        editedAt: String? = nil,
         isBlocked: Bool = false,
         isNotFound: Bool = false
     ) {
@@ -155,13 +158,14 @@ struct ThreadPostNode: Decodable {
         self.repostCount = repostCount
         self.likeCount = likeCount
         self.indexedAt = indexedAt
+        self.editedAt = editedAt
         self.isBlocked = isBlocked
         self.isNotFound = isNotFound
     }
 
     enum CodingKeys: String, CodingKey {
         case uri, cid, author, record, embed, viewer
-        case replyCount, repostCount, likeCount, indexedAt
+        case replyCount, repostCount, likeCount, indexedAt, editedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -176,6 +180,7 @@ struct ThreadPostNode: Decodable {
         repostCount = try container.decodeIfPresent(Int.self, forKey: .repostCount)
         likeCount = try container.decodeIfPresent(Int.self, forKey: .likeCount)
         indexedAt = try container.decodeIfPresent(String.self, forKey: .indexedAt)
+        editedAt = try container.decodeIfPresent(String.self, forKey: .editedAt)
         isBlocked = false
         isNotFound = false
     }

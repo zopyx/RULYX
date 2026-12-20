@@ -138,9 +138,9 @@ final class BlueskyListTests: XCTestCase {
     }
 
     func testDecodingFromJSON() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "at://list/1", "name": "Mod List", "description": "Desc", "memberCount": 5, "kind": "moderation"}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let list = try JSONDecoder().decode(BlueskyList.self, from: json)
         XCTAssertEqual(list.name, "Mod List")
         XCTAssertEqual(list.kind, .moderation)
@@ -209,9 +209,9 @@ final class BlueskyProfileTests: XCTestCase {
     }
 
     func testDecodingFromJSON() throws {
-        let json = """
+        let json = try XCTUnwrap("""
         {"id": "did:plc:p", "did": "did:plc:p", "handle": "user.bsky.social", "labels": ["bad-actor"]}
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         let profile = try JSONDecoder().decode(BlueskyProfile.self, from: json)
         XCTAssertEqual(profile.handle, "user.bsky.social")
         XCTAssertEqual(profile.labels, ["bad-actor"])

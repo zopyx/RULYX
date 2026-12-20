@@ -421,8 +421,7 @@ final class AccountStore: ObservableObject, AccountStoreProtocol {
     /// Downstream (reacting to the `activeAccountID` change): ChatStore rebuild,
     /// timeline/notification/list view models (refetch).
     func switchAccount(to account: AppAccount, using client: LiveBlueskyClient) async {
-        guard accounts.contains(account) else { return }
-        guard account.id != activeAccountID else { return } // no-op if already active
+        guard accounts.contains(account), account.id != activeAccountID else { return } // no-op if already active
         AppLogger.persistence.info("Account switch requested for \(account.handle, privacy: .private)")
         // Track the previous account before switching
         previousActiveAccountID = activeAccountID

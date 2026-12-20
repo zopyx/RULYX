@@ -191,6 +191,46 @@ final class RULYXUITests: XCTestCase {
         _ = hasManageButton
     }
 
+    /// First-launch bootstrap: with no saved accounts the Accounts tab must still open, because
+    /// the Add Account form lives there and nothing else in the app leads to it.
+    ///
+    /// Launches without `--uitesting` on purpose: that path injects preview accounts, and the
+    /// bug only shows when the account list is empty. `-UITestFreshAccounts` clears whatever a
+    /// previous test wrote into the app container, so this really is the install-with-nothing-
+    /// configured state.
+    func testAccountsTabReachableWithoutAccounts() {
+        let freshApp = XCUIApplication()
+        freshApp.launchArguments = [
+            "-UITestFreshAccounts", "-hasSeenOnboarding", "YES", "-hasSplashed", "YES",
+        ]
+        #if targetEnvironment(simulator)
+            freshApp.launchArguments += ["-AppleLanguages", "(en)"]
+            freshApp.launchArguments += ["-AppleLocale", "en_US"]
+        #endif
+        freshApp.launch()
+
+        let accountsTab = freshApp.buttons["tab-accounts"]
+        XCTAssertTrue(
+            accountsTab.waitForExistence(timeout: 15),
+            "Accounts tab slot should exist on a fresh install, got: \(freshApp.debugDescription)"
+        )
+        accountsTab.tap()
+
+        XCTAssertTrue(
+            freshApp.buttons["account-add-first"].waitForExistence(timeout: 5),
+            "Tapping the Accounts tab without accounts must open the Accounts screen with its Add Account button, got: \(freshApp.debugDescription)"
+        )
+
+        // The empty state's own button must reach the credential form — that form is the only way
+        // to configure a first account.
+        freshApp.buttons["account-add-first"].tap()
+        XCTAssertTrue(
+            freshApp.textFields.firstMatch.waitForExistence(timeout: 5),
+            "Add Account must present the handle field on a fresh install, got: \(freshApp.debugDescription)"
+        )
+        XCTAssertTrue(freshApp.secureTextFields.firstMatch.exists, "Add Account must present the app-password field")
+    }
+
     // MARK: - Moderation Flow
 
     /// Navigates to the Moderation tab (default tab) and verifies

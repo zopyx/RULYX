@@ -47,6 +47,20 @@ protocol BlueskyPostServicing: Sendable {
         appPassword: String?
     ) async throws -> EmptyResponse
 
+    /// Edit an existing post record in place (`putRecord` on the same rkey) —
+    /// Bluesky's immediate edit. Only the text and, optionally, the image alt
+    /// texts change; everything else in the record is preserved. The edit is
+    /// confirmed against the AppView before returning, because the AppView
+    /// enforces the one-edit / five-minute rules and drops rejected edits.
+    func editPostInPlace(
+        recordURI: String,
+        text: String,
+        altTexts: [String]?,
+        expectedCID: String?,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> CreateRecordResponse
+
     /// Fetch posts by URIs.
     func fetchPosts(uris: [String]) async throws -> [RichPost]
 

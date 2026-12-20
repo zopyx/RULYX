@@ -81,6 +81,16 @@ final class AppDependencies: ObservableObject {
             }
         }
 
+        // -UITestFreshAccounts clears the persisted account list and selection so a UI test can
+        // exercise the first-launch bootstrap (no accounts configured) on a simulator whose app
+        // container was already written to by earlier runs. Test-only; no effect on real launches.
+        if CommandLine.arguments.contains("-UITestFreshAccounts") {
+            UserDefaults.standard.removeObject(forKey: "bluesky.savedAccounts")
+            UserDefaults.standard.removeObject(forKey: "bluesky.activeAccountID")
+            UserDefaults.standard.removeObject(forKey: "bluesky.preferredSearchAccountID")
+            UserDefaults.standard.removeObject(forKey: "moderation.selectedTab")
+        }
+
         let requestExecutor = BlueskyRequestExecutor()
         let keychain = KeychainService()
         let sessionService = BlueskySessionService(requestExecutor: requestExecutor, keychain: keychain)

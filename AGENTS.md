@@ -3,7 +3,7 @@
 > Report issues: https://github.com/anomalyco/opencode/issues
 
 ## Project Overview
-iOS SwiftUI app for Bluesky moderation (lists, bulk operations, profile inspection, followers/following management, timeline). Targets iOS 17+, runs on iPhone and iPad (adaptive layout via `horizontalSizeClass`). No macOS. Uses xcodegen for project generation.
+iOS SwiftUI app for Bluesky moderation (lists, bulk operations, profile inspection, followers/following management, timeline). Targets iOS 17+, iPhone only (on iPad it runs in iPhone compatibility mode — identical UI, scaled). No macOS. Uses xcodegen for project generation.
 
 ## Build & Test
 ```bash
@@ -99,49 +99,10 @@ iOS tab bars show at most 5 tabs before placing extras in a "More" list, so the 
 - Suppress title (`.navigationTitle("")`) only when the view provides its own visual title via a section header or `.principal` toolbar item
 
 ## Platform Constraints
-- **iPhone + iPad** — TARGETED_DEVICE_FAMILY = "1,2" (runs natively on both, adaptive via `horizontalSizeClass`)
+- **iPhone only** — `TARGETED_DEVICE_FAMILY = "1"`. On iPad the app runs in iPhone compatibility mode (scaled iPhone UI with the system 1x/2x zoom), so there is exactly one layout.
 - **No macOS** — no Mac target, no Mac Catalyst
-- **iPad navigation** — uses `NavigationSplitView` (sidebar + content column) in regular width; falls back to iPhone TabView in compact (Slide Over / 1/3 split)
-- **iPad views** live in `Sources/App/iPad/` and `Sources/Features/*/iPad/` directories
-- **iPhone views** remain untouched — all iPad views are new files; branching happens at `RootView` level via `horizontalSizeClass`
+- **No iPad-specific layout** — do not add `horizontalSizeClass` branching, `NavigationSplitView`, iPad sidebars, iPad keyboard-shortcut menus, multi-window scenes or tablet-only layouts. Every screen must look identical on iPhone and iPad.
 - Do not add `#if os(macOS)` code paths
-
-## iPad Architecture
-
-### Navigation
-- `RootView` checks `horizontalSizeClass`: regular → `iPadRootView()`, compact → existing `TabView`
-- `iPadRootView` uses `NavigationSplitView` with `iPadSidebar` (list) and content column
-- Sidebar sections: Moderation, Search & Profiles, Social (beta-gated), System
-- All 7 original tabs are accessible as sidebar items; content column renders the corresponding view
-- `iPadDashboardView` uses a responsive `LazyVGrid` layout
-
-### Keyboard Shortcuts
-- Defined via `.commands` builder in `RULYXApp.swift` (Mac-style menu bar for iPadOS)
-- Shortcuts: Cmd+L (Lists), Cmd+D (Dashboard), Cmd+F (Search), Cmd+T (Timeline), etc.
-- Navigation via `NotificationCenter.default.post(name: .iPadNavigateTo, object:)`
-
-### Multi-Window
-- `WindowGroup("Profile", for: String.self)` opens standalone profile windows
-- `ProfileWindowView` fetches actor by DID and renders `BlueskyProfileView`
-
-### Files
-| File | Role |
-|------|------|
-| `Sources/App/iPad/iPadRootView.swift` | Root split view, sidebar + content dispatch |
-| `Sources/App/iPad/iPadSidebar.swift` | Sidebar with sectioned lists, beta gating |
-| `Sources/App/iPad/iPadNavigationState.swift` | Selection state for sidebar/columns |
-| `Sources/App/iPad/iPadDashboardView.swift` | Grid dashboard with charts |
-| `Sources/App/iPad/iPadEmptyDetailPlaceholder.swift` | Empty state when no detail selected |
-| `Sources/App/iPad/iPadMentionsSearchWrapper.swift` | Placeholder for mentions search (profile-required) |
-| `Sources/App/iPad/iPadCommandPalette.swift` | Cmd+K quick action palette with fuzzy search |
-| `Sources/App/iPad/iPadDragDrop.swift` | TransferableActor/List + drag source modifier |
-| `Sources/App/iPad/iPadKeyboardShortcuts.swift` | Centralized shortcut registry |
-| `Sources/App/iPad/iPadListsView.swift` | Two-column list browser (content column) |
-| `Sources/App/iPad/iPadListDetailView.swift` | Detail column list member viewer + actions |
-| `Sources/App/iPad/iPadProfileInspector.swift` | Detail column profile card with tabs |
-| `Sources/App/iPad/iPadTimelineView.swift` | Timeline wrapper for iPad content column |
-| `Sources/App/iPad/iPadNotificationsView.swift` | Notifications wrapper for iPad content column |
-| `Sources/App/iPad/iPadChatView.swift` | Chat wrapper for iPad content column |
 
 ## Key Architecture
 - **Services**: `BlueskyRequestExecutor`, `BlueskySessionService`, `BlueskyListService`, `BlueskyProfileService`, `LiveBlueskyClient`
@@ -149,7 +110,6 @@ iOS tab bars show at most 5 tabs before placing extras in a "More" list, so the 
 - **Timeline**: `FeedTimelineViewModel`, `FeedTimelineView`, `FeedPickerView`, `TimelineTab`, `TimelineState`
 - **Views**: SwiftUI with `@EnvironmentObject` injection via `AppDependencies`
 - **Navigation (iPhone)**: `TabView` (7 tabs: Moderation, Timeline, Notifications, Chat, Info, Settings, Accounts) with `NavigationStack` and `.navigationDestination`
-- **Navigation (iPad)**: `NavigationSplitView` with sidebar (all 7 sections as sidebar items) — accessible via root `horizontalSizeClass` branching
 - **DI**: All dependencies created in `AppDependencies` and injected as environment objects
 
 ## Task Documentation Requirement
@@ -226,7 +186,7 @@ Every completed task MUST include an accurate description rendered as a table:
 
 ## Account Switch — State Reset Contract
 
-When the active account changes, **all account-scoped caches are cleared, all account-scoped UI counters reset, and all visible account-scoped data is refetched automatically** — on iPhone AND iPad.
+When the active account changes, **all account-scoped caches are cleared, all account-scoped UI counters reset, and all visible account-scoped data is refetched automatically**.
 
 **Single orchestration point:** `AccountStore.switchAccount(to:using:)`. All switch paths (toolbar menu, double-tap quick-switch, `AccountSwitcherSheet`, `AccountTabView`) MUST go through it — never call `setActiveAccount` from production code.
 
@@ -240,7 +200,7 @@ When the active account changes, **all account-scoped caches are cleared, all ac
 | In-memory | `ThreadCacheService` | `AccountStore.switchAccount` |
 | Counters (synchronous) | `.accountWillSwitch` notification posted in `switchAccount` BEFORE `activeAccountID` changes; observers zero counters immediately, even when their views are alive but not visible | `ListsViewModel.reset()` (blocking/blockedBy/following/followers), `NotificationViewModel.reset()` (unread badge, entries) |
 | Chat | Conversations, messages, cursors, unread badge; refetch via `rebuildConversations` | `RULYXApp.onReceive($activeAccountID)` |
-| View models | Reset synchronously in `.onChange(of: accountStore.activeAccount…)`; refetch via `.task(id: accountStore.activeAccountID)` (or explicit reload) | Lists/Timeline/Notifications/Search/Media/FollowerDiff + iPad views |
+| View models | Reset synchronously in `.onChange(of: accountStore.activeAccount…)`; refetch via `.task(id: accountStore.activeAccountID)` (or explicit reload) | Lists/Timeline/Notifications/Search/Media/FollowerDiff |
 
 **`.accountWillSwitch` contract:** posted synchronously on the main actor inside `switchAccount` (after cache clears, before the ID assignment; `object` = new `AppAccount`). Counter-holding view models subscribe in `init`, reset via `MainActor.assumeIsolated`, and remove the observer in `deinit`. No-op switches (same account) do NOT post.
 
@@ -253,7 +213,7 @@ When the active account changes, **all account-scoped caches are cleared, all ac
 - Media thumbnail caches (`ThumbnailPipeline`, media `URLCache`) — public CDN content, not viewer-relative
 - `HTTPRequestDebugStore` + cache hit/miss metrics — debug tooling; intentionally keeps logs across switches (explicit decision, not an oversight)
 
-**Adding a new account-scoped store:** register its reset either in `AccountStore.switchAccount` (services), via an `.accountWillSwitch` observer (view models holding counters/visible state — see contract above), or via `.onChange(of: accountStore.activeAccountID)` + `.task(id:)` (views). iPad views MUST handle account changes themselves — iPhone `onChange` handlers are not in the iPad view hierarchy.
+**Adding a new account-scoped store:** register its reset either in `AccountStore.switchAccount` (services), via an `.accountWillSwitch` observer (view models holding counters/visible state — see contract above), or via `.onChange(of: accountStore.activeAccountID)` + `.task(id:)` (views).
 
 ## Blocking / Blocked-By List Item Layout
 In `RelationshipsView`, each blocking/blocked-by list item uses this two-row layout:

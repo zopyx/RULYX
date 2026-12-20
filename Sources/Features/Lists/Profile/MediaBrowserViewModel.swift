@@ -449,8 +449,7 @@ final class MediaBrowserViewModel: ObservableObject {
     /// Downloads all selected media items to `directory/handle/` with progress tracking.
     func downloadSelected(to directory: URL, handle: String) async {
         let selected = items.filter { selectedIDs.contains($0.id) }
-        guard !selected.isEmpty else { return }
-        guard !Task.isCancelled else { return }
+        guard !selected.isEmpty, !Task.isCancelled else { return }
 
         isDownloading = true
         downloadSummary = nil

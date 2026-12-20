@@ -25,6 +25,9 @@ struct SettingsView: View {
     /// UserDefaults key `"debugMode"`: enables debug tools (HTTP request debug view, etc.).
     @AppStorage("debugMode") private var debugMode = false
 
+    /// UserDefaults key `"showBetaFeatures"`: reveals beta features such as "Immediate edit".
+    @AppStorage("showBetaFeatures") private var showBetaFeatures = false
+
     /// UserDefaults key `"autoBlockBackEnabled"`: automatically blocks back accounts that block the user.
     @AppStorage("autoBlockBackEnabled") private var autoBlockBackEnabled = true
 
@@ -234,6 +237,14 @@ struct SettingsView: View {
                 // MARK: Internal Section
 
                 Section {
+                    Toggle(isOn: $showBetaFeatures) {
+                        Label {
+                            Text(localizationManager.localized("settings.beta_features"))
+                        } icon: {
+                            Image(systemName: "flask")
+                        }
+                    }
+
                     Toggle(isOn: $debugMode) {
                         Label {
                             Text(localizationManager.localized("settings.debug"))

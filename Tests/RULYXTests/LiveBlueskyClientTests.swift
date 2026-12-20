@@ -42,9 +42,9 @@ final class LiveBlueskyClientTests: XCTestCase {
     }
 
     @MainActor func testFetchPLCAuditLog() async throws {
-        let json = """
+        let json = try XCTUnwrap("""
         [{"did": "did:plc:test", "operation": {"type": "plc_operation", "alsoKnownAs": ["at://handle.bsky.social"]}, "cid": "cid1", "nullified": false, "createdAt": "2024-01-01T00:00:00Z"}]
-        """.data(using: .utf8)!
+        """.data(using: .utf8))
         MockURLProtocol.requestHandler = { request in
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (response, json)

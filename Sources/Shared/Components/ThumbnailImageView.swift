@@ -192,8 +192,7 @@ actor ThumbnailPipeline {
 
     /// Computes total disk cache size by summing file sizes.
     private func totalDiskCacheSize() -> Int64 {
-        guard let dir = diskCacheDirectory() else { return 0 }
-        guard let enumerator = fileManager.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey]) else { return 0 }
+        guard let dir = diskCacheDirectory(), let enumerator = fileManager.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey]) else { return 0 }
         var total: Int64 = 0
         for case let fileURL as URL in enumerator {
             guard let attrs = try? fileManager.attributesOfItem(atPath: fileURL.path),

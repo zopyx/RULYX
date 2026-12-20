@@ -401,12 +401,10 @@ final class BlueskyProfileViewModel {
 
         // Check cache first
         let cached = await BlueskyAPICache.shared.read(scope: .shared, url: cacheKey, maxAge: BlueskyAPICache.DefaultTTL.member)
-        if let cachedData = cached, !cachedData.isStale {
-            if let counts = try? JSONDecoder().decode(MediaScanResult.self, from: cachedData.data) {
-                mediaImageCount = counts.images
-                mediaVideoCount = counts.videos
-                return
-            }
+        if let cachedData = cached, !cachedData.isStale, let counts = try? JSONDecoder().decode(MediaScanResult.self, from: cachedData.data) {
+            mediaImageCount = counts.images
+            mediaVideoCount = counts.videos
+            return
         }
 
         isScanningMedia = true

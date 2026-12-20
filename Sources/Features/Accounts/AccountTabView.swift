@@ -39,6 +39,7 @@ struct AccountTabView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
+                        .accessibilityIdentifier("account-add-first")
                         Button {
                             presentImportPicker()
                         } label: {

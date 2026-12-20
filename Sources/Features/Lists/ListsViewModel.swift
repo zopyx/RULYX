@@ -147,8 +147,7 @@ final class ListsViewModel {
                     account: account,
                     appPassword: appPassword,
                     forceRefresh: isExplicitRefresh
-                ) else { return }
-                guard !Task.isCancelled else { return }
+                ), !Task.isCancelled else { return }
                 await MainActor.run { self.activeProfile = result }
             }
             group.addTask {

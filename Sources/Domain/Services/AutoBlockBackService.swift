@@ -139,8 +139,7 @@ final class AutoBlockBackService: ObservableObject {
     /// foreground or background. Posts a local notification with the count
     /// of newly blocked accounts and list additions.
     func performAutoBlockBack() async {
-        guard isEnabled else { return }
-        guard !isRunning else { return }
+        guard isEnabled, !isRunning else { return }
 
         // Check interval: skip if not enough time has passed since last run
         let minutes = validIntervalMinutes

@@ -303,6 +303,161 @@ final class ComposePostViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.uploadSpeed)
     }
 
+    // MARK: - Immediate Edit
+
+    private func makeImmediateEditEntry(secondsAgo: TimeInterval, editedAt: String? = nil) -> RichFeedEntry {
+        let indexed = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-secondsAgo))
+        let post = RichPost(
+            uri: "at://did:plc:test/app.bsky.feed.post/fresh",
+            cid: "fresh-cid",
+            author: RichAuthor(did: "did:plc:test", handle: "test.bsky.social", displayName: nil, avatar: nil),
+            record: RichRecord(text: "Typo text", createdAt: indexed),
+            embed: nil,
+            viewer: nil,
+            replyCount: 0,
+            repostCount: 0,
+            likeCount: 0,
+            indexedAt: indexed,
+            editedAt: editedAt
+        )
+        return RichFeedEntry(post: post)
+    }
+
+    func testImmediateEditPrefillsTextAndStartsCountdown() {
+        let entry = makeImmediateEditEntry(secondsAgo: 60)
+        let immediateViewModel = ComposePostViewModel(
+            postService: postService,
+            mediaService: mediaService,
+            listService: listService,
+            account: account,
+            appPassword: "test-password",
+            immediateEditPost: entry
+        )
+
+        XCTAssertTrue(immediateViewModel.isImmediateEdit)
+        XCTAssertEqual(immediateViewModel.postText, "Typo text")
+        XCTAssertFalse(immediateViewModel.isImmediateEditExpired)
+        XCTAssertGreaterThan(immediateViewModel.immediateEditRemainingSeconds, 200)
+        XCTAssertLessThanOrEqual(immediateViewModel.immediateEditRemainingSeconds, 240)
+    }
+
+    func testImmediateEditSaveCallsEditInPlaceAndSkipsCreateAndDelete() async {
+        let recording = RecordingImmediateEditService()
+        let entry = makeImmediateEditEntry(secondsAgo: 30)
+        let immediateViewModel = ComposePostViewModel(
+            postService: recording,
+            mediaService: mediaService,
+            listService: listService,
+            account: account,
+            appPassword: "test-password",
+            immediateEditPost: entry
+        )
+        immediateViewModel.postText = "Fixed text"
+
+        var didComplete = false
+        immediateViewModel.onComplete = { didComplete = true }
+
+        await immediateViewModel.post()
+
+        XCTAssertTrue(didComplete)
+        XCTAssertNil(immediateViewModel.errorMessage)
+        XCTAssertEqual(recording.editCalls.count, 1)
+        XCTAssertEqual(recording.editCalls.first?.recordURI, entry.post.uri)
+        XCTAssertEqual(recording.editCalls.first?.text, "Fixed text")
+        XCTAssertEqual(recording.editCalls.first?.expectedCID, "fresh-cid")
+        XCTAssertEqual(recording.createPostCalls, 0)
+        XCTAssertEqual(recording.deleteRecordCalls, 0)
+    }
+
+    func testImmediateEditExpiredBlocksSave() async {
+        let recording = RecordingImmediateEditService()
+        let entry = makeImmediateEditEntry(secondsAgo: 301)
+        let immediateViewModel = ComposePostViewModel(
+            postService: recording,
+            mediaService: mediaService,
+            listService: listService,
+            account: account,
+            appPassword: "test-password",
+            immediateEditPost: entry
+        )
+
+        XCTAssertTrue(immediateViewModel.isImmediateEditExpired)
+
+        await immediateViewModel.post()
+
+        XCTAssertEqual(recording.editCalls.count, 0)
+        XCTAssertEqual(immediateViewModel.errorMessage, loc("post.immediate_edit.error_expired"))
+    }
+
+    func testImmediateEditMapsUnconfirmedError() async {
+        let failing = FailingImmediateEditService(error: PostEditError.notConfirmed)
+        let entry = makeImmediateEditEntry(secondsAgo: 10)
+        let immediateViewModel = ComposePostViewModel(
+            postService: failing,
+            mediaService: mediaService,
+            listService: listService,
+            account: account,
+            appPassword: "test-password",
+            immediateEditPost: entry
+        )
+
+        await immediateViewModel.post()
+
+        XCTAssertEqual(immediateViewModel.errorMessage, loc("post.immediate_edit.error_not_confirmed"))
+    }
+
+    func testImmediateEditWindowHelpers() {
+        XCTAssertEqual(RichPost.formatImmediateEditRemaining(0), "0:00")
+        XCTAssertEqual(RichPost.formatImmediateEditRemaining(65), "1:05")
+        XCTAssertEqual(RichPost.formatImmediateEditRemaining(300), "5:00")
+        XCTAssertEqual(RichPost.formatImmediateEditRemaining(-5), "0:00")
+
+        let entry = makeImmediateEditEntry(secondsAgo: 30)
+        XCTAssertTrue(entry.post.canImmediateEdit(isOwnPost: true, betaEnabled: true))
+        XCTAssertFalse(entry.post.canImmediateEdit(isOwnPost: true, betaEnabled: false))
+        XCTAssertFalse(entry.post.canImmediateEdit(isOwnPost: false, betaEnabled: true))
+
+        let edited = makeImmediateEditEntry(secondsAgo: 10, editedAt: "2026-12-20T00:00:00Z")
+        XCTAssertTrue(edited.post.isEdited)
+        XCTAssertFalse(edited.post.canImmediateEdit(isOwnPost: true, betaEnabled: true))
+
+        let old = makeImmediateEditEntry(secondsAgo: 400)
+        XCTAssertFalse(old.post.canImmediateEdit(isOwnPost: true, betaEnabled: true))
+
+        let live = makeImmediateEditMenuState(post: entry.post, isOwnPost: true, betaEnabled: true, onOpen: {})
+        XCTAssertNotNil(live.onOpen)
+        XCTAssertNotNil(live.remaining)
+        XCTAssertFalse(live.isExpired)
+        XCTAssertTrue(live.isVisible)
+
+        let expired = makeImmediateEditMenuState(post: old.post, isOwnPost: true, betaEnabled: true, onOpen: {})
+        XCTAssertNil(expired.onOpen)
+        XCTAssertTrue(expired.isExpired)
+        XCTAssertTrue(expired.isVisible)
+
+        let hiddenBetaOff = makeImmediateEditMenuState(post: entry.post, isOwnPost: true, betaEnabled: false, onOpen: {})
+        XCTAssertFalse(hiddenBetaOff.isVisible)
+
+        let hiddenEdited = makeImmediateEditMenuState(post: edited.post, isOwnPost: true, betaEnabled: true, onOpen: {})
+        XCTAssertFalse(hiddenEdited.isVisible)
+    }
+
+    func testDecodeEditedAtFromPostView() throws {
+        let json = """
+        {
+          "uri": "at://did:plc:test/app.bsky.feed.post/abc",
+          "cid": "bafy-new",
+          "author": {"did": "did:plc:test", "handle": "test.bsky.social"},
+          "record": {"text": "edited", "createdAt": "2026-12-20T00:00:00.000Z"},
+          "indexedAt": "2026-12-20T00:00:01.000Z",
+          "editedAt": "2026-12-20T00:01:00.000Z"
+        }
+        """
+        let post = try JSONDecoder().decode(RichPost.self, from: Data(json.utf8))
+        XCTAssertEqual(post.editedAt, "2026-12-20T00:01:00.000Z")
+        XCTAssertTrue(post.isEdited)
+    }
+
     // MARK: - Helpers
 
     private func makeEditEntry() -> RichFeedEntry {
@@ -383,6 +538,17 @@ private final class FailingCreatePostService: BlueskyPostServicing {
         EmptyResponse()
     }
 
+    func editPostInPlace(
+        recordURI _: String,
+        text _: String,
+        altTexts _: [String]?,
+        expectedCID _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/post", cid: "edited-cid")
+    }
+
     func fetchPosts(uris _: [String]) async throws -> [RichPost] {
         []
     }
@@ -434,6 +600,166 @@ private final class FailingDeleteRecordService: BlueskyPostServicing {
 
     func deleteRecord(recordURI _: String, account _: AppAccount, appPassword _: String?) async throws -> EmptyResponse {
         throw BlueskyAPIError.invalidResponse
+    }
+
+    func editPostInPlace(
+        recordURI _: String,
+        text _: String,
+        altTexts _: [String]?,
+        expectedCID _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/post", cid: "edited-cid")
+    }
+
+    func fetchPosts(uris _: [String]) async throws -> [RichPost] {
+        []
+    }
+
+    func searchPosts(
+        q _: String,
+        mentions _: String?,
+        sort _: String?,
+        cursor _: String?,
+        limit _: Int,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> SearchPostsResponse {
+        SearchPostsResponse(cursor: nil, hitsTotal: 0, posts: [])
+    }
+}
+
+/// BlueskyPostServicing that records which post-mutation methods were called,
+/// so tests can assert that immediate edit skips the delete/recreate flow.
+@MainActor
+private final class RecordingImmediateEditService: BlueskyPostServicing {
+    struct EditCall {
+        let recordURI: String
+        let text: String
+        let altTexts: [String]?
+        let expectedCID: String?
+    }
+
+    private(set) var editCalls: [EditCall] = []
+    private(set) var createPostCalls = 0
+    private(set) var deleteRecordCalls = 0
+
+    func fetchPostThread(uri _: String, depth _: Int?, account _: AppAccount, appPassword _: String?) async throws -> GetPostThreadResponse {
+        throw BlueskyAPIError.invalidResponse
+    }
+
+    func createPost(
+        text _: String,
+        images _: [PostImageAttachment]?,
+        video _: PostVideoAttachment?,
+        external _: PostExternalAttachment?,
+        replyTo _: (parentURI: String, parentCID: String, rootURI: String, rootCID: String)?,
+        quote _: (uri: String, cid: String)?,
+        threadGate _: ThreadGateRule?,
+        allowQuoting _: Bool,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        createPostCalls += 1
+        return CreateRecordResponse(uri: "at://mock/post", cid: "cid")
+    }
+
+    func createThreadGate(postURI _: String, rules _: [ThreadGateRule], account _: AppAccount, appPassword _: String?) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/gate", cid: "cid")
+    }
+
+    func createPostGate(postURI _: String, account _: AppAccount, appPassword _: String?) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/gate", cid: "cid")
+    }
+
+    func deleteRecord(recordURI _: String, account _: AppAccount, appPassword _: String?) async throws -> EmptyResponse {
+        deleteRecordCalls += 1
+        return EmptyResponse()
+    }
+
+    func editPostInPlace(
+        recordURI: String,
+        text: String,
+        altTexts: [String]?,
+        expectedCID: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        editCalls.append(EditCall(recordURI: recordURI, text: text, altTexts: altTexts, expectedCID: expectedCID))
+        return CreateRecordResponse(uri: recordURI, cid: "edited-cid")
+    }
+
+    func fetchPosts(uris _: [String]) async throws -> [RichPost] {
+        []
+    }
+
+    func searchPosts(
+        q _: String,
+        mentions _: String?,
+        sort _: String?,
+        cursor _: String?,
+        limit _: Int,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> SearchPostsResponse {
+        SearchPostsResponse(cursor: nil, hitsTotal: 0, posts: [])
+    }
+}
+
+/// BlueskyPostServicing whose in-place edit always fails with a fixed error.
+@MainActor
+private final class FailingImmediateEditService: BlueskyPostServicing {
+    let error: Error
+    private(set) var createPostCalls = 0
+    private(set) var deleteRecordCalls = 0
+
+    init(error: Error) {
+        self.error = error
+    }
+
+    func fetchPostThread(uri _: String, depth _: Int?, account _: AppAccount, appPassword _: String?) async throws -> GetPostThreadResponse {
+        throw BlueskyAPIError.invalidResponse
+    }
+
+    func createPost(
+        text _: String,
+        images _: [PostImageAttachment]?,
+        video _: PostVideoAttachment?,
+        external _: PostExternalAttachment?,
+        replyTo _: (parentURI: String, parentCID: String, rootURI: String, rootCID: String)?,
+        quote _: (uri: String, cid: String)?,
+        threadGate _: ThreadGateRule?,
+        allowQuoting _: Bool,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        createPostCalls += 1
+        return CreateRecordResponse(uri: "at://mock/post", cid: "cid")
+    }
+
+    func createThreadGate(postURI _: String, rules _: [ThreadGateRule], account _: AppAccount, appPassword _: String?) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/gate", cid: "cid")
+    }
+
+    func createPostGate(postURI _: String, account _: AppAccount, appPassword _: String?) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/gate", cid: "cid")
+    }
+
+    func deleteRecord(recordURI _: String, account _: AppAccount, appPassword _: String?) async throws -> EmptyResponse {
+        deleteRecordCalls += 1
+        return EmptyResponse()
+    }
+
+    func editPostInPlace(
+        recordURI _: String,
+        text _: String,
+        altTexts _: [String]?,
+        expectedCID _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        throw error
     }
 
     func fetchPosts(uris _: [String]) async throws -> [RichPost] {

@@ -454,15 +454,11 @@ private extension LogEventUnionDTO {
         if let v = unmuteConvo, let rev = v.rev, let convoId = v.convoId {
             return ChatLogEvent(rev: rev, kind: .unmuteConvo(convoId: convoId))
         }
-        if let v = createMessage, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain() {
-            if case let .message(m) = msg {
-                return ChatLogEvent(rev: rev, kind: .createMessage(convoId: convoId, message: m))
-            }
+        if let v = createMessage, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain(), case let .message(m) = msg {
+            return ChatLogEvent(rev: rev, kind: .createMessage(convoId: convoId, message: m))
         }
-        if let v = deleteMessage, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain() {
-            if case let .deleted(d) = msg {
-                return ChatLogEvent(rev: rev, kind: .deleteMessage(convoId: convoId, message: d))
-            }
+        if let v = deleteMessage, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain(), case let .deleted(d) = msg {
+            return ChatLogEvent(rev: rev, kind: .deleteMessage(convoId: convoId, message: d))
         }
         if let v = addReaction, let rev = v.rev, let convoId = v.convoId, let reaction = v.reaction?.toDomain(), let messageId = extractMessageID(v.message) {
             return ChatLogEvent(rev: rev, kind: .addReaction(convoId: convoId, messageId: messageId, reaction: reaction))
@@ -473,15 +469,11 @@ private extension LogEventUnionDTO {
         if let v = readConvo, let rev = v.rev, let convoId = v.convoId {
             return ChatLogEvent(rev: rev, kind: .readConvo(convoId: convoId, messageId: ""))
         }
-        if let v = addMember, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain() {
-            if case let .system(s) = msg, case let .addMember(memberDID, _) = s.data {
-                return ChatLogEvent(rev: rev, kind: .addMember(convoId: convoId, memberDID: memberDID))
-            }
+        if let v = addMember, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain(), case let .system(s) = msg, case let .addMember(memberDID, _) = s.data {
+            return ChatLogEvent(rev: rev, kind: .addMember(convoId: convoId, memberDID: memberDID))
         }
-        if let v = removeMember, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain() {
-            if case let .system(s) = msg, case let .removeMember(memberDID, _) = s.data {
-                return ChatLogEvent(rev: rev, kind: .removeMember(convoId: convoId, memberDID: memberDID))
-            }
+        if let v = removeMember, let rev = v.rev, let convoId = v.convoId, let msg = v.message?.toDomain(), case let .system(s) = msg, case let .removeMember(memberDID, _) = s.data {
+            return ChatLogEvent(rev: rev, kind: .removeMember(convoId: convoId, memberDID: memberDID))
         }
         return nil
     }

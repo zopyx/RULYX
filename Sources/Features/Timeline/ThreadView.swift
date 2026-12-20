@@ -21,6 +21,9 @@ struct ThreadView: View {
     @State private var showLikesForURI: String?
     @State private var composeContext: ComposeContext?
     @State private var profileToShow: BlueskyActor?
+    @State private var immediateEditEntry: RichFeedEntry?
+    /// UserDefaults key `"showBetaFeatures"`: gates beta features such as "Immediate edit".
+    @AppStorage("showBetaFeatures") private var showBetaFeatures = false
     @StateObject private var likerActions = PostLikerActionsManager()
     @ObservedObject private var reauthenticationState = ReauthenticationPromptState.shared
 
@@ -144,6 +147,20 @@ struct ThreadView: View {
                     appPassword: context.appPassword,
                     onComplete: { reloadThread() },
                     quote: (context.uri, context.cid)
+                ))
+                .environmentObject(accountStore)
+            }
+        }
+        .sheet(item: $immediateEditEntry) { entry in
+            if let account = accountStore.activeAccount,
+               let appPassword = accountStore.appPassword(for: account)
+            {
+                ComposePostView(viewModel: ComposePostViewModel(
+                    blueskyClient: container.liveClient,
+                    account: account,
+                    appPassword: appPassword,
+                    onComplete: { reloadThread() },
+                    immediateEditPost: entry
                 ))
                 .environmentObject(accountStore)
             }
@@ -308,6 +325,15 @@ struct ThreadView: View {
 
     private func threadCallbacks(for post: ThreadPostNode) -> PostRowCallbacks {
         let authorCB = makeAuthorCallbacks(author: post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let entry = RichFeedEntry(threadPost: post)
+        let isOwnAuthor = post.uri != nil && accountStore.activeAccount?.did != nil
+            && post.author?.did == accountStore.activeAccount?.did
+        let immediateEdit = makeImmediateEditMenuState(
+            post: entry.post,
+            isOwnPost: isOwnAuthor,
+            betaEnabled: showBetaFeatures,
+            onOpen: { immediateEditEntry = entry }
+        )
         return PostRowCallbacks(
             onTapImage: { index in
                 let allImages = post.embed?.images ?? []
@@ -332,9 +358,11 @@ struct ThreadView: View {
             onQuote: { composeContext = makeQuoteContext(uri: post.uri, cid: post.cid) },
             onCopy: { UIPasteboard.general.string = post.record?.text },
             onTranslate: { translateText(post.record?.text ?? "") },
+            onImmediateEditPost: immediateEdit.onOpen,
+            immediateEditTimeRemaining: immediateEdit.remaining,
+            isImmediateEditExpired: immediateEdit.isExpired,
             onReportPost: {
-                guard let activeDID = accountStore.activeAccount?.did else { return }
-                guard post.author?.did != activeDID else { return }
+                guard let activeDID = accountStore.activeAccount?.did, post.author?.did != activeDID else { return }
                 if post.uri != nil {
                     likerActions.postToReport = RichFeedEntry(threadPost: post)
                 }

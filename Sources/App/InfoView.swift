@@ -672,11 +672,11 @@ private struct DebugInfoView: View {
     /// Returns a human-readable string for the current thermal state.
     private var thermalState: String {
         switch ProcessInfo.processInfo.thermalState {
-        case .nominal: return "Nominal"
-        case .fair: return "Fair"
-        case .serious: return "Serious"
-        case .critical: return "Critical"
-        @unknown default: return "Unknown"
+        case .nominal: "Nominal"
+        case .fair: "Fair"
+        case .serious: "Serious"
+        case .critical: "Critical"
+        @unknown default: "Unknown"
         }
     }
 

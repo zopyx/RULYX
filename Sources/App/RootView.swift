@@ -23,11 +23,8 @@ struct RootView: View {
     @EnvironmentObject private var container: BlueskyServiceContainerWrapper
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject private var mutedWordsStore: MutedWordsStore
-    @EnvironmentObject private var analyticsStore: AnalyticsStore
     @EnvironmentObject private var chatStore: ChatStore
 
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Accessibility gates: the tab bar keeps its captions only while they are legible, and the
     /// account-switch overlay stops animating when Reduce Motion is on.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -102,12 +99,19 @@ struct RootView: View {
                         .multilineTextAlignment(.center)
                 }
             }
-            .foregroundStyle(isSelected ? tint : .secondary)
+            .foregroundStyle(isSelected ? tint : Color(uiColor: .secondaryLabel))
         }
     }
 
     /// The account switcher button in the bottom tab bar.
-    /// Tap cycles to the next account; long press opens the account switcher sheet.
+    ///
+    /// The slot doubles as the Accounts tab: a tap selects the Accounts screen, and a further tap
+    /// while that screen is already visible cycles to the next account. Long press opens the
+    /// account switcher sheet from anywhere.
+    ///
+    /// Selecting the tab comes first because the Accounts screen must stay reachable on a fresh
+    /// install: with zero (or one) accounts there is nothing to cycle to, and no other control in
+    /// the app leads to the Add Account form.
     private var accountSwitcherButton: some View {
         let buttonTint: Color = .skyPrimary
         return VStack(spacing: 4) {
@@ -127,11 +131,11 @@ struct RootView: View {
                     .lineLimit(1)
             }
         }
-        .foregroundStyle(workspaceStore.selectedTab == .account ? buttonTint : .secondary)
+        .foregroundStyle(workspaceStore.selectedTab == .account ? buttonTint : Color(uiColor: .secondaryLabel))
         // Label, hint, traits and the `tab-accounts` identifier are declared by the toolbar slot,
         // which collapses this button into a single accessibility element.
         // ExclusiveGesture: long press takes priority; a quick tap fails the long press
-        // and cycles to the next account instead of opening the switcher sheet.
+        // and opens the Accounts tab instead of opening the switcher sheet.
         .gesture(
             LongPressGesture(minimumDuration: 0.5)
                 .onEnded { _ in
@@ -139,13 +143,24 @@ struct RootView: View {
                     showAccountSwitcher = true
                 }
                 .exclusively(before: TapGesture(count: 1).onEnded {
-                    cycleToNextAccount()
+                    handleAccountSlotTap()
                 })
         )
     }
 
+    /// Opens the Accounts tab; once that tab is the visible one, a tap cycles to the next account.
+    private func handleAccountSlotTap() {
+        guard workspaceStore.selectedTab == .account, accountStore.accounts.count > 1 else {
+            workspaceStore.selectedTab = .account
+            return
+        }
+        // Cycling from inside the Accounts screen stays there: yanking the user back to the
+        // moderation root on a tap they aimed at the tab they are already on reads as a glitch.
+        cycleToNextAccount(keepingCurrentTab: true)
+    }
+
     /// Cycles to the next account in the saved accounts list, wrapping around.
-    private func cycleToNextAccount() {
+    private func cycleToNextAccount(keepingCurrentTab: Bool = false) {
         guard accountStore.accounts.count > 1,
               let activeID = accountStore.activeAccountID,
               let currentIndex = accountStore.accounts.firstIndex(where: { $0.id == activeID })
@@ -153,10 +168,10 @@ struct RootView: View {
         let nextIndex = (currentIndex + 1) % accountStore.accounts.count
         let nextAccount = accountStore.accounts[nextIndex]
         Haptics.selection()
-        switchAccount(nextAccount)
+        switchAccount(nextAccount, keepingCurrentTab: keepingCurrentTab)
     }
 
-    private func switchAccount(_ account: AppAccount) {
+    private func switchAccount(_ account: AppAccount, keepingCurrentTab: Bool = false) {
         let generator = Haptics.preparedSelection()
         if reduceMotion {
             switchingAccount = account
@@ -167,7 +182,9 @@ struct RootView: View {
         }
         Task {
             await accountStore.switchAccount(to: account, using: container.liveClient)
-            workspaceStore.returnToModerationRoot()
+            if !keepingCurrentTab {
+                workspaceStore.returnToModerationRoot()
+            }
             generator.selectionChanged()
             if reduceMotion {
                 switchingAccount = nil
@@ -182,33 +199,21 @@ struct RootView: View {
     // MARK: - Body
 
     var body: some View {
-        Group {
-            if horizontalSizeClass == .regular {
-                iPadRootView()
-                    .environmentObject(accountStore)
-                    .environmentObject(workspaceStore)
-                    .environmentObject(localizationManager)
-                    .environmentObject(mutedWordsStore)
-                    .environmentObject(analyticsStore)
-                    .environmentObject(chatStore)
-            } else {
-                compactBody
+        mainBody
+            .onReceive(NotificationCenter.default.publisher(for: .authenticationFailed)) { notification in
+                presentReauthentication(for: notification)
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .authenticationFailed)) { notification in
-            presentReauthentication(for: notification)
-        }
-        .onAppear {
-            presentReauthenticationIfNeeded()
-        }
-        .onChange(of: reauthenticationState.isAuthFailure) { _, isAuthFailure in
-            if isAuthFailure {
+            .onAppear {
                 presentReauthenticationIfNeeded()
             }
-        }
-        .sheet(item: $reauthRequest) { request in
-            ReauthenticationSheet(request: request)
-        }
+            .onChange(of: reauthenticationState.isAuthFailure) { _, isAuthFailure in
+                if isAuthFailure {
+                    presentReauthenticationIfNeeded()
+                }
+            }
+            .sheet(item: $reauthRequest) { request in
+                ReauthenticationSheet(request: request)
+            }
     }
 
     private func presentReauthentication(for notification: Notification) {
@@ -239,7 +244,7 @@ struct RootView: View {
         )
     }
 
-    private var compactBody: some View {
+    private var mainBody: some View {
         VStack(spacing: 0) {
             ZStack {
                 switch workspaceStore.selectedTab {
@@ -271,10 +276,13 @@ struct RootView: View {
                 accountStore: accountStore,
                 workspaceStore: workspaceStore,
                 blueskyClient: container.liveClient,
-                onSwitch: switchAccount
+                onSwitch: { account in switchAccount(account) }
             )
         }
-        .sheet(isPresented: .init(get: { !hasSeenOnboarding }, set: { hasSeenOnboarding = !$0 })) {
+        // Full-screen, not a `.sheet`: on iPad (iPhone-compatibility mode) a form sheet renders
+        // its presenting content as an empty black area, so the first launch looked like a black
+        // screen with a floating white card. A full-screen cover also matches what onboarding is.
+        .fullScreenCover(isPresented: .init(get: { !hasSeenOnboarding }, set: { hasSeenOnboarding = !$0 })) {
             onboardingContent
         }
         .overlay(alignment: .top) {

@@ -151,9 +151,9 @@ extension View {
 
 // MARK: - Reduce Motion Animation Helper
 
+@MainActor
 extension Animation {
     /// Spring animation that respects Reduce Motion accessibility setting.
-    @MainActor
     static func appSpring(_ response: Double = 0.35, _ dampingFraction: Double = 0.8) -> Animation {
         if UIAccessibility.isReduceMotionEnabled {
             return .default
@@ -162,7 +162,6 @@ extension Animation {
     }
 
     /// Ease-in-out animation that respects Reduce Motion.
-    @MainActor
     static func appEaseInOut(duration: Double = 0.25) -> Animation {
         if UIAccessibility.isReduceMotionEnabled {
             return .default

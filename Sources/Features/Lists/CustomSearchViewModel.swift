@@ -83,8 +83,7 @@ final class CustomSearchViewModel {
     /// Searches posts sorted by "top" (engagement).
     func searchTop(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        guard !isLoadingTop else { return }
+        guard !trimmed.isEmpty, !isLoadingTop else { return }
         isLoadingTop = true
         errorMessage = nil
         defer { isLoadingTop = false }
@@ -105,8 +104,7 @@ final class CustomSearchViewModel {
     /// Searches posts sorted by "latest" (newest first).
     func searchNewest(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        guard !isLoadingNewest else { return }
+        guard !trimmed.isEmpty, !isLoadingNewest else { return }
         isLoadingNewest = true
         errorMessage = nil
         defer { isLoadingNewest = false }
@@ -126,8 +124,7 @@ final class CustomSearchViewModel {
     /// Loads the next page of Top results.
     func loadMoreTop(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let topCursor else { return }
-        guard !isLoadingMoreTop else { return }
+        guard !trimmed.isEmpty, let topCursor, !isLoadingMoreTop else { return }
         isLoadingMoreTop = true
         defer { isLoadingMoreTop = false }
         do {
@@ -144,8 +141,7 @@ final class CustomSearchViewModel {
     /// Loads the next page of Newest results.
     func loadMoreNewest(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let newestCursor else { return }
-        guard !isLoadingMoreNewest else { return }
+        guard !trimmed.isEmpty, let newestCursor, !isLoadingMoreNewest else { return }
         isLoadingMoreNewest = true
         defer { isLoadingMoreNewest = false }
         do {
@@ -162,8 +158,7 @@ final class CustomSearchViewModel {
     /// Searches for actors (users) matching the query.
     func searchUsers(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        guard !isLoadingUsers else { return }
+        guard !trimmed.isEmpty, !isLoadingUsers else { return }
         isLoadingUsers = true
         errorMessage = nil
         defer { isLoadingUsers = false }

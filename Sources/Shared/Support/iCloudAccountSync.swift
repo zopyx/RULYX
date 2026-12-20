@@ -93,8 +93,8 @@ class iCloudAccountSync: ObservableObject {
     /// Pull account data from iCloud and post a notification for the `AccountStore` to consume.
     /// Validates DID/handle format before posting to prevent malicious KV injection.
     func pullFromCloud() {
-        guard isEnabled, let store else { return }
-        guard let json = store.string(forKey: accountKey),
+        guard isEnabled, let store,
+              let json = store.string(forKey: accountKey),
               let data = json.data(using: .utf8),
               let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: String]]
         else {

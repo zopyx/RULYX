@@ -59,8 +59,7 @@ final class InternalListStore: ObservableObject {
     }
 
     func addMember(did: String, handle: String, displayName: String? = nil, avatarURL: String? = nil, to listID: InternalList.ID) {
-        guard let index = lists.firstIndex(where: { $0.id == listID }) else { return }
-        guard !lists[index].members.contains(where: { $0.id == did }) else { return }
+        guard let index = lists.firstIndex(where: { $0.id == listID }), !lists[index].members.contains(where: { $0.id == did }) else { return }
         let member = InternalListMember(did: did, handle: handle, displayName: displayName, avatarURL: avatarURL)
         lists[index].members.append(member)
     }

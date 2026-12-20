@@ -66,6 +66,15 @@ struct PostRowCallbacks {
     var onDeletePost: (() -> Void)?
     /// Open the compose sheet in edit mode for this post.
     var onEditPost: (() -> Void)?
+    /// Open the composer for an in-place "Immediate edit" (beta, within the
+    /// five-minute edit window). Hidden when `nil` and not expired.
+    var onImmediateEditPost: (() -> Void)?
+    /// Remaining edit-window time shown next to the "Immediate edit" entry,
+    /// e.g. `4:32`. `nil` hides the countdown.
+    var immediateEditTimeRemaining: String?
+    /// Shows "Immediate edit" disabled with the window-expired label (beta on,
+    /// own post, not yet edited, but the five-minute window has closed).
+    var isImmediateEditExpired: Bool = false
     /// Report the post via API or email.
     var onReportPost: (() -> Void)?
     /// Block all users who liked the post (batch operation).
@@ -107,6 +116,9 @@ struct PostRowCallbacks {
         onTranslate: (() -> Void)? = nil,
         onDeletePost: (() -> Void)? = nil,
         onEditPost: (() -> Void)? = nil,
+        onImmediateEditPost: (() -> Void)? = nil,
+        immediateEditTimeRemaining: String? = nil,
+        isImmediateEditExpired: Bool = false,
         onReportPost: (() -> Void)? = nil,
         onBlockAllLikers: (() -> Void)? = nil,
         onAddAllLikersToList: ((BlueskyList) -> Void)? = nil,
@@ -133,6 +145,9 @@ struct PostRowCallbacks {
         self.onTranslate = onTranslate
         self.onDeletePost = onDeletePost
         self.onEditPost = onEditPost
+        self.onImmediateEditPost = onImmediateEditPost
+        self.immediateEditTimeRemaining = immediateEditTimeRemaining
+        self.isImmediateEditExpired = isImmediateEditExpired
         self.onReportPost = onReportPost
         self.onBlockAllLikers = onBlockAllLikers
         self.onAddAllLikersToList = onAddAllLikersToList

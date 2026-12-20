@@ -31,9 +31,12 @@ struct ListRowView: View {
             }
         }
         .padding(.vertical, 4)
-        .appScrollTransition()
         // Stable handle for UI tests and VoiceOver: one row per list.
+        // Keep the identifier *inside* the scroll transition: applying it afterwards made SwiftUI
+        // copy `ScrollTransitionModifier` from a dead reference and crash (EXC_BAD_ACCESS in
+        // swift::RefCounts::incrementSlow, device reports of 22–23 Oct, iOS 27.2).
         .accessibilityIdentifier("list-row-\(list.id)")
+        .appScrollTransition()
         .appHoverLift()
     }
 }

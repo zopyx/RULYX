@@ -298,17 +298,22 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
 
     override func fetchProfile(
         did actorDID: String,
-        account _: AppAccount,
+        account: AppAccount,
         appPassword _: String?,
         forceRefresh _: Bool = false
     ) async throws -> BlueskyProfile {
         try await Task.sleep(for: .milliseconds(120))
 
+        // The viewer's own profile must echo the account's identity, exactly as a real PDS does.
+        // The canned demo actor made `AccountStore.refreshAccountProfiles` rewrite saved accounts
+        // to "alice.bsky.social" / "Alice Chen" on every refresh (and persist that).
+        let isViewerProfile = actorDID == account.did || actorDID == account.handle
+
         return BlueskyProfile(
             id: actorDID,
-            did: actorDID,
-            handle: "alice.bsky.social",
-            displayName: "Alice Chen",
+            did: account.did ?? actorDID,
+            handle: isViewerProfile ? account.handle : "alice.bsky.social",
+            displayName: isViewerProfile ? account.displayName : "Alice Chen",
             description: "Community moderation and list curation.",
             websiteURL: URL(string: "https://example.com"),
             avatarURL: nil,

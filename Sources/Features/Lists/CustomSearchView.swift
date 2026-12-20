@@ -369,8 +369,7 @@ struct CustomSearchView: View {
             },
             onClassify: { likerActions.postToClassify = entry },
             onReportPost: {
-                guard let activeDID = accountStore.activeAccount?.did else { return }
-                guard entry.post.author?.did != activeDID else { return }
+                guard let activeDID = accountStore.activeAccount?.did, entry.post.author?.did != activeDID else { return }
                 likerActions.postToReport = entry
             },
             onBlockAuthor: authorCB.onBlock,

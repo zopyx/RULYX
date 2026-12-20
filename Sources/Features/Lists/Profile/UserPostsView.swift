@@ -47,9 +47,12 @@ struct UserPostsView: View {
     @State private var composeContext: ComposeContext?
     @State private var showNewPostComposer = false
     @State private var editPostEntry: RichFeedEntry?
+    @State private var immediateEditEntry: RichFeedEntry?
     @State private var postToDelete: RichFeedEntry?
     @State private var postToShare: RichFeedEntry?
     @State private var profileToShow: BlueskyActor?
+    /// UserDefaults key `"showBetaFeatures"`: gates beta features such as "Immediate edit".
+    @AppStorage("showBetaFeatures") private var showBetaFeatures = false
 
     init(did: String, displayName: String, searchAccount: AppAccount? = nil) {
         self.did = did
@@ -117,6 +120,7 @@ struct UserPostsView: View {
                 composeContext: $composeContext,
                 showNewPostComposer: $showNewPostComposer,
                 editPostEntry: $editPostEntry,
+                immediateEditEntry: $immediateEditEntry,
                 profileToShow: $profileToShow,
                 postToShare: $postToShare,
                 postToDelete: $postToDelete,
@@ -296,6 +300,12 @@ struct UserPostsView: View {
 
     private func postRowCallbacks(for entry: RichFeedEntry) -> PostRowCallbacks {
         let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let immediateEdit = makeImmediateEditMenuState(
+            post: entry.post,
+            isOwnPost: isOwnPost(entry),
+            betaEnabled: showBetaFeatures,
+            onOpen: { immediateEditEntry = entry }
+        )
         return PostRowCallbacks(
             onTapThread: { navigationPath.append(TimelineRoute.thread(postURI: entry.post.uri)) },
             onTapImage: { index in
@@ -319,6 +329,9 @@ struct UserPostsView: View {
             onTranslate: { translateText(entry.post.safeRecord.text ?? "") },
             onDeletePost: isOwnPost(entry) ? { postToDelete = entry } : nil,
             onEditPost: isOwnPost(entry) ? { editPostEntry = entry } : nil,
+            onImmediateEditPost: immediateEdit.onOpen,
+            immediateEditTimeRemaining: immediateEdit.remaining,
+            isImmediateEditExpired: immediateEdit.isExpired,
             onReportPost: isOwnPost(entry) ? nil : { likerActions.postToReport = entry },
             onBlockAllLikers: {
                 guard let account = accountStore.activeAccount,
@@ -581,8 +594,8 @@ struct UserPostsView: View {
     /// Loads the next page of posts, guarding against duplicate calls.
     private func loadMore() async {
         guard let account = searchAccount ?? accountStore.activeAccount,
-              let appPassword = accountStore.appPassword(for: account) else { return }
-        guard loadMoreTask == nil else { return }
+              let appPassword = accountStore.appPassword(for: account),
+              loadMoreTask == nil else { return }
         let task = Task {
             await viewModel.loadMorePosts(account: account, appPassword: appPassword, using: container.liveClient)
         }
@@ -703,6 +716,7 @@ struct ComposeSheetsModifier: ViewModifier {
     @Binding var composeContext: ComposeContext?
     @Binding var showNewPostComposer: Bool
     @Binding var editPostEntry: RichFeedEntry?
+    @Binding var immediateEditEntry: RichFeedEntry?
     @Binding var profileToShow: BlueskyActor?
     @Binding var postToShare: RichFeedEntry?
     @Binding var postToDelete: RichFeedEntry?
@@ -760,6 +774,19 @@ struct ComposeSheetsModifier: ViewModifier {
                         appPassword: appPassword,
                         onComplete: { Task { await refresh() } },
                         editPost: entry
+                    ))
+                    .environmentObject(accountStore)
+                    .environmentObject(blueskyClient)
+                }
+            }
+            .sheet(item: $immediateEditEntry) { entry in
+                if let account = accountStore.activeAccount, let appPassword = accountStore.appPassword(for: account) {
+                    ComposePostView(viewModel: ComposePostViewModel(
+                        blueskyClient: blueskyClient,
+                        account: account,
+                        appPassword: appPassword,
+                        onComplete: { Task { await refresh() } },
+                        immediateEditPost: entry
                     ))
                     .environmentObject(accountStore)
                     .environmentObject(blueskyClient)

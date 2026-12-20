@@ -118,9 +118,6 @@ final class ArchitectureEnforcementTests: XCTestCase {
             if fileName.contains("ViewModel") || fileName.contains("ViewModel+") {
                 continue
             }
-            if fileName.hasPrefix("iPad") {
-                continue
-            }
 
             guard let content = try? String(contentsOfFile: file, encoding: .utf8) else { continue }
 

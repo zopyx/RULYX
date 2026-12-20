@@ -435,8 +435,7 @@ actor BlueskyAPICache: CacheMetricsProviding {
     }
 
     private func clearEntries(withPrefix prefix: String) {
-        guard let dir = cacheDirectory() else { return }
-        guard let enumerator = fileManager.enumerator(at: dir, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else { return }
+        guard let dir = cacheDirectory(), let enumerator = fileManager.enumerator(at: dir, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else { return }
         for case let fileURL as URL in enumerator {
             guard fileURL.lastPathComponent.hasPrefix(prefix) else { continue }
             let size = fileSize(at: fileURL)
@@ -506,12 +505,10 @@ actor BlueskyAPICache: CacheMetricsProviding {
     /// Runs at most once per `evictionInterval`: previously every write enumerated the
     /// directory and summed every file, which is O(N) per write on a hot path.
     private func evictIfNeeded() {
-        guard metrics.currentBytes > Self.maxDiskBytes else { return }
-        guard Date().timeIntervalSince(lastEviction) >= Self.evictionInterval else { return }
+        guard metrics.currentBytes > Self.maxDiskBytes, Date().timeIntervalSince(lastEviction) >= Self.evictionInterval else { return }
         lastEviction = Date()
 
-        guard let dir = cacheDirectory() else { return }
-        guard let enumerator = fileManager.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .fileSizeKey]) else { return }
+        guard let dir = cacheDirectory(), let enumerator = fileManager.enumerator(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .fileSizeKey]) else { return }
         var files: [(url: URL, date: Date, size: Int64)] = []
         for case let fileURL as URL in enumerator {
             let values = try? fileURL.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey, .fileSizeKey])

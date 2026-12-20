@@ -32,12 +32,20 @@ final class MockBlueskyProfileService: BlueskyProfileInspecting {
         return PagedActorSearch(actors: Array(matches[startIndex ..< endIndex]), cursor: nextCursor)
     }
 
-    func fetchProfile(did actorDID: String, account _: AppAccount, appPassword _: String?) async throws -> BlueskyProfile {
+    func fetchProfile(did actorDID: String, account: AppAccount, appPassword _: String?) async throws -> BlueskyProfile {
         try await Task.sleep(for: .milliseconds(120))
 
+        // The viewer's own profile must echo the account's identity, exactly as a real PDS does.
+        // Answering with the canned demo actor here made `AccountStore.refreshAccountProfiles`
+        // rewrite the account's handle and display name to "alice.bsky.social" / "Alice Chen" on
+        // every refresh — which also persisted into the app container and broke UI-test fixtures.
+        let isViewerProfile = actorDID == account.did || actorDID == account.handle
+        let handle = isViewerProfile ? account.handle : "alice.bsky.social"
+        let displayName = isViewerProfile ? account.displayName : "Alice Chen"
+
         return BlueskyProfile(
-            id: actorDID, did: actorDID, handle: "alice.bsky.social",
-            displayName: "Alice Chen", description: "Community moderation and list curation.",
+            id: actorDID, did: account.did ?? actorDID, handle: handle,
+            displayName: displayName, description: "Community moderation and list curation.",
             websiteURL: URL(string: "https://example.com"), avatarURL: nil, bannerURL: nil,
             followersCount: 1200, followsCount: 340, postsCount: 89,
             listsCount: 3, starterPacksCount: 1,

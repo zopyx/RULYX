@@ -81,12 +81,7 @@ final class ProfileInspectorViewModel {
             return
         }
 
-        guard let account else {
-            searchResults = []
-            return
-        }
-
-        guard let appPassword, !appPassword.isEmpty else {
+        guard let account, let appPassword, !appPassword.isEmpty else {
             searchResults = []
             return
         }

@@ -71,7 +71,8 @@ struct RichFeedEntry: Decodable, Identifiable {
             replyCount: threadPost.replyCount,
             repostCount: threadPost.repostCount,
             likeCount: threadPost.likeCount,
-            indexedAt: threadPost.indexedAt
+            indexedAt: threadPost.indexedAt,
+            editedAt: threadPost.editedAt
         )
         reply = nil
     }
@@ -108,6 +109,8 @@ struct RichPost: Decodable {
     let repostCount: Int?
     let likeCount: Int?
     let indexedAt: String?
+    /// Present only when the AppView accepted an in-place edit for this post.
+    var editedAt: String? = nil
 
     /// Returns the author or a fallback with unknown handle.
     var safeAuthor: RichAuthor {

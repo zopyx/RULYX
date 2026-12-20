@@ -24,6 +24,14 @@ final class ComposePostViewModel {
     var quote: (uri: String, cid: String)?
     var placeholder: String?
     var editPost: RichFeedEntry?
+    /// Post being edited in place within Bluesky's five-minute edit window
+    /// ("Immediate edit"). Mutually exclusive with `editPost`, which keeps the
+    /// old delete-and-repost edit flow.
+    var immediateEditPost: RichFeedEntry?
+    /// Moment the immediate-edit window closes (from the post's `indexedAt`).
+    var immediateEditDeadline: Date?
+    /// Whole seconds left in the immediate-edit window, refreshed by the timer.
+    var immediateEditRemainingSeconds = 0
 
     // MARK: - Published state
 
@@ -73,7 +81,8 @@ final class ComposePostViewModel {
         replyTo: (parentURI: String, parentCID: String, rootURI: String, rootCID: String)? = nil,
         quote: (uri: String, cid: String)? = nil,
         placeholder: String? = nil,
-        editPost: RichFeedEntry? = nil
+        editPost: RichFeedEntry? = nil,
+        immediateEditPost: RichFeedEntry? = nil
     ) {
         self.postService = postService
         self.mediaService = mediaService
@@ -85,7 +94,14 @@ final class ComposePostViewModel {
         self.quote = quote
         self.placeholder = placeholder
         self.editPost = editPost
-        postText = editPost?.post.safeRecord.text ?? ""
+        self.immediateEditPost = immediateEditPost
+        if let editPost {
+            postText = editPost.post.safeRecord.text ?? ""
+        } else if let immediateEditPost {
+            postText = immediateEditPost.post.safeRecord.text ?? ""
+            immediateEditDeadline = immediateEditPost.post.immediateEditDeadline
+            refreshImmediateEditCountdown()
+        }
     }
 
     /// Convenience initializer using the live client (for transition period).
@@ -97,7 +113,8 @@ final class ComposePostViewModel {
         replyTo: (parentURI: String, parentCID: String, rootURI: String, rootCID: String)? = nil,
         quote: (uri: String, cid: String)? = nil,
         placeholder: String? = nil,
-        editPost: RichFeedEntry? = nil
+        editPost: RichFeedEntry? = nil,
+        immediateEditPost: RichFeedEntry? = nil
     ) {
         self.init(
             postService: blueskyClient,
@@ -109,8 +126,66 @@ final class ComposePostViewModel {
             replyTo: replyTo,
             quote: quote,
             placeholder: placeholder,
-            editPost: editPost
+            editPost: editPost,
+            immediateEditPost: immediateEditPost
         )
+    }
+
+    // MARK: - Immediate edit (in-place edit within Bluesky's 5-minute window)
+
+    /// Whether the composer edits the post record in place instead of
+    /// deleting and reposting it.
+    var isImmediateEdit: Bool {
+        immediateEditPost != nil
+    }
+
+    /// Whether the five-minute edit window has closed.
+    var isImmediateEditExpired: Bool {
+        isImmediateEdit && immediateEditRemainingSeconds <= 0
+    }
+
+    /// Recomputes the remaining edit time, clamped at zero.
+    func refreshImmediateEditCountdown(now: Date = .now) {
+        guard let deadline = immediateEditDeadline else { return }
+        immediateEditRemainingSeconds = max(0, Int(ceil(deadline.timeIntervalSince(now))))
+    }
+
+    /// Ticks the edit-window countdown once per second until it expires or the
+    /// view disappears (which cancels the enclosing task).
+    func runImmediateEditCountdown() async {
+        guard immediateEditDeadline != nil else { return }
+        while !Task.isCancelled {
+            refreshImmediateEditCountdown()
+            if immediateEditRemainingSeconds <= 0 { break }
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    /// Loads the text, alt texts and image previews for an in-place edit. Media
+    /// itself cannot change, so the images are only fetched for the alt-text
+    /// editor's previews.
+    func preloadImmediateEditData() async {
+        guard let immediateEditPost, isPreloadingEdit == false else { return }
+        isPreloadingEdit = true
+        defer { isPreloadingEdit = false }
+
+        postText = immediateEditPost.post.safeRecord.text ?? ""
+        refreshImmediateEditCountdown()
+
+        if let images = immediateEditPost.post.embed?.images {
+            for img in images {
+                let urlString = img.thumb ?? img.fullsize
+                guard let urlString, let url = URL(string: urlString), selectedImages.count < maxImages else { continue }
+                do {
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    let mimeType = urlString.hasSuffix(".png") ? "image/png" : "image/jpeg"
+                    selectedImages.append((data.strippingLocationMetadata(), mimeType))
+                    imageAlts.append(img.alt ?? "")
+                } catch {
+                    AppLogger.moderation.error("Failed to download image for immediate edit: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
     }
 
     // MARK: - Post loading
@@ -291,8 +366,7 @@ final class ComposePostViewModel {
     }
 
     func handleGIFSelection(_ gif: GIFResult) async {
-        guard !isDownloadingGIF else { return }
-        guard !gif.mp4URL.isEmpty else { return }
+        guard !isDownloadingGIF, !gif.mp4URL.isEmpty else { return }
         videoAttachment = nil
         selectedGIFPreviewURL = gif.previewURL
         selectedGIFLinkURL = gif.mp4URL
@@ -311,6 +385,12 @@ final class ComposePostViewModel {
             uploadSpeed = nil
         }
         do {
+            if let immediateEditPost {
+                try await saveImmediateEdit(immediateEditPost)
+                onComplete?()
+                return
+            }
+
             let images: [PostImageAttachment]?
             if selectedImages.isEmpty {
                 images = nil
@@ -367,8 +447,43 @@ final class ComposePostViewModel {
 
             onComplete?()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.message(for: error)
         }
+    }
+
+    /// Edits the post record in place. Throws `PostEditError` or the underlying
+    /// service error; the caller maps it to a user-facing message.
+    private func saveImmediateEdit(_ entry: RichFeedEntry) async throws {
+        refreshImmediateEditCountdown()
+        guard !isImmediateEditExpired else {
+            throw PostEditError.windowExpired
+        }
+        _ = try await postService.editPostInPlace(
+            recordURI: entry.post.uri,
+            text: postText,
+            altTexts: selectedImages.isEmpty ? nil : imageAlts,
+            expectedCID: entry.post.cid,
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
+    /// Maps immediate-edit failures to localized messages; everything else keeps
+    /// its existing description.
+    static func message(for error: Error) -> String {
+        if let editError = error as? PostEditError {
+            switch editError {
+            case .windowExpired:
+                return loc("post.immediate_edit.error_expired")
+            case .editLimitReached:
+                return loc("post.immediate_edit.error_limit")
+            case .changedElsewhere:
+                return loc("post.immediate_edit.error_changed")
+            case .notConfirmed:
+                return loc("post.immediate_edit.error_not_confirmed")
+            }
+        }
+        return error.localizedDescription
     }
 
     // MARK: - Static helpers

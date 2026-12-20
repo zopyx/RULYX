@@ -209,8 +209,10 @@ struct RelationshipsView: View {
                                 .onTapGesture(count: 1) {
                                     selectedActor = actor
                                 }
-                                .appScrollTransition()
+                                // Identifier inside the scroll transition — see ListRowView: the
+                                // other order crashed in SwiftUI's modifier copy.
                                 .accessibilityIdentifier("relationship-row-\(actor.did)")
+                                .appScrollTransition()
                                 .appHoverLift()
                                 .contextMenu {
                                     Button(role: .destructive) {
@@ -1312,10 +1314,8 @@ struct RelationshipsView: View {
             }
 
             // Fetch block record URIs for unblocking in Blocking mode
-            if mode == .blocking {
-                if let uris = try? await container.social.fetchExistingBlockRecordURIs(account: account, appPassword: appPassword) {
-                    blockRecordURIs = uris
-                }
+            if mode == .blocking, let uris = try? await container.social.fetchExistingBlockRecordURIs(account: account, appPassword: appPassword) {
+                blockRecordURIs = uris
             }
 
             // Show status if loaded count differs from expected total. "Blocked by" is no

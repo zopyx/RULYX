@@ -82,8 +82,7 @@ final class PushNotificationCoordinator: ObservableObject {
     }
 
     private func configureRemoteNotificationsIfPossible() async {
-        guard isPushNotificationsEnabled else { return }
-        guard !serviceDID.isEmpty, !appID.isEmpty, !accountStore.accounts.isEmpty else { return }
+        guard isPushNotificationsEnabled, !serviceDID.isEmpty, !appID.isEmpty, !accountStore.accounts.isEmpty else { return }
 
         do {
             let center = UNUserNotificationCenter.current()
@@ -116,8 +115,7 @@ final class PushNotificationCoordinator: ObservableObject {
         guard isPushNotificationsEnabled else { return }
         await configureRemoteNotificationsIfPossible()
 
-        guard let token = deviceTokenHex, !token.isEmpty else { return }
-        guard !serviceDID.isEmpty, !appID.isEmpty else { return }
+        guard let token = deviceTokenHex, !token.isEmpty, !serviceDID.isEmpty, !appID.isEmpty else { return }
 
         let currentAccountsByID = Dictionary(uniqueKeysWithValues: accountStore.accounts.map { ($0.id, $0) })
         let currentAccountIDs = Set(currentAccountsByID.keys)

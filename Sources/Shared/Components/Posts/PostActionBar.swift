@@ -102,6 +102,8 @@ struct PostActionBar: View {
             || callbacks.onTranslate != nil
             || callbacks.onReportPost != nil
             || callbacks.onEditPost != nil
+            || callbacks.onImmediateEditPost != nil
+            || callbacks.isImmediateEditExpired
             || callbacks.onDeletePost != nil
     }
 
@@ -264,8 +266,22 @@ struct PostActionBar: View {
                     }
                 }
             }
-            if callbacks.onEditPost != nil || callbacks.onDeletePost != nil {
+            if callbacks.onEditPost != nil || callbacks.onDeletePost != nil
+                || callbacks.onImmediateEditPost != nil || callbacks.isImmediateEditExpired
+            {
                 Divider()
+            }
+            if callbacks.onImmediateEditPost != nil || callbacks.isImmediateEditExpired {
+                Button {
+                    callbacks.onImmediateEditPost?()
+                } label: {
+                    Label {
+                        immediateEditMenuLabel
+                    } icon: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                }
+                .disabled(callbacks.onImmediateEditPost == nil || callbacks.isImmediateEditExpired)
             }
             if let onEditPost = callbacks.onEditPost {
                 Button(action: onEditPost) {
@@ -294,6 +310,19 @@ struct PostActionBar: View {
     }
 
     // MARK: - Private Helpers
+
+    /// "Immediate edit" menu label with the remaining edit-window time, e.g.
+    /// "Immediate edit · 4:32", or the expired label when the window has closed.
+    private var immediateEditMenuLabel: Text {
+        let title = loc("post.immediate_edit")
+        if callbacks.isImmediateEditExpired {
+            return Text(verbatim: "\(title) · \(loc("post.immediate_edit.expired"))")
+        }
+        if let remaining = callbacks.immediateEditTimeRemaining {
+            return Text(verbatim: "\(title) · \(remaining)")
+        }
+        return Text(verbatim: title)
+    }
 
     /// An action button with an SF Symbol icon and optional count label.
     /// If no action is provided, only the icon+count are shown (no tappable area).

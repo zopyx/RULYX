@@ -70,6 +70,17 @@ import Foundation
         EmptyResponse()
     }
 
+    func editPostInPlace(
+        recordURI _: String,
+        text _: String,
+        altTexts _: [String]?,
+        expectedCID _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> CreateRecordResponse {
+        CreateRecordResponse(uri: "at://mock/post", cid: "edited-cid")
+    }
+
     func fetchPosts(uris _: [String]) async throws -> [RichPost] {
         []
     }

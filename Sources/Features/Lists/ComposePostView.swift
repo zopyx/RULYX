@@ -18,6 +18,9 @@ struct ComposePostView: View {
         NavigationStack {
             List {
                 let activeReplyTo = viewModel.editReplyTo ?? viewModel.replyTo
+                if viewModel.isImmediateEdit {
+                    immediateEditTimerSection
+                }
                 if activeReplyTo != nil || viewModel.quote != nil {
                     Section {
                         if let referencedPost = viewModel.referencedPost {
@@ -101,8 +104,10 @@ struct ComposePostView: View {
                 }
 
                 imageAttachmentsSection
-                replyControlsSection
-                addMediaSection
+                if !viewModel.isImmediateEdit {
+                    replyControlsSection
+                    addMediaSection
+                }
             }
             .pageTitle(navigationTitleString)
             .toolbar {
@@ -114,7 +119,7 @@ struct ComposePostView: View {
                         ProgressView()
                             .scaleEffect(0.8)
                     } else {
-                        Button(loc("compose.post")) {
+                        Button(loc(viewModel.isImmediateEdit ? "actions.save" : "compose.post")) {
                             Task {
                                 await viewModel.post()
                                 if viewModel.errorMessage == nil {
@@ -122,7 +127,10 @@ struct ComposePostView: View {
                                 }
                             }
                         }
-                        .disabled(viewModel.postText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            viewModel.postText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || viewModel.isImmediateEditExpired
+                        )
                     }
                 }
             }
@@ -219,11 +227,51 @@ struct ComposePostView: View {
             .task {
                 await viewModel.loadReferencedPost()
                 await viewModel.preloadEditData()
+                await viewModel.preloadImmediateEditData()
+            }
+            .task {
+                await viewModel.runImmediateEditCountdown()
             }
         }
     }
 
     // MARK: - Section builders
+
+    /// Countdown banner for "Immediate edit": Bluesky's AppView accepts one edit
+    /// within five minutes of posting, and the timer turns red in the last ten
+    /// seconds. The save button locks once it reaches zero.
+    private var immediateEditTimerSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                Image(systemName: viewModel.isImmediateEditExpired ? "clock.badge.xmark" : "clock")
+                    .foregroundStyle(immediateEditTimerColor)
+                if viewModel.isImmediateEditExpired {
+                    Text(loc("post.immediate_edit.expired"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.errorRed)
+                } else {
+                    Text(
+                        verbatim: loc("post.immediate_edit.time_left")
+                            .replacingOccurrences(of: "{n}", with: RichPost.formatImmediateEditRemaining(viewModel.immediateEditRemainingSeconds))
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(immediateEditTimerColor)
+                }
+                Spacer()
+            }
+            .accessibilityElement(children: .combine)
+        } footer: {
+            Text(loc("post.immediate_edit.footer"))
+        }
+    }
+
+    private var immediateEditTimerColor: Color {
+        if viewModel.isImmediateEditExpired || viewModel.immediateEditRemainingSeconds <= 10 {
+            return Color.errorRed
+        }
+        return .secondary
+    }
 
     @ViewBuilder private var imageAttachmentsSection: some View {
         if !viewModel.selectedImages.isEmpty {
@@ -263,27 +311,29 @@ struct ComposePostView: View {
                                         }
                                     }
 
-                                    // Remove button
-                                    HStack {
-                                        Spacer()
-                                        VStack {
-                                            Button {
-                                                viewModel.selectedImages.remove(at: index)
-                                                viewModel.imageAlts.remove(at: index)
-                                            } label: {
-                                                Image(systemName: "xmark.circle.fill")
-                                                    .font(.title3)
-                                                    .foregroundStyle(Color.errorRed)
-                                                    .background(Circle().fill(.ultraThinMaterial).frame(width: 24, height: 24))
-                                            }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel(loc("compose.remove_image"))
-                                            .frame(minWidth: 44, minHeight: 44)
-                                            .contentShape(Rectangle())
+                                    // Remove button (media is locked during an immediate edit)
+                                    if !viewModel.isImmediateEdit {
+                                        HStack {
                                             Spacer()
+                                            VStack {
+                                                Button {
+                                                    viewModel.selectedImages.remove(at: index)
+                                                    viewModel.imageAlts.remove(at: index)
+                                                } label: {
+                                                    Image(systemName: "xmark.circle.fill")
+                                                        .font(.title3)
+                                                        .foregroundStyle(Color.errorRed)
+                                                        .background(Circle().fill(.ultraThinMaterial).frame(width: 24, height: 24))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel(loc("compose.remove_image"))
+                                                .frame(minWidth: 44, minHeight: 44)
+                                                .contentShape(Rectangle())
+                                                Spacer()
+                                            }
                                         }
+                                        .offset(x: 4, y: -4)
                                     }
-                                    .offset(x: 4, y: -4)
                                 }
 
                                 // Alt text preview below thumbnail
@@ -396,6 +446,9 @@ struct ComposePostView: View {
     // MARK: - Computed properties
 
     private var navigationTitleString: String {
+        if viewModel.isImmediateEdit {
+            return loc("post.immediate_edit")
+        }
         if viewModel.editPost != nil {
             return loc("post.edit")
         }
