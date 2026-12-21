@@ -1193,6 +1193,108 @@ class LiveBlueskyClient: ObservableObject,
         )
     }
 
+    // MARK: - Moderation Inbox
+
+    /// DID of the Bluesky moderation service that serves the user-scoped inbox API.
+    private static let bskyModerationServiceDID = "did:plc:ar7c4by46qjdydhdevvrndac"
+
+    /// Fetches a user-scoped moderation inbox resource (`tools.ozone.inbox.*`).
+    ///
+    /// These endpoints are authenticated as the ordinary account and implemented by the
+    /// moderation service, so the request goes through the PDS with the `atproto-proxy`
+    /// header pointing at the labeler service endpoint. (Unlike `createReport`, the PDS
+    /// does not select a default service for `tools.ozone.inbox.*`.)
+    private func fetchModerationInbox<Response: Decodable>(
+        path: String,
+        queryItems: [URLQueryItem],
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> Response {
+        try await sessionService.performAuthenticatedRequest(
+            account: account,
+            appPassword: appPassword
+        ) { authSession in
+            var components = URLComponents(
+                url: authSession.pdsURL.appendingPathComponent("xrpc/\(path)"),
+                resolvingAgainstBaseURL: false
+            )!
+            components.queryItems = queryItems.isEmpty ? nil : queryItems
+            guard let url = components.url else { throw BlueskyAPIError.invalidURL }
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue("Bearer \(authSession.accessJWT)", forHTTPHeaderField: "Authorization")
+            request.setValue("\(Self.bskyModerationServiceDID)#atproto_labeler", forHTTPHeaderField: "atproto-proxy")
+            let (data, httpResponse) = try await httpClient.data(for: request, source: "Moderation Inbox")
+            guard (200 ..< 300).contains(httpResponse.statusCode) else {
+                if let errorPayload = try? JSONDecoder().decode(APIErrorPayload.self, from: data) {
+                    throw BlueskyAPIError.server(errorPayload.message ?? errorPayload.error ?? "Moderation inbox request failed.")
+                }
+                throw BlueskyAPIError.invalidResponse
+            }
+            return try JSONDecoder().decode(Response.self, from: data)
+        }
+    }
+
+    /// Moderation reports submitted by the authenticated account.
+    func fetchModerationInboxReports(
+        filter: String = "all",
+        limit: Int = 50,
+        cursor: String? = nil,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxReportsResponse {
+        var items = [
+            URLQueryItem(name: "filter", value: filter),
+            URLQueryItem(name: "limit", value: String(max(1, min(limit, 100)))),
+        ]
+        if let cursor, !cursor.isEmpty {
+            items.append(URLQueryItem(name: "cursor", value: cursor))
+        }
+        return try await fetchModerationInbox(
+            path: "tools.ozone.inbox.listReports",
+            queryItems: items,
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
+    /// Moderation actions taken against subjects belonging to the authenticated account.
+    func fetchModerationInboxActionedSubjects(
+        filter: String = "all",
+        limit: Int = 50,
+        cursor: String? = nil,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxActionedSubjectsResponse {
+        var items = [
+            URLQueryItem(name: "filter", value: filter),
+            URLQueryItem(name: "limit", value: String(max(1, min(limit, 100)))),
+        ]
+        if let cursor, !cursor.isEmpty {
+            items.append(URLQueryItem(name: "cursor", value: cursor))
+        }
+        return try await fetchModerationInbox(
+            path: "tools.ozone.inbox.listActionedSubjects",
+            queryItems: items,
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
+    /// The authenticated account's current standing with the moderation service.
+    func fetchModerationInboxAccountStatus(
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxAccountStatus {
+        try await fetchModerationInbox(
+            path: "tools.ozone.inbox.getAccountStatus",
+            queryItems: [],
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
     // MARK: - Profile
 
     /// Protocol conformance — delegates to cached variant.

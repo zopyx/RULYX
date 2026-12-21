@@ -225,4 +225,97 @@ final class ModerationReportTests: XCTestCase {
         XCTAssertEqual(body.subject, .record(uri: list.id, cid: "bafylist"))
         XCTAssertEqual(body.modTool?.name.hasPrefix("RULYX/"), true)
     }
+
+    // MARK: - Moderation inbox DTOs
+
+    func testDecodeInboxListReportsResponse() throws {
+        let json = """
+        {
+          "cursor": "next",
+          "reports": [
+            {
+              "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+              "id": 101,
+              "isRead": false,
+              "reasonType": "tools.ozone.report.defs#reasonMisleadingSpam",
+              "reason": "spam replies",
+              "lastActionTaken": "label",
+              "scope": "network",
+              "subject": {
+                "$type": "com.atproto.repo.strongRef",
+                "uri": "at://did:plc:author/app.bsky.feed.post/abc",
+                "cid": "bafy"
+              },
+              "status": "resolved",
+              "createdAt": "2026-12-19T09:12:00.000Z",
+              "updatedAt": "2026-12-20T10:00:00.000Z"
+            }
+          ]
+        }
+        """
+        let response = try JSONDecoder().decode(ModerationInboxReportsResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(response.cursor, "next")
+        XCTAssertEqual(response.reports.count, 1)
+        let report = try XCTUnwrap(response.reports.first)
+        XCTAssertEqual(report.reportID, 101)
+        XCTAssertEqual(report.id, "did:plc:ar7c4by46qjdydhdevvrndac#101")
+        XCTAssertFalse(report.isRead)
+        XCTAssertEqual(report.reasonType, ModerationReportReasonType.misleadingSpam.rawValue)
+        XCTAssertEqual(report.status, "resolved")
+        XCTAssertEqual(report.lastActionTaken, "label")
+        XCTAssertEqual(report.subject?.isAccount, false)
+        XCTAssertEqual(report.subject?.uri, "at://did:plc:author/app.bsky.feed.post/abc")
+    }
+
+    func testDecodeInboxAccountStatus() throws {
+        let json = """
+        {
+          "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+          "standing": "good",
+          "hasActiveStrikes": false,
+          "enforcement": {"state": "none"},
+          "updatedAt": "2026-12-15T10:00:00.000Z"
+        }
+        """
+        let status = try JSONDecoder().decode(ModerationInboxAccountStatus.self, from: Data(json.utf8))
+        XCTAssertEqual(status.standing, "good")
+        XCTAssertEqual(status.hasActiveStrikes, false)
+        XCTAssertEqual(status.enforcement?.state, "none")
+        XCTAssertNil(status.expiresAt)
+    }
+
+    func testDecodeInboxActionedSubjects() throws {
+        let json = """
+        {
+          "subjects": [
+            {
+              "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+              "subject": {"$type": "com.atproto.admin.defs#repoRef", "did": "did:plc:self"},
+              "enforcement": {"state": "labeled", "scope": "network", "labels": ["spam"]},
+              "appeal": {"state": "pending", "appealedAt": "2026-12-16T09:00:00.000Z"},
+              "availableActions": ["appeal"],
+              "latestAction": {
+                "id": 9001,
+                "type": "labelApplied",
+                "scope": "network",
+                "createdAt": "2026-12-15T10:00:00.000Z",
+                "labels": ["spam"]
+              },
+              "actionCount": 1,
+              "createdAt": "2026-12-15T10:00:00.000Z",
+              "updatedAt": "2026-12-16T09:00:00.000Z"
+            }
+          ]
+        }
+        """
+        let response = try JSONDecoder().decode(ModerationInboxActionedSubjectsResponse.self, from: Data(json.utf8))
+        let subject = try XCTUnwrap(response.subjects.first)
+        XCTAssertEqual(subject.subject.isAccount, true)
+        XCTAssertEqual(subject.enforcement.state, "labeled")
+        XCTAssertEqual(subject.enforcement.labels, ["spam"])
+        XCTAssertEqual(subject.appeal?.state, "pending")
+        XCTAssertEqual(subject.availableActions, ["appeal"])
+        XCTAssertEqual(subject.latestAction?.type, "labelApplied")
+        XCTAssertEqual(subject.id, "did:plc:ar7c4by46qjdydhdevvrndac#did:plc:self#2026-12-16T09:00:00.000Z")
+    }
 }

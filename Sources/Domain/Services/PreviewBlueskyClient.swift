@@ -255,6 +255,129 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
         try await Task.sleep(for: .milliseconds(100))
     }
 
+    override func fetchModerationInboxReports(
+        filter _: String,
+        limit _: Int,
+        cursor _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxReportsResponse {
+        try await Task.sleep(for: .milliseconds(120))
+        return ModerationInboxReportsResponse(
+            cursor: nil,
+            reports: [
+                ModerationInboxReport(
+                    src: "did:plc:ar7c4by46qjdydhdevvrndac",
+                    reportID: 101,
+                    isRead: false,
+                    reasonType: ModerationReportReasonType.misleadingSpam.rawValue,
+                    reason: "Repeated spam replies",
+                    lastActionTaken: nil,
+                    scope: "network",
+                    subject: ModerationInboxSubject(
+                        type: "com.atproto.repo.strongRef",
+                        did: nil,
+                        uri: "at://did:plc:spam/app.bsky.feed.post/abc",
+                        cid: "bafyrei",
+                        convoId: nil,
+                        messageId: nil
+                    ),
+                    status: "pending",
+                    createdAt: "2026-12-19T09:12:00.000Z",
+                    updatedAt: "2026-12-19T09:12:00.000Z"
+                ),
+                ModerationInboxReport(
+                    src: "did:plc:ar7c4by46qjdydhdevvrndac",
+                    reportID: 100,
+                    isRead: true,
+                    reasonType: ModerationReportReasonType.harassmentTargeted.rawValue,
+                    reason: nil,
+                    lastActionTaken: "label",
+                    scope: "network",
+                    subject: ModerationInboxSubject(
+                        type: "com.atproto.admin.defs#repoRef",
+                        did: "did:plc:target",
+                        uri: nil,
+                        cid: nil,
+                        convoId: nil,
+                        messageId: nil
+                    ),
+                    status: "resolved",
+                    createdAt: "2026-12-12T15:30:00.000Z",
+                    updatedAt: "2026-12-14T08:00:00.000Z"
+                ),
+            ]
+        )
+    }
+
+    override func fetchModerationInboxActionedSubjects(
+        filter _: String,
+        limit _: Int,
+        cursor _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxActionedSubjectsResponse {
+        try await Task.sleep(for: .milliseconds(120))
+        return ModerationInboxActionedSubjectsResponse(
+            cursor: nil,
+            subjects: [
+                ModerationInboxActionedSubject(
+                    src: "did:plc:ar7c4by46qjdydhdevvrndac",
+                    subject: ModerationInboxSubject(
+                        type: "com.atproto.repo.strongRef",
+                        did: nil,
+                        uri: "at://did:plc:self/app.bsky.feed.post/xyz",
+                        cid: "bafyref",
+                        convoId: nil,
+                        messageId: nil
+                    ),
+                    enforcement: ModerationInboxEnforcement(
+                        state: "labeled",
+                        scope: "network",
+                        expiresAt: nil,
+                        labels: ["spam"]
+                    ),
+                    appeal: ModerationInboxAppeal(
+                        state: "none",
+                        appealedAt: nil,
+                        resolvedAt: nil,
+                        note: nil,
+                        appealableUntil: "2027-01-10T00:00:00.000Z"
+                    ),
+                    availableActions: ["appeal"],
+                    latestAction: ModerationInboxAction(
+                        id: 9001,
+                        type: "labelApplied",
+                        scope: "network",
+                        createdAt: "2026-12-15T10:00:00.000Z",
+                        reversedAt: nil,
+                        expiresAt: nil,
+                        labels: ["spam"],
+                        policies: nil
+                    ),
+                    actionCount: 1,
+                    createdAt: "2026-12-15T10:00:00.000Z",
+                    updatedAt: "2026-12-15T10:00:00.000Z"
+                ),
+            ]
+        )
+    }
+
+    override func fetchModerationInboxAccountStatus(
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxAccountStatus {
+        try await Task.sleep(for: .milliseconds(100))
+        return ModerationInboxAccountStatus(
+            src: "did:plc:ar7c4by46qjdydhdevvrndac",
+            standing: "good",
+            hasActiveStrikes: false,
+            enforcement: ModerationInboxEnforcement(state: "none", scope: nil, expiresAt: nil, labels: nil),
+            updatedAt: "2026-12-15T10:00:00.000Z",
+            expiresAt: nil
+        )
+    }
+
     override func fetchFollowers(
         actor _: String,
         account _: AppAccount,

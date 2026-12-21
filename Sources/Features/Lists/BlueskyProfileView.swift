@@ -19,6 +19,7 @@ struct BlueskyProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = BlueskyProfileViewModel()
     @State private var actionsVM: BlueskyProfileActionsViewModel? = nil
+    @StateObject private var moderationInbox = ProfileModerationInboxViewModel()
 
     // MARK: - Properties
 
@@ -1076,6 +1077,14 @@ struct BlueskyProfileView: View {
                     Text(loc: "profile.account_info")
                 }
 
+                if isOwnProfile {
+                    ProfileModerationInboxSections(model: moderationInbox) {
+                        Task {
+                            await moderationInbox.load(account: account, appPassword: appPassword, using: container.liveClient)
+                        }
+                    }
+                }
+
                 if !viewModel.handleHistory.isEmpty {
                     Section {
                         ForEach(viewModel.handleHistory) { entry in
@@ -1448,6 +1457,11 @@ struct BlueskyProfileView: View {
         }
         .task(id: viewModel.profile?.did) {
             searchAccount = preferredSearchAccount
+            if isOwnProfile {
+                await moderationInbox.load(account: account, appPassword: appPassword, using: container.liveClient)
+            } else {
+                moderationInbox.reset()
+            }
             // Lazy-init actionsVM with real environment objects.
             // No appPassword needed — both blocklist sources are unauthenticated.
             let vm = actionsVM ?? {

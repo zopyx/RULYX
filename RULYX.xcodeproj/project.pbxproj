@@ -276,6 +276,7 @@
 		BDC3DF6F1B30A99EDB60D233 /* CustomSearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78BC1B1C6F11B6ECB47B7C38 /* CustomSearchViewModel.swift */; };
 		BFD705D630672378B4B6EB39 /* ThreadCacheService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA160C2458AEF6F8362BDB8C /* ThreadCacheService.swift */; };
 		BFFA7616952AF45FF89727DC /* BlueskyAPICacheAccountScopeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 015F2557D6D84373D2A8DBD5 /* BlueskyAPICacheAccountScopeTests.swift */; };
+		C14796A3666EADFBC6CB3529 /* ProfileModerationInboxSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9797F3D1D7E7035C06718E89 /* ProfileModerationInboxSections.swift */; };
 		C1C7D754F2BBE96B56A4B217 /* BlueskyAPICache.swift in Sources */ = {isa = PBXBuildFile; fileRef = F256B1ED9CC871BB2EF9D88D /* BlueskyAPICache.swift */; };
 		C318DD2603E2643E325F9E0C /* ProfileDTOs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7851BB6195D310B8CBA71905 /* ProfileDTOs.swift */; };
 		C325BEFD2761FF7A0304AA8A /* MockServicesStubs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A00B9D2A4422A21CA5AA6FE /* MockServicesStubs.swift */; };
@@ -303,6 +304,7 @@
 		D584BFE016AD9E40BE0F5236 /* FloatingGlassToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD3BA60EE6B648F9692548CB /* FloatingGlassToolbar.swift */; };
 		D6BE0E6396DEEB486CD9C679 /* ThreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 397A58D8FCDB62DEDFB1E850 /* ThreadView.swift */; };
 		D6E5CF5F164959F1E4EE3EEB /* StatePanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57053C65176DBDA9C7D5E7E9 /* StatePanels.swift */; };
+		D7AFA51BE2091C48C2014A32 /* ModerationInboxDTOs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3EA3264404DA30106900DB /* ModerationInboxDTOs.swift */; };
 		D82407480CC64963EB48674F /* ActionQueueStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9F8024F2606E01EAC5C0AF3 /* ActionQueueStoreTests.swift */; };
 		D8A147656C71946640371E0F /* PostEmbedViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A82946F15DA62D7434B229CC /* PostEmbedViewTests.swift */; };
 		D8A474B6165D4D1D7158861E /* PostMentionLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79EC1EA75E9BA0A6B388E4C /* PostMentionLinkTests.swift */; };
@@ -434,6 +436,7 @@
 		2E4E5D611DF0D48E0F43B310 /* TimelinePostRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePostRow.swift; sourceTree = "<group>"; };
 		2E72FCCBFC99F97EE9776A02 /* Text+Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Text+Localization.swift"; sourceTree = "<group>"; };
 		2EB5E5195D621EFF015D3888 /* PostDisplayStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostDisplayStyle.swift; sourceTree = "<group>"; };
+		2F3EA3264404DA30106900DB /* ModerationInboxDTOs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModerationInboxDTOs.swift; sourceTree = "<group>"; };
 		2F443E8F0147C2FBD6E44906 /* BlueskyProfileInspecting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlueskyProfileInspecting.swift; sourceTree = "<group>"; };
 		2F662FC1FEE122E2F1F2DDCD /* InferenceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InferenceEngine.swift; sourceTree = "<group>"; };
 		3029D11719C55E7CFA468881 /* SpreadsheetExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadsheetExport.swift; sourceTree = "<group>"; };
@@ -579,6 +582,7 @@
 		961692AE7CB3E6367FB4AE60 /* ThumbnailImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailImageView.swift; sourceTree = "<group>"; };
 		96219F3100D954B9C36729AD /* ListTimelineViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListTimelineViewModel.swift; sourceTree = "<group>"; };
 		97444FC4D28FC65FB64F4BC5 /* ChatAPIDTOsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAPIDTOsTests.swift; sourceTree = "<group>"; };
+		9797F3D1D7E7035C06718E89 /* ProfileModerationInboxSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileModerationInboxSections.swift; sourceTree = "<group>"; };
 		97E9357873CE27FA245BA37D /* es.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = es.json; sourceTree = "<group>"; };
 		98BC13E709C223A7071E5A1B /* AtProtoTid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtProtoTid.swift; sourceTree = "<group>"; };
 		99DCCD6F249A47E302111597 /* LiveBlueskyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBlueskyClient.swift; sourceTree = "<group>"; };
@@ -900,6 +904,7 @@
 				B4B71515BB0ED6F71B12B6A1 /* ListDTOs.swift */,
 				2AEE36F8C21FF6FE90427800 /* MediaDTOs.swift */,
 				508715CD7E0027FA670DFD70 /* ModerationDTOs.swift */,
+				2F3EA3264404DA30106900DB /* ModerationInboxDTOs.swift */,
 				006675F3437E9ECED56FB993 /* NotificationDTOs.swift */,
 				09167C7987F36634E36B82F8 /* PostDTOs.swift */,
 				7851BB6195D310B8CBA71905 /* ProfileDTOs.swift */,
@@ -1007,6 +1012,7 @@
 				C60EF9274EAA9F75C645B6C2 /* NetworkGraphView.swift */,
 				6578B3A3E0D7B991826A37B9 /* ProfileInspectorView.swift */,
 				8A24CB1932E074FF2C29EDDF /* ProfileInspectorViewModel.swift */,
+				9797F3D1D7E7035C06718E89 /* ProfileModerationInboxSections.swift */,
 			);
 			path = Profile;
 			sourceTree = "<group>";
@@ -1753,6 +1759,7 @@
 				398BB89E176CAB86A4C39993 /* ModelDownloadManager.swift in Sources */,
 				7950A0E8D5B3782417905D7E /* ModerationAuditStore.swift in Sources */,
 				AC7C7519D31DDCF0C03EFF99 /* ModerationDTOs.swift in Sources */,
+				D7AFA51BE2091C48C2014A32 /* ModerationInboxDTOs.swift in Sources */,
 				35A414D761B45B5BDA5E92AA /* ModerationRuleStore.swift in Sources */,
 				545500F8CD50C41C0883784C /* ModerationRulesView.swift in Sources */,
 				2D2DFF72E04C7D090DC1936C /* ModerationSplitView.swift in Sources */,
@@ -1792,6 +1799,7 @@
 				574E7B89AFEA877046E57551 /* ProfileInspectorView.swift in Sources */,
 				E9BDA7C614C5E061BB6DFC38 /* ProfileInspectorViewModel.swift in Sources */,
 				77B419800F8C2FC4F163DD8A /* ProfileMembershipModels.swift in Sources */,
+				C14796A3666EADFBC6CB3529 /* ProfileModerationInboxSections.swift in Sources */,
 				3CC2E4A396F61A12A0B58983 /* PushNotificationCoordinator.swift in Sources */,
 				F779CA470E42CDE03028B86D /* PushNotificationRoute.swift in Sources */,
 				CB92F8BAC45E4EDD80C3DFE2 /* RULYXApp.swift in Sources */,
