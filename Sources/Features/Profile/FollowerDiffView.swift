@@ -84,11 +84,11 @@ struct FollowerDiffView: View {
         let did = account.did ?? account.handle
 
         let cacheKey = "followers_diff_\(did)"
-        previousFollowers = RelationshipCache.load(forKey: cacheKey)
+        previousFollowers = await RelationshipCache.loadAsync(forKey: cacheKey)
 
         do {
             followers = try await container.profile.fetchFollowers(actor: did, account: account, appPassword: appPassword)
-            RelationshipCache.save(followers, forKey: cacheKey)
+            await RelationshipCache.saveAsync(followers, forKey: cacheKey)
             statusMessage = previousFollowers.isEmpty ? loc("follower_diff.baseline") : nil
         } catch {
             if !previousFollowers.isEmpty {

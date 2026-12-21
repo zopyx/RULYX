@@ -100,7 +100,7 @@ final class ListsViewModel {
 
         let cacheKey = account.did ?? account.handle
         let hasCache: Bool
-        if let cached = DashboardCache.load(forKey: cacheKey) {
+        if let cached = await DashboardCache.loadAsync(forKey: cacheKey) {
             applyCached(cached)
             isFromCache = true
             hasCache = true
@@ -203,7 +203,9 @@ final class ListsViewModel {
             blockingCount: blockingCount,
             blockedByCount: blockedByCount
         )
-        DashboardCache.save(data, forKey: key)
+        // Encoding + file write run on the cache's utility queue, never on the
+        // main actor, and stay ordered with clear/clearAll on that queue.
+        DashboardCache.saveInBackground(data, forKey: key)
     }
 
     /// Adds a new list to the in-memory collection and updates the cache.
