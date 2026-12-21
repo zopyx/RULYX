@@ -85,8 +85,12 @@ extension ListDetailView {
                         }
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(14)
+                .rulyxCard()
             }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
 
         /// Placeholder shown while the list avatar is loading or missing.

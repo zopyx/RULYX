@@ -73,10 +73,8 @@ struct EmptyStatePanel: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "tray")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
+        VStack(spacing: 10) {
+            RulyxIconTile(systemImage: "tray", tint: .skyPrimary, size: 52)
             Text(title)
                 .appFont(.heading)
             if !message.isEmpty {

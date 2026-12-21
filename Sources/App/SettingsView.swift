@@ -93,11 +93,7 @@ struct SettingsView: View {
                         Text(loc: "settings.appearance.system").tag("system")
                         Text(loc: "settings.appearance.dark").tag("dark")
                     } label: {
-                        Label {
-                            Text(localizationManager.localized("settings.appearance"))
-                        } icon: {
-                            Image(systemName: "moon.fill")
-                        }
+                        settingLabel(localizationManager.localized("settings.appearance"), icon: "moon.fill", tint: .skyPurple)
                     }
 
                     Picker(selection: Binding(
@@ -115,11 +111,7 @@ struct SettingsView: View {
                             .tag(lang.code)
                         }
                     } label: {
-                        Label {
-                            Text(localizationManager.localized("settings.language"))
-                        } icon: {
-                            Image(systemName: "globe")
-                        }
+                        settingLabel(localizationManager.localized("settings.language"), icon: "globe", tint: .skyPrimary)
                     }
                     .accessibilityHint(loc: "settings.language.hint")
                 } header: {
@@ -128,11 +120,7 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $autoBlockBackEnabled) {
-                        Label {
-                            Text(loc("settings.autoblock"))
-                        } icon: {
-                            Image(systemName: "shield.checkered")
-                        }
+                        settingLabel(loc("settings.autoblock"), icon: "shield.checkered", tint: .successGreen)
                     }
                     .accessibilityHint(loc("settings.autoblock.hint"))
 
@@ -143,28 +131,16 @@ struct SettingsView: View {
                                     .tag(interval.rawValue)
                             }
                         } label: {
-                            Label {
-                                Text(loc("settings.autoblock.interval"))
-                            } icon: {
-                                Image(systemName: "clock.arrow.circlepath")
-                            }
+                            settingLabel(loc("settings.autoblock.interval"), icon: "clock.arrow.circlepath", tint: .warningOrange)
                         }
                     }
 
                     Toggle(isOn: $confirmBlocks) {
-                        Label {
-                            Text(loc("settings.confirm_blocks"))
-                        } icon: {
-                            Image(systemName: "hand.raised")
-                        }
+                        settingLabel(loc("settings.confirm_blocks"), icon: "hand.raised", tint: .errorRed)
                     }
 
                     Toggle(isOn: $confirmUnfollow) {
-                        Label {
-                            Text(loc("settings.confirm_unfollow"))
-                        } icon: {
-                            Image(systemName: "person.badge.minus")
-                        }
+                        settingLabel(loc("settings.confirm_unfollow"), icon: "person.badge.minus", tint: .skyPrimary)
                     }
 
                     NavigationLink {
@@ -174,11 +150,7 @@ struct SettingsView: View {
                             .environmentObject(internalListStore)
                             .environmentObject(localizationManager)
                     } label: {
-                        Label {
-                            Text(loc("settings.autoblock.lists"))
-                        } icon: {
-                            Image(systemName: "list.bullet.clipboard")
-                        }
+                        settingLabel(loc("settings.autoblock.lists"), icon: "list.bullet.clipboard", tint: .successGreen)
                     }
                 } header: {
                     Text(loc("settings.moderation"))
@@ -191,11 +163,7 @@ struct SettingsView: View {
                 if appLockManager.isBiometricsAvailable {
                     Section {
                         Toggle(isOn: $appLockManager.isEnabled) {
-                            Label {
-                                Text(loc("settings.biometric_lock").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel))
-                            } icon: {
-                                Image(systemName: biometricIcon)
-                            }
+                            settingLabel(loc("settings.biometric_lock").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel), icon: biometricIcon, tint: .successGreen)
                         }
 
                         if appLockManager.isEnabled {
@@ -224,11 +192,7 @@ struct SettingsView: View {
                             .environmentObject(aiService)
                             .environmentObject(localizationManager)
                     } label: {
-                        Label {
-                            Text(localizationManager.localized("ai.models.title"))
-                        } icon: {
-                            Image(systemName: "brain")
-                        }
+                        settingLabel(localizationManager.localized("ai.models.title"), icon: "brain", tint: .skyPurple)
                     }
                 } header: {
                     Text(localizationManager.localized("settings.ai"))
@@ -238,59 +202,35 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $showBetaFeatures) {
-                        Label {
-                            Text(localizationManager.localized("settings.beta_features"))
-                        } icon: {
-                            Image(systemName: "flask")
-                        }
+                        settingLabel(localizationManager.localized("settings.beta_features"), icon: "flask", tint: .warningOrange)
                     }
 
                     Toggle(isOn: $debugMode) {
-                        Label {
-                            Text(localizationManager.localized("settings.debug"))
-                        } icon: {
-                            Image(systemName: "wrench.adjustable")
-                        }
+                        settingLabel(localizationManager.localized("settings.debug"), icon: "wrench.adjustable", tint: .secondary)
                     }
                     .accessibilityHint(loc: "settings.debug_tools.hint")
 
                     if debugMode {
                         Toggle(isOn: $performanceOverlayEnabled) {
-                            Label {
-                                Text("Performance Overlay")
-                            } icon: {
-                                Image(systemName: "chart.bar.fill")
-                            }
+                            settingLabel("Performance Overlay", icon: "chart.bar.fill", tint: .skyPrimary)
                         }
 
                         Toggle(isOn: $showDangerousOperations) {
-                            Label {
-                                Text(localizationManager.localized("settings.dangerous_operations"))
-                            } icon: {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                            }
+                            settingLabel(localizationManager.localized("settings.dangerous_operations"), icon: "exclamationmark.triangle.fill", tint: .warningOrange)
                         }
                         .accessibilityHint(loc: "settings.dangerous_operations.hint")
 
                         Button {
                             isShowingHTTPRequestDebugView = true
                         } label: {
-                            Label {
-                                Text(localizationManager.localized("debug.http.title"))
-                            } icon: {
-                                Image(systemName: "antenna.radiowaves.left.and.right")
-                            }
+                            settingLabel(localizationManager.localized("debug.http.title"), icon: "antenna.radiowaves.left.and.right", tint: .skyPrimary)
                         }
                     }
 
                     Button(role: .destructive) {
                         isShowingClearCacheConfirmation = true
                     } label: {
-                        Label {
-                            Text(localizationManager.localized("settings.clear_cache"))
-                        } icon: {
-                            Image(systemName: "trash")
-                        }
+                        settingLabel(localizationManager.localized("settings.clear_cache"), icon: "trash", tint: .errorRed)
                     }
                     .accessibilityHint(loc: "settings.clear_cache.hint")
 
@@ -343,6 +283,14 @@ struct SettingsView: View {
     }
 
     // MARK: - Private Helpers
+
+    /// Settings row label with a tinted icon tile, matching the shared card system.
+    private func settingLabel(_ title: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 12) {
+            RulyxIconTile(systemImage: icon, tint: tint, size: 30)
+            Text(title)
+        }
+    }
 
     /// Returns the SF Symbol name for the device's biometric type.
     /// - `.faceID` → `"faceid"`

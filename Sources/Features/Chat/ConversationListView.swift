@@ -97,12 +97,10 @@ struct ConversationListView: View {
                 } else if chatStore.conversations.isEmpty {
                     VStack(spacing: 12) {
                         Spacer()
-                        Image(systemName: "bubble.left.and.bubble.right")
-                            .font(.system(size: 48))
-                            .foregroundStyle(.secondary)
-                        Text(loc: "chat.empty.title")
+                        RulyxIconTile(systemImage: "bubble.left.and.bubble.right", tint: .skyPrimary, size: 56)
+                        Text(loc("chat.empty.title"))
                             .font(.headline)
-                        Text(loc: "chat.empty.desc")
+                        Text(loc("chat.empty.desc"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -116,6 +114,12 @@ struct ConversationListView: View {
                             NavigationLink(value: convo) {
                                 ConversationRowView(conversation: convo, currentAccountDID: chatStore.currentAccountDID)
                             }
+                            .padding(.vertical, 10)
+                            .padding(.horizontal, 14)
+                            .rulyxCard()
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                             .swipeActions(edge: .trailing) {
                                 if convo.muted {
                                     Button {
@@ -147,6 +151,8 @@ struct ConversationListView: View {
                         }
                     }
                     .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.rulyxCanvas)
                     .environment(\.editMode, $editMode)
                 }
             }
@@ -242,8 +248,17 @@ struct ConversationListView: View {
                             .font(.title2.weight(.semibold))
                             .foregroundStyle(.white)
                             .frame(width: 56, height: 56)
-                            .background(Circle().fill(Color.skyPrimary))
-                            .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                            .background(
+                                Circle().fill(
+                                    LinearGradient(
+                                        colors: [Color.skyPrimary, Color.skyPrimary.opacity(0.82)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                            )
+                            .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                            .shadow(color: Color.skyPrimary.opacity(0.42), radius: 14, y: 8)
                     }
                     .accessibilityLabel(loc("chat.new"))
                     .padding(.trailing, 16)

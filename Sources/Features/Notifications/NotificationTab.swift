@@ -125,6 +125,12 @@ struct NotificationTab: View {
                         }
                     }
                 )
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+                .rulyxCard()
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
                 .onAppear {
                     if entry.id == viewModel.entries.last?.id {
                         loadMore()
@@ -133,6 +139,8 @@ struct NotificationTab: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .refreshable {
             await refresh()
         }
