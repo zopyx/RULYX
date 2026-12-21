@@ -1078,7 +1078,12 @@ struct BlueskyProfileView: View {
                 }
 
                 if isOwnProfile {
-                    ProfileModerationInboxSections(model: moderationInbox) {
+                    ProfileModerationInboxSections(
+                        model: moderationInbox,
+                        account: account,
+                        appPassword: appPassword,
+                        client: container.liveClient
+                    ) {
                         Task {
                             await moderationInbox.load(account: account, appPassword: appPassword, using: container.liveClient)
                         }

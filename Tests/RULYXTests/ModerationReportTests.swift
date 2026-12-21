@@ -318,4 +318,42 @@ final class ModerationReportTests: XCTestCase {
         XCTAssertEqual(subject.latestAction?.type, "labelApplied")
         XCTAssertEqual(subject.id, "did:plc:ar7c4by46qjdydhdevvrndac#did:plc:self#2026-12-16T09:00:00.000Z")
     }
+
+    func testDecodeInboxReportDetailResponse() throws {
+        let json = """
+        {
+          "report": {
+            "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+            "id": 100,
+            "isRead": true,
+            "reasonType": "tools.ozone.report.defs#reasonHarassmentTargeted",
+            "subject": {"$type": "com.atproto.repo.strongRef", "uri": "at://did:plc:x/app.bsky.feed.post/1", "cid": "bafy"},
+            "record": {"$type": "app.bsky.feed.post", "text": "hello"},
+            "accountStatus": {"enforcement": "labeled", "hosting": "active"},
+            "subjectStatus": {"takendown": false, "deleted": false},
+            "status": "resolved",
+            "createdAt": "2026-12-12T15:30:00.000Z",
+            "updatedAt": "2026-12-14T08:00:00.000Z"
+          },
+          "resolution": {
+            "outcome": "actionTaken",
+            "actionTaken": "label",
+            "scope": "network",
+            "resolvedAt": "2026-12-14T08:00:00.000Z"
+          }
+        }
+        """
+        let detail = try JSONDecoder().decode(ModerationInboxReportDetailResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(detail.report.reportID, 100)
+        XCTAssertEqual(detail.report.record, .object([
+            "$type": .string("app.bsky.feed.post"),
+            "text": .string("hello"),
+        ]))
+        XCTAssertEqual(detail.report.accountStatus?.enforcement, "labeled")
+        XCTAssertEqual(detail.report.accountStatus?.hosting, "active")
+        XCTAssertEqual(detail.report.subjectStatus?.takendown, false)
+        XCTAssertEqual(detail.resolution?.outcome, "actionTaken")
+        XCTAssertEqual(detail.resolution?.actionTaken, "label")
+        XCTAssertEqual(detail.resolution?.scope, "network")
+    }
 }

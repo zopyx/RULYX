@@ -30,6 +30,11 @@ struct ModerationInboxReport: Decodable, Identifiable, Equatable {
     let createdAt: String
     let updatedAt: String
 
+    // Detail-only fields (present on `tools.ozone.inbox.getReport`).
+    let record: JSONValue?
+    let accountStatus: ModerationInboxReportedAccountStatus?
+    let subjectStatus: ModerationInboxReportedRecordStatus?
+
     var id: String {
         "\(src)#\(reportID)"
     }
@@ -46,7 +51,38 @@ struct ModerationInboxReport: Decodable, Identifiable, Equatable {
         case status
         case createdAt
         case updatedAt
+        case record
+        case accountStatus
+        case subjectStatus
     }
+}
+
+// MARK: - Report detail (tools.ozone.inbox.getReport)
+
+/// Response from `tools.ozone.inbox.getReport`.
+struct ModerationInboxReportDetailResponse: Decodable, Equatable {
+    let report: ModerationInboxReport
+    let resolution: ModerationInboxResolution?
+}
+
+/// Resolution of a submitted report (present once resolved).
+struct ModerationInboxResolution: Decodable, Equatable {
+    let outcome: String
+    let actionTaken: String?
+    let scope: String?
+    let resolvedAt: String
+}
+
+/// Current status of the reported account or record owner.
+struct ModerationInboxReportedAccountStatus: Decodable, Equatable {
+    let enforcement: String
+    let hosting: String?
+}
+
+/// Current status of a reported record.
+struct ModerationInboxReportedRecordStatus: Decodable, Equatable {
+    let takendown: Bool
+    let deleted: Bool?
 }
 
 /// Subject union as returned in inbox views (repoRef / strongRef / chat refs).

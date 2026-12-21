@@ -1282,6 +1282,20 @@ class LiveBlueskyClient: ObservableObject,
         )
     }
 
+    /// Detailed view of a single submitted moderation report.
+    func fetchModerationInboxReport(
+        id: Int,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxReportDetailResponse {
+        try await fetchModerationInbox(
+            path: "tools.ozone.inbox.getReport",
+            queryItems: [URLQueryItem(name: "id", value: String(id))],
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
     /// The authenticated account's current standing with the moderation service.
     func fetchModerationInboxAccountStatus(
         account: AppAccount,

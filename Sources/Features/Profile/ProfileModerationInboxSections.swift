@@ -75,6 +75,9 @@ final class ProfileModerationInboxViewModel: ObservableObject {
 /// submitted moderation requests and moderation actions against the account.
 struct ProfileModerationInboxSections: View {
     @ObservedObject var model: ProfileModerationInboxViewModel
+    let account: AppAccount
+    let appPassword: String
+    let client: LiveBlueskyClient
     let onRetry: () -> Void
 
     @EnvironmentObject private var localizationManager: LocalizationManager
@@ -156,7 +159,16 @@ struct ProfileModerationInboxSections: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(model.reports) { report in
-                    reportRow(report)
+                    NavigationLink {
+                        ModerationReportDetailView(
+                            report: report,
+                            account: account,
+                            appPassword: appPassword,
+                            client: client
+                        )
+                    } label: {
+                        reportRow(report)
+                    }
                 }
             }
         } header: {
@@ -202,10 +214,23 @@ struct ProfileModerationInboxSections: View {
                     .lineLimit(3)
             }
             HStack(spacing: 6) {
+                Text("#\(report.reportID)")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Text("·")
+                    .foregroundStyle(.tertiary)
                 if let date = SharedDateFormatters.parseISO8601(report.updatedAt) {
                     Text(relativeTimeString(from: date))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
+                }
+                if let scope = report.scope, !scope.isEmpty {
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text(scopeTitle(scope))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
                 if let action = report.lastActionTaken, !action.isEmpty {
                     Text("·")
@@ -398,6 +423,15 @@ struct ProfileModerationInboxSections: View {
         case "pending": .orange
         case "resolved": .green
         default: .neutral
+        }
+    }
+
+    private func scopeTitle(_ value: String) -> String {
+        switch value {
+        case "network": loc("profile.moderation.scope.network")
+        case "app": loc("profile.moderation.scope.app")
+        case "labelOnly": loc("profile.moderation.scope.label_only")
+        default: value
         }
     }
 

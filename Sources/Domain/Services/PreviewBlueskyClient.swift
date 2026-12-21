@@ -284,7 +284,10 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
                     ),
                     status: "pending",
                     createdAt: "2026-12-19T09:12:00.000Z",
-                    updatedAt: "2026-12-19T09:12:00.000Z"
+                    updatedAt: "2026-12-19T09:12:00.000Z",
+                    record: nil,
+                    accountStatus: nil,
+                    subjectStatus: nil
                 ),
                 ModerationInboxReport(
                     src: "did:plc:ar7c4by46qjdydhdevvrndac",
@@ -304,9 +307,69 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
                     ),
                     status: "resolved",
                     createdAt: "2026-12-12T15:30:00.000Z",
-                    updatedAt: "2026-12-14T08:00:00.000Z"
+                    updatedAt: "2026-12-14T08:00:00.000Z",
+                    record: nil,
+                    accountStatus: nil,
+                    subjectStatus: nil
                 ),
             ]
+        )
+    }
+
+    override func fetchModerationInboxReport(
+        id: Int,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxReportDetailResponse {
+        try await Task.sleep(for: .milliseconds(100))
+        let resolved = id == 100
+        let report = ModerationInboxReport(
+            src: "did:plc:ar7c4by46qjdydhdevvrndac",
+            reportID: id,
+            isRead: resolved,
+            reasonType: resolved
+                ? ModerationReportReasonType.harassmentTargeted.rawValue
+                : ModerationReportReasonType.misleadingSpam.rawValue,
+            reason: resolved ? nil : "Repeated spam replies",
+            lastActionTaken: resolved ? "label" : nil,
+            scope: "network",
+            subject: resolved
+                ? ModerationInboxSubject(
+                    type: "com.atproto.admin.defs#repoRef",
+                    did: "did:plc:target",
+                    uri: nil,
+                    cid: nil,
+                    convoId: nil,
+                    messageId: nil
+                )
+                : ModerationInboxSubject(
+                    type: "com.atproto.repo.strongRef",
+                    did: nil,
+                    uri: "at://did:plc:spam/app.bsky.feed.post/abc",
+                    cid: "bafyrei",
+                    convoId: nil,
+                    messageId: nil
+                ),
+            status: resolved ? "resolved" : "pending",
+            createdAt: resolved ? "2026-12-12T15:30:00.000Z" : "2026-12-19T09:12:00.000Z",
+            updatedAt: resolved ? "2026-12-14T08:00:00.000Z" : "2026-12-19T09:12:00.000Z",
+            record: resolved ? nil : .object([
+                "$type": .string("app.bsky.feed.post"),
+                "text": .string("Buy cheap followers now!"),
+            ]),
+            accountStatus: .init(enforcement: resolved ? "labeled" : "none", hosting: "active"),
+            subjectStatus: resolved ? nil : .init(takendown: false, deleted: false)
+        )
+        return ModerationInboxReportDetailResponse(
+            report: report,
+            resolution: resolved
+                ? ModerationInboxResolution(
+                    outcome: "actionTaken",
+                    actionTaken: "label",
+                    scope: "network",
+                    resolvedAt: "2026-12-14T08:00:00.000Z"
+                )
+                : nil
         )
     }
 
