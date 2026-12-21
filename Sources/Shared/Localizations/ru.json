@@ -1655,5 +1655,6 @@
   "profile.moderation.subject.last_reported": "Последняя жалоба",
   "profile.moderation.subject.no_reports": "Нет жалоб",
   "profile.moderation.subject.reported_reasons": "Причины жалоб",
-  "profile.moderation.subject.reports_summary": "Жалобы на этот контент"
+  "profile.moderation.subject.reports_summary": "Жалобы на этот контент",
+  "profile.moderation.load_more": "Загрузить ещё"
 }

@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "รายงานล่าสุด",
   "profile.moderation.subject.no_reports": "ไม่มีการรายงาน",
   "profile.moderation.subject.reported_reasons": "เหตุผลที่ถูกรายงาน",
-  "profile.moderation.subject.reports_summary": "การรายงานเนื้อหานี้"
+  "profile.moderation.subject.reports_summary": "การรายงานเนื้อหานี้",
+  "profile.moderation.load_more": "โหลดเพิ่มเติม"
 }

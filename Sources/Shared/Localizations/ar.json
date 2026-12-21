@@ -1663,5 +1663,6 @@
   "profile.moderation.subject.last_reported": "آخر بلاغ",
   "profile.moderation.subject.no_reports": "لا توجد بلاغات",
   "profile.moderation.subject.reported_reasons": "الأسباب المُبلَّغ عنها",
-  "profile.moderation.subject.reports_summary": "البلاغات ضد هذا المحتوى"
+  "profile.moderation.subject.reports_summary": "البلاغات ضد هذا المحتوى",
+  "profile.moderation.load_more": "تحميل المزيد"
 }

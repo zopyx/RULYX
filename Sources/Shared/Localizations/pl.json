@@ -1655,5 +1655,6 @@
   "profile.moderation.subject.last_reported": "Ostatnie zgłoszenie",
   "profile.moderation.subject.no_reports": "Brak zgłoszeń",
   "profile.moderation.subject.reported_reasons": "Zgłoszone powody",
-  "profile.moderation.subject.reports_summary": "Zgłoszenia tej treści"
+  "profile.moderation.subject.reports_summary": "Zgłoszenia tej treści",
+  "profile.moderation.load_more": "Wczytaj więcej"
 }

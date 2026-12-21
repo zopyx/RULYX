@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Báo cáo gần nhất",
   "profile.moderation.subject.no_reports": "Không có báo cáo",
   "profile.moderation.subject.reported_reasons": "Lý do bị báo cáo",
-  "profile.moderation.subject.reports_summary": "Báo cáo về nội dung này"
+  "profile.moderation.subject.reports_summary": "Báo cáo về nội dung này",
+  "profile.moderation.load_more": "Xem thêm"
 }

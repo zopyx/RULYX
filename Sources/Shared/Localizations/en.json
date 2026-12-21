@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Last Reported",
   "profile.moderation.subject.no_reports": "No reports",
   "profile.moderation.subject.reported_reasons": "Reported Reasons",
-  "profile.moderation.subject.reports_summary": "Reports Against This Content"
+  "profile.moderation.subject.reports_summary": "Reports Against This Content",
+  "profile.moderation.load_more": "Load More"
 }

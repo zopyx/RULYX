@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "마지막 신고",
   "profile.moderation.subject.no_reports": "신고 없음",
   "profile.moderation.subject.reported_reasons": "신고된 사유",
-  "profile.moderation.subject.reports_summary": "이 콘텐츠에 대한 신고"
+  "profile.moderation.subject.reports_summary": "이 콘텐츠에 대한 신고",
+  "profile.moderation.load_more": "더 불러오기"
 }

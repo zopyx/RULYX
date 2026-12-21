@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Son Rapor",
   "profile.moderation.subject.no_reports": "Rapor yok",
   "profile.moderation.subject.reported_reasons": "Bildirilen Nedenler",
-  "profile.moderation.subject.reports_summary": "Bu İçeriğe Yönelik Raporlar"
+  "profile.moderation.subject.reports_summary": "Bu İçeriğe Yönelik Raporlar",
+  "profile.moderation.load_more": "Daha fazla yükle"
 }

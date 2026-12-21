@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "最近举报",
   "profile.moderation.subject.no_reports": "没有举报",
   "profile.moderation.subject.reported_reasons": "举报原因",
-  "profile.moderation.subject.reports_summary": "针对此内容的举报"
+  "profile.moderation.subject.reports_summary": "针对此内容的举报",
+  "profile.moderation.load_more": "加载更多"
 }

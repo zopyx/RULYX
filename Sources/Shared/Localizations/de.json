@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Zuletzt gemeldet",
   "profile.moderation.subject.no_reports": "Keine Meldungen",
   "profile.moderation.subject.reported_reasons": "Gemeldete Gründe",
-  "profile.moderation.subject.reports_summary": "Meldungen gegen diesen Inhalt"
+  "profile.moderation.subject.reports_summary": "Meldungen gegen diesen Inhalt",
+  "profile.moderation.load_more": "Mehr laden"
 }

@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Laatst gemeld",
   "profile.moderation.subject.no_reports": "Geen meldingen",
   "profile.moderation.subject.reported_reasons": "Gemelde redenen",
-  "profile.moderation.subject.reports_summary": "Meldingen tegen deze inhoud"
+  "profile.moderation.subject.reports_summary": "Meldingen tegen deze inhoud",
+  "profile.moderation.load_more": "Meer laden"
 }

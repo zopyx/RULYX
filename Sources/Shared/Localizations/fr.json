@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Dernier signalement",
   "profile.moderation.subject.no_reports": "Aucun signalement",
   "profile.moderation.subject.reported_reasons": "Motifs signalés",
-  "profile.moderation.subject.reports_summary": "Signalements contre ce contenu"
+  "profile.moderation.subject.reports_summary": "Signalements contre ce contenu",
+  "profile.moderation.load_more": "Charger plus"
 }

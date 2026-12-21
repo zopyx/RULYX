@@ -11,6 +11,10 @@ final class ProfileModerationInboxViewModel: ObservableObject {
     @Published private(set) var reports: [ModerationInboxReport] = []
     @Published private(set) var actionedSubjects: [ModerationInboxActionedSubject] = []
     @Published private(set) var notifications: [ModerationInboxNotification] = []
+    @Published private(set) var reportsCursor: String?
+    @Published private(set) var actionedCursor: String?
+    @Published private(set) var isLoadingMoreReports = false
+    @Published private(set) var isLoadingMoreSubjects = false
     @Published private(set) var isLoading = false
     @Published private(set) var hasLoaded = false
     @Published private(set) var errorMessage: String?
@@ -32,13 +36,17 @@ final class ProfileModerationInboxViewModel: ObservableObject {
             log(error, resource: "accountStatus")
         }
         do {
-            reports = try await client.fetchModerationInboxReports(account: account, appPassword: appPassword).reports
+            let response = try await client.fetchModerationInboxReports(account: account, appPassword: appPassword)
+            reports = response.reports
+            reportsCursor = response.cursor
         } catch {
             failures += 1
             log(error, resource: "listReports")
         }
         do {
-            actionedSubjects = try await client.fetchModerationInboxActionedSubjects(account: account, appPassword: appPassword).subjects
+            let response = try await client.fetchModerationInboxActionedSubjects(account: account, appPassword: appPassword)
+            actionedSubjects = response.subjects
+            actionedCursor = response.cursor
         } catch {
             failures += 1
             log(error, resource: "listActionedSubjects")
@@ -58,12 +66,54 @@ final class ProfileModerationInboxViewModel: ObservableObject {
         isLoading = false
     }
 
+    /// Fetches the next page of submitted moderation reports.
+    func loadMoreReports(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
+        guard let cursor = reportsCursor, !isLoadingMoreReports else { return }
+        isLoadingMoreReports = true
+        defer { isLoadingMoreReports = false }
+        do {
+            let response = try await client.fetchModerationInboxReports(
+                cursor: cursor,
+                account: account,
+                appPassword: appPassword
+            )
+            let existing = Set(reports.map(\.id))
+            reports.append(contentsOf: response.reports.filter { !existing.contains($0.id) })
+            reportsCursor = response.cursor
+        } catch {
+            log(error, resource: "listReports (more)")
+        }
+    }
+
+    /// Fetches the next page of moderation actions against the account.
+    func loadMoreActionedSubjects(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
+        guard let cursor = actionedCursor, !isLoadingMoreSubjects else { return }
+        isLoadingMoreSubjects = true
+        defer { isLoadingMoreSubjects = false }
+        do {
+            let response = try await client.fetchModerationInboxActionedSubjects(
+                cursor: cursor,
+                account: account,
+                appPassword: appPassword
+            )
+            let existing = Set(actionedSubjects.map(\.id))
+            actionedSubjects.append(contentsOf: response.subjects.filter { !existing.contains($0.id) })
+            actionedCursor = response.cursor
+        } catch {
+            log(error, resource: "listActionedSubjects (more)")
+        }
+    }
+
     /// Clears data when the profile stops being the current account.
     func reset() {
         status = nil
         reports = []
         actionedSubjects = []
         notifications = []
+        reportsCursor = nil
+        actionedCursor = nil
+        isLoadingMoreReports = false
+        isLoadingMoreSubjects = false
         errorMessage = nil
         hasLoaded = false
         isLoading = false
@@ -325,6 +375,26 @@ struct ProfileModerationInboxSections: View {
                         reportRow(report)
                     }
                 }
+                if model.reportsCursor != nil {
+                    Button {
+                        Task {
+                            await model.loadMoreReports(account: account, appPassword: appPassword, using: client)
+                        }
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if model.isLoadingMoreReports {
+                                ProgressView()
+                            } else {
+                                Text(loc("profile.moderation.load_more"))
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.skyPrimary)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .disabled(model.isLoadingMoreReports)
+                }
             }
         } header: {
             HStack(spacing: 8) {
@@ -432,6 +502,26 @@ struct ProfileModerationInboxSections: View {
                     } else {
                         actionedRow(item)
                     }
+                }
+                if model.actionedCursor != nil {
+                    Button {
+                        Task {
+                            await model.loadMoreActionedSubjects(account: account, appPassword: appPassword, using: client)
+                        }
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if model.isLoadingMoreSubjects {
+                                ProgressView()
+                            } else {
+                                Text(loc("profile.moderation.load_more"))
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.skyPrimary)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .disabled(model.isLoadingMoreSubjects)
                 }
             }
         } header: {

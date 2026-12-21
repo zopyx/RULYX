@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "Última denúncia",
   "profile.moderation.subject.no_reports": "Sem denúncias",
   "profile.moderation.subject.reported_reasons": "Motivos denunciados",
-  "profile.moderation.subject.reports_summary": "Denúncias contra este conteúdo"
+  "profile.moderation.subject.reports_summary": "Denúncias contra este conteúdo",
+  "profile.moderation.load_more": "Carregar mais"
 }

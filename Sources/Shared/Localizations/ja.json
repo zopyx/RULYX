@@ -1647,5 +1647,6 @@
   "profile.moderation.subject.last_reported": "最後の通報",
   "profile.moderation.subject.no_reports": "通報なし",
   "profile.moderation.subject.reported_reasons": "通報された理由",
-  "profile.moderation.subject.reports_summary": "このコンテンツに対する通報"
+  "profile.moderation.subject.reports_summary": "このコンテンツに対する通報",
+  "profile.moderation.load_more": "さらに読み込む"
 }
