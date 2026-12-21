@@ -1247,7 +1247,7 @@ struct RelationshipsView: View {
         errorMessage = nil
 
         let cached: [BlueskyActor] = if let key = cacheKey {
-            RelationshipCache.load(forKey: key)
+            await RelationshipCache.loadAsync(forKey: key)
         } else {
             []
         }
@@ -1332,7 +1332,7 @@ struct RelationshipsView: View {
                 await fetchStats(for: actors)
             }
             if let key = cacheKey {
-                RelationshipCache.save(actors, forKey: key)
+                await RelationshipCache.saveAsync(actors, forKey: key)
             }
         } catch {
             if actors.isEmpty {

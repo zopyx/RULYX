@@ -56,6 +56,24 @@ final class RelationshipCacheTests: XCTestCase {
         RelationshipCache.save([], forKey: key2)
     }
 
+    func testBackgroundSaveIsOrderedWithClear() {
+        let actors = [BlueskyActor(did: "did:plc:ordered", handle: "ordered.bsky.social")]
+        RelationshipCache.saveInBackground(actors, forKey: testKey)
+        // clear() synchronises on the cache's serial queue, so the queued
+        // background save must have completed before the clear removes the file.
+        RelationshipCache.clear(forKey: testKey)
+        XCTAssertTrue(RelationshipCache.load(forKey: testKey).isEmpty)
+    }
+
+    func testAsyncRoundTrip() async {
+        let actors = [BlueskyActor(did: "did:plc:async", handle: "async.bsky.social")]
+        RelationshipCache.saveInBackground(actors, forKey: testKey)
+        let loaded = await RelationshipCache.loadAsync(forKey: testKey)
+        XCTAssertEqual(loaded.count, 1)
+        XCTAssertEqual(loaded.first?.handle, "async.bsky.social")
+        RelationshipCache.clear(forKey: testKey)
+    }
+
     func testCachePersistsActorProperties() {
         let date = Date.now.addingTimeInterval(-86400 * 30)
         let actors = [BlueskyActor(did: "did:plc:test", handle: "test.bsky.social", displayName: "Test User", avatarURL: URL(string: "https://example.com/avatar.png"), createdAt: date)]
