@@ -63,51 +63,9 @@ struct ListsView: View {
                         }
 
                         Section {
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading) {
-                                Button {
-                                    presentationState.showFollowers = true
-                                } label: {
-                                    relationshipRow(
-                                        label: loc("lists.followers"),
-                                        count: viewModel.activeProfile?.followersCount
-                                    )
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    presentationState.showFollowing = true
-                                } label: {
-                                    relationshipRow(
-                                        label: loc("lists.following"),
-                                        count: viewModel.followingCount ?? viewModel.activeProfile?.followsCount
-                                    )
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    presentationState.showBlocking = true
-                                } label: {
-                                    relationshipRow(
-                                        label: loc("lists.blocking"),
-                                        count: viewModel.blockingCount,
-                                        isLoading: viewModel.blockingCount == nil && (viewModel.isLoading || viewModel.isRefreshing)
-                                    )
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    presentationState.showBlockedBy = true
-                                } label: {
-                                    relationshipRow(
-                                        label: loc("lists.blocked_by"),
-                                        count: viewModel.blockedByCount,
-                                        isLoading: viewModel.blockedByCount == nil && (viewModel.isLoading || viewModel.isRefreshing)
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
+                            metricCard
                         }
-                        .listRowInsets(EdgeInsets())
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listSectionSeparator(.hidden)
 
@@ -567,39 +525,79 @@ struct ListsView: View {
         viewModel.updateRelationshipCount(mode, count: count, for: accountStore.activeAccount)
     }
 
-    private func relationshipRow(label: String, count: Int?, isLoading: Bool = false) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label)
-                    .appFont(.heading)
-                    .lineLimit(1)
-                    .foregroundStyle(.primary)
-                if isLoading {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                } else {
-                    Text(count.map { "\($0)" } ?? "-")
-                        .appFont(.statistic)
-                        .foregroundStyle(Color.skyPrimary)
-                }
-            }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .flipsForRightToLeftLayoutDirection(true)
-                .appFont(.subheading)
-                .foregroundStyle(Color.skyPrimary.opacity(0.8))
+    /// The 2×2 relationship metric card: one neutral card with hairline dividers instead of
+    /// four separate gradient tiles.
+    private var metricCard: some View {
+        let blockingLoading = viewModel.blockingCount == nil && (viewModel.isLoading || viewModel.isRefreshing)
+        let blockedByLoading = viewModel.blockedByCount == nil && (viewModel.isLoading || viewModel.isRefreshing)
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
+            metricButton(
+                systemImage: "person.2",
+                tint: .skyPrimary,
+                label: loc("lists.followers"),
+                count: viewModel.activeProfile?.followersCount,
+                showBottomDivider: true,
+                showTrailingDivider: true
+            ) { presentationState.showFollowers = true }
+
+            metricButton(
+                systemImage: "person.2",
+                tint: .skyPrimary,
+                label: loc("lists.following"),
+                count: viewModel.followingCount ?? viewModel.activeProfile?.followsCount,
+                showBottomDivider: true
+            ) { presentationState.showFollowing = true }
+
+            metricButton(
+                systemImage: "hand.raised",
+                tint: .errorRed,
+                label: loc("lists.blocking"),
+                count: viewModel.blockingCount,
+                isLoading: blockingLoading,
+                showTrailingDivider: true
+            ) { presentationState.showBlocking = true }
+
+            metricButton(
+                systemImage: "shield",
+                tint: .warningOrange,
+                label: loc("lists.blocked_by"),
+                count: viewModel.blockedByCount,
+                isLoading: blockedByLoading
+            ) { presentationState.showBlockedBy = true }
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(LinearGradient.cardSurfaceGradient)
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.rulyxCardBorder, lineWidth: 1)
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.skyPrimary.opacity(0.10), lineWidth: 1)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.05), radius: 10, y: 6)
+    }
+
+    private func metricButton(
+        systemImage: String,
+        tint: Color,
+        label: String,
+        count: Int?,
+        isLoading: Bool = false,
+        showBottomDivider: Bool = false,
+        showTrailingDivider: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            RulyxMetricCell(
+                systemImage: systemImage,
+                tint: tint,
+                label: label,
+                value: count.map { "\($0)" },
+                isLoading: isLoading,
+                showBottomDivider: showBottomDivider,
+                showTrailingDivider: showTrailingDivider
+            )
         }
-        .appButtonAccessibility(label: "\(label), \(count.map { "\($0)" } ?? "-")", hint: loc("rel.view.hint"))
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label), \(count.map { "\($0)" } ?? "-")")
+        .accessibilityHint(loc("rel.view.hint"))
     }
 
     private func activeAccountMember(_ account: AppAccount) -> BlueskyListMember {

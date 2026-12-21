@@ -183,7 +183,12 @@ final class PushNotificationCoordinator: ObservableObject {
     }
 
     private var isPushNotificationsEnabled: Bool {
-        Bundle.main.object(forInfoDictionaryKey: "PushNotificationsEnabled") as? Bool ?? false
+        // `--uitesting` preview runs (and headless simulator screenshots) must never raise the
+        // system notification-permission prompt, which would block the UI.
+        if CommandLine.arguments.contains("--uitesting") {
+            return false
+        }
+        return Bundle.main.object(forInfoDictionaryKey: "PushNotificationsEnabled") as? Bool ?? false
     }
 
     /// Whether the running build carries the `aps-environment` entitlement.

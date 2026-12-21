@@ -16,8 +16,19 @@ struct TimelineComposeFAB: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
-                    .background(Circle().fill(Color.skyPrimary))
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                    .background(
+                        Circle().fill(
+                            LinearGradient(
+                                colors: [Color.skyPrimary, Color.skyPrimary.opacity(0.82)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    )
+                    .overlay(
+                        Circle().stroke(Color.white.opacity(0.25), lineWidth: 1)
+                    )
+                    .shadow(color: Color.skyPrimary.opacity(0.42), radius: 14, y: 8)
             }
             .accessibilityLabel(loc("timeline.new_post"))
             .padding(.trailing, 16)

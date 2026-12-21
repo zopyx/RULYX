@@ -81,24 +81,31 @@ struct RootView: View {
         let localizationManager: LocalizationManager
         let tint: Color
 
-        /// At accessibility sizes the caption cannot be rendered legibly inside a ~45pt slot, so
+        /// At accessibility sizes the caption cannot be rendered legibly inside a slot, so
         /// the slot falls back to its icon — the icon is the same shape VoiceOver announces.
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
-            VStack(spacing: 3) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 20, weight: isSelected ? .semibold : .regular))
-                    .scaledToFit()
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Text(localizationManager.localized(item.label))
-                        .font(.caption2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .multilineTextAlignment(.center)
+            Group {
+                if isSelected, !dynamicTypeSize.isAccessibilitySize {
+                    HStack(spacing: 4) {
+                        icon
+                        Text(localizationManager.localized(item.label))
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                } else {
+                    icon
                 }
             }
             .foregroundStyle(isSelected ? tint : Color(uiColor: .secondaryLabel))
+        }
+
+        private var icon: some View {
+            Image(systemName: item.icon)
+                .font(.system(size: 20, weight: isSelected ? .semibold : .regular))
+                .scaledToFit()
         }
     }
 
@@ -113,24 +120,20 @@ struct RootView: View {
     /// the app leads to the Add Account form.
     private var accountSwitcherButton: some View {
         let buttonTint: Color = .skyPrimary
-        return VStack(spacing: 4) {
-            if let account = accountStore.activeAccount {
-                AccountAvatarView(account: account, tint: .accountTint(account.tintColor), size: 24)
-                    .overlay {
-                        Circle()
-                            .stroke(buttonTint.opacity(workspaceStore.selectedTab == .account ? 1 : 0.3), lineWidth: 2)
-                    }
+        let isSelected = workspaceStore.selectedTab == .account
+        return Group {
+            if isSelected, !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: 4) {
+                    avatarSlot(tint: buttonTint, isSelected: isSelected)
+                    Text(localizationManager.localized("tab.accounts"))
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                }
             } else {
-                Image(systemName: "person.crop.circle")
-                    .font(.system(size: 22))
-            }
-            if !dynamicTypeSize.isAccessibilitySize {
-                Text(localizationManager.localized("tab.accounts"))
-                    .font(.caption2)
-                    .lineLimit(1)
+                avatarSlot(tint: buttonTint, isSelected: isSelected)
             }
         }
-        .foregroundStyle(workspaceStore.selectedTab == .account ? buttonTint : Color(uiColor: .secondaryLabel))
+        .foregroundStyle(isSelected ? buttonTint : Color(uiColor: .secondaryLabel))
         // Label, hint, traits and the `tab-accounts` identifier are declared by the toolbar slot,
         // which collapses this button into a single accessibility element.
         // ExclusiveGesture: long press takes priority; a quick tap fails the long press
@@ -150,7 +153,9 @@ struct RootView: View {
     /// Opens the Accounts tab; once that tab is the visible one, a tap cycles to the next account.
     private func handleAccountSlotTap() {
         guard workspaceStore.selectedTab == .account, accountStore.accounts.count > 1 else {
-            workspaceStore.selectedTab = .account
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+                workspaceStore.selectedTab = .account
+            }
             return
         }
         // Cycling from inside the Accounts screen stays there: yanking the user back to the
@@ -312,7 +317,7 @@ struct RootView: View {
             }
 
             accountSwitcherButton
-                .frame(width: itemWidth)
+                .frame(width: slotWidth(for: .account, itemWidth: itemWidth))
                 .frame(maxHeight: .infinity)
                 .contentShape(Capsule())
                 .appHoverLift()
@@ -343,10 +348,12 @@ struct RootView: View {
         let isSelected = workspaceStore.selectedTab == item.tab
 
         return Button {
-            if isSelected, item.tab == .moderation {
-                workspaceStore.returnToModerationRoot()
-            } else {
-                workspaceStore.selectedTab = item.tab
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+                if isSelected, item.tab == .moderation {
+                    workspaceStore.returnToModerationRoot()
+                } else {
+                    workspaceStore.selectedTab = item.tab
+                }
             }
         } label: {
             TabBarItemView(
@@ -355,7 +362,7 @@ struct RootView: View {
                 localizationManager: localizationManager,
                 tint: .skyPrimary
             )
-            .frame(width: itemWidth)
+            .frame(width: slotWidth(for: item.tab, itemWidth: itemWidth))
             .frame(maxHeight: .infinity)
             .contentShape(Capsule())
             .appHoverLift()
@@ -370,7 +377,7 @@ struct RootView: View {
         .accessibilityIdentifier("tab-\(item.tab.rawValue)")
     }
 
-    /// The pill behind the selected slot.
+    /// Pill behind the selected slot.
     ///
     /// Deliberately a plain tinted capsule, not a second `glassEffect`: a tinted glass shape
     /// nested in the bar's own glass renders as an oversized opaque blob on iOS 26 (and
@@ -379,6 +386,32 @@ struct RootView: View {
         Capsule()
             .fill(Color.skyPrimary.opacity(0.16))
             .padding(.vertical, 5)
+    }
+
+    /// The avatar (or placeholder) shown in the account tab slot.
+    @ViewBuilder
+    private func avatarSlot(tint: Color, isSelected: Bool) -> some View {
+        if let account = accountStore.activeAccount {
+            AccountAvatarView(account: account, tint: .accountTint(account.tintColor), size: 24)
+                .overlay {
+                    Circle()
+                        .stroke(tint.opacity(isSelected ? 1 : 0.3), lineWidth: 2)
+                }
+        } else {
+            Image(systemName: "person.crop.circle")
+                .font(.system(size: 22))
+        }
+    }
+
+    /// Slot width in the floating tab bar: the selected slot grows into a labelled capsule and
+    /// the remaining slots share the rest of the bar, so all seven destinations still fit.
+    /// At accessibility sizes every slot keeps the uniform icon-only width.
+    private func slotWidth(for tab: WorkspaceTab, itemWidth: CGFloat) -> CGFloat {
+        guard !dynamicTypeSize.isAccessibilitySize else { return itemWidth }
+        let total = itemWidth * CGFloat(tabBarItems.count + 1)
+        let selectedWidth = min(112, max(itemWidth, total * 0.32))
+        let otherWidth = max(30, (total - selectedWidth) / CGFloat(tabBarItems.count))
+        return workspaceStore.selectedTab == tab ? selectedWidth : otherWidth
     }
 
     /// A centered, animated overlay shown while an account switch is in progress.
@@ -509,12 +542,7 @@ private struct AccountSwitcherRow: View {
                 }
                 Spacer()
                 if isActive {
-                    Text(loc("account.active"))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .glassTintedBackground(tint: .skyPrimary, in: Capsule(), opaqueFallback: Color.skyPrimary.opacity(0.14))
+                    RulyxPill(text: loc("account.active"), tone: .accent)
                 }
                 if isDeactivated {
                     Image(systemName: "exclamationmark.triangle.fill")

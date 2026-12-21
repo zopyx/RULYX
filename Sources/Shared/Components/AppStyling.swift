@@ -27,13 +27,15 @@ struct AppCardStyle: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(style.fill, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+            .background(style.fill, in: shape)
+            .overlay(shape.stroke(Color.rulyxCardBorder, lineWidth: 1))
             .background {
                 // Invisible shadow layer to allocate shadow space for smooth animation
                 if hasShadow {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(.shadow(.drop(color: .black.opacity(0.06), radius: 4, y: 2)))
+                    shape
+                        .fill(.shadow(.drop(color: .black.opacity(0.07), radius: 6, y: 3)))
                         .opacity(0)
                 }
             }

@@ -243,6 +243,12 @@ struct FeedTimelineView: View {
         List {
             ForEach(viewModel.visibleEntries, id: \.post.uri) { entry in
                 postRowView(for: entry)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 14)
+                    .rulyxCard()
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             if viewModel.state.hasMore {
                 Color.clear
@@ -298,6 +304,8 @@ struct FeedTimelineView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .refreshable {
             await refresh()
         }
@@ -349,6 +357,7 @@ struct FeedTimelineView: View {
             onImmediateEditPost: immediateEdit.onOpen,
             immediateEditTimeRemaining: immediateEdit.remaining,
             isImmediateEditExpired: immediateEdit.isExpired,
+            immediateEditDeadline: immediateEdit.deadline,
             onReportPost: isOwnPost(entry) ? nil : { likerActions.postToReport = entry },
             onBlockAllLikers: {
                 guard let account = accountStore.activeAccount,
@@ -539,11 +548,13 @@ struct FeedTimelineView: View {
 
     private var newPostsBanner: some View {
         Text(loc("timeline.new_posts").replacingOccurrences(of: "{n}", with: "\(viewModel.newPostCount)"))
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.skyPrimary)
+            .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Capsule().fill(Color.skyPrimary))
+            .glassBackground(in: Capsule(), opaqueFallback: Color(.secondarySystemBackground))
+            .overlay(Capsule().strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
             .padding(.top, 8)
             .onTapGesture {
                 withAnimation(.easeInOut(duration: 0.3)) {

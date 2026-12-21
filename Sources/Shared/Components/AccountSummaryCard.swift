@@ -38,13 +38,24 @@ struct AccountSummaryCard: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(LinearGradient.cardAccentGradient)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Color.rulyxCard)
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.skyPrimary.opacity(0.14), lineWidth: 1)
-        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.skyPrimary.opacity(0.13), Color.clear],
+                        startPoint: .topLeading,
+                        endPoint: .center
+                    )
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.rulyxCardBorder, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.05), radius: 10, y: 6)
         .accessibilityLabel("\(account.displayName), \(account.handle)")
         .accessibilityHint(loc("lists.account_summary.hint"))
         .accessibilityAddTraits(.isButton)

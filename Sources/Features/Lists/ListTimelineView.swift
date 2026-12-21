@@ -253,6 +253,12 @@ struct ListTimelineView: View {
 
             ForEach(viewModel.entries, id: \.post.uri) { entry in
                 postRowView(for: entry)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 14)
+                    .rulyxCard()
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             if viewModel.state == .loadingMore {
                 HStack {
@@ -308,6 +314,8 @@ struct ListTimelineView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .refreshable {
             await refresh()
         }
@@ -359,6 +367,7 @@ struct ListTimelineView: View {
             onImmediateEditPost: immediateEdit.onOpen,
             immediateEditTimeRemaining: immediateEdit.remaining,
             isImmediateEditExpired: immediateEdit.isExpired,
+            immediateEditDeadline: immediateEdit.deadline,
             onReportPost: isOwnPost(entry) ? nil : { likerActions.postToReport = entry },
             onBlockAllLikers: {
                 guard let account = accountStore.activeAccount,

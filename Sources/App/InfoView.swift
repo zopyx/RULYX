@@ -60,7 +60,7 @@ struct InfoView: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
 
@@ -119,7 +119,7 @@ struct InfoView: View {
                     .font(.title)
                     .foregroundStyle(.secondary)
                     .frame(width: 40, height: 40)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: versionString)
@@ -133,7 +133,7 @@ struct InfoView: View {
                 Spacer()
             }
             .padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
         }
     }
 
@@ -207,7 +207,7 @@ struct InfoView: View {
                     .font(.title)
                     .foregroundStyle(.primary)
                     .frame(width: 40, height: 40)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: localizationManager.localized("info.view_github"))
@@ -225,7 +225,7 @@ struct InfoView: View {
                     .foregroundStyle(.secondary)
             }
             .padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
         }
         .tint(.primary)
         .accessibilityLabel(loc: "info.github.label")
@@ -253,7 +253,7 @@ struct InfoView: View {
             Spacer()
         }
         .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
     }
 
     // MARK: - Features Tab
@@ -375,7 +375,7 @@ struct InfoView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
 
             legalDivider
 
@@ -392,7 +392,7 @@ struct InfoView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
         }
     }
 
@@ -409,7 +409,7 @@ struct InfoView: View {
                 .foregroundStyle(.primary)
         }
         .frame(maxWidth: .infinity, minHeight: 80)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
     }
 
     /// A feature card with a title and bullet-pointed list of capabilities.
@@ -447,7 +447,7 @@ struct InfoView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(16)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
     }
 
     /// A row in the legal tab: icon, title, optional value, and optional external-link arrow.
@@ -479,7 +479,7 @@ struct InfoView: View {
             }
         }
         .padding(14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
     }
 
     /// A thin horizontal divider used to separate sections within the legal tab.

@@ -9,25 +9,39 @@ struct ListRowView: View {
 
     // MARK: - Body
 
+    private var tint: Color {
+        list.kind == .moderation ? .errorRed : .skyPrimary
+    }
+
     var body: some View {
         HStack(spacing: 12) {
+            RulyxIconTile(
+                systemImage: list.kind.symbolName,
+                tint: tint,
+                size: 34
+            )
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(list.name)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.skyPrimary)
+                    .foregroundStyle(.primary)
                     .lineLimit(2)
                 Text(list.description)
                     .font(.caption)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             if let memberCount = list.memberCount {
                 Text("\(memberCount)")
                     .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.rulyxInset, in: Capsule())
             }
         }
         .padding(.vertical, 4)

@@ -59,27 +59,11 @@ struct AccountRowView: View {
             Spacer()
 
             if isActive {
-                HStack(spacing: 4) {
-                    Text(loc("account.active"))
-                        .font(.caption2.weight(.semibold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .glassTintedBackground(tint: .skyPrimary, in: Capsule(), opaqueFallback: Color.skyPrimary.opacity(0.14))
+                RulyxPill(text: loc("account.active"), tone: .accent)
             }
 
             if isDeactivated {
-                HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.octagon.fill")
-                        .font(.caption)
-                    Text(loc("account.deactivated"))
-                        .font(.caption.weight(.semibold))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .glassTintedBackground(tint: .red, in: Capsule(), opaqueFallback: Color.red.opacity(0.14))
-                .foregroundStyle(Color.errorRed)
+                RulyxPill(text: loc("account.deactivated"), tone: .red, systemImage: "exclamationmark.octagon.fill")
             }
         }
         .padding(.vertical, 2)
