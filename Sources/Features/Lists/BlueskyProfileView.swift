@@ -598,6 +598,19 @@ struct BlueskyProfileView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
+                if isOwnProfile {
+                    ProfileModerationInboxSections(
+                        model: moderationInbox,
+                        account: account,
+                        appPassword: appPassword,
+                        client: container.liveClient
+                    ) {
+                        Task {
+                            await moderationInbox.load(account: account, appPassword: appPassword, using: container.liveClient)
+                        }
+                    }
+                }
+
                 Section {
                     NavigationLink {
                         RelationshipsView(mode: .followers, initialCount: profile.followersCount, profileDID: profile.did, profileHandle: profile.handle)
@@ -1075,19 +1088,6 @@ struct BlueskyProfileView: View {
                     }
                 } header: {
                     Text(loc: "profile.account_info")
-                }
-
-                if isOwnProfile {
-                    ProfileModerationInboxSections(
-                        model: moderationInbox,
-                        account: account,
-                        appPassword: appPassword,
-                        client: container.liveClient
-                    ) {
-                        Task {
-                            await moderationInbox.load(account: account, appPassword: appPassword, using: container.liveClient)
-                        }
-                    }
                 }
 
                 if !viewModel.handleHistory.isEmpty {
