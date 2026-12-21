@@ -331,6 +331,31 @@ extension RichEmbedExternal {
         return host == "tenor.com" || host == "www.tenor.com" || host.hasSuffix(".tenor.com")
     }
 
+    /// Whether this external embed is from Klipy (the app's GIF search
+    /// integration). GIFs picked in RULYX are posted as external embeds whose
+    /// `uri` is the Klipy-hosted MP4 of the GIF.
+    var isKlipyEmbed: Bool {
+        guard let host = uri.flatMap(URL.init)?.host?.lowercased() else { return false }
+        return host.contains("klipy")
+    }
+
+    /// Whether this external embed carries a GIF that should render inline
+    /// instead of as a plain link card.
+    var isInlineGIFEmbed: Bool {
+        isTenorEmbed || isKlipyEmbed
+    }
+
+    /// Directly playable video URL for an inline GIF. Klipy serves GIFs as MP4,
+    /// so the inline card plays them with a muted looping player. `nil` when
+    /// neither `uri` nor `thumb` points at a video asset.
+    var inlineVideoURL: URL? {
+        for candidate in [uri, thumb] {
+            guard let candidate, let url = URL(string: candidate), url.isVideoMediaAsset else { continue }
+            return url
+        }
+        return nil
+    }
+
     /// Returns the preferred URL for inline media display.
     /// For Tenor embeds, prefers animated media assets; otherwise prefers thumb over URI.
     var preferredInlineMediaURL: URL? {
@@ -353,6 +378,11 @@ private extension URL {
     var isAnimatedMediaAsset: Bool {
         let ext = pathExtension.lowercased()
         return ["gif", "webp", "mp4", "webm", "mov", "m4v"].contains(ext)
+    }
+
+    /// Whether the URL's file extension indicates a video asset playable by AVPlayer.
+    var isVideoMediaAsset: Bool {
+        ["mp4", "webm", "mov", "m4v"].contains(pathExtension.lowercased())
     }
 }
 

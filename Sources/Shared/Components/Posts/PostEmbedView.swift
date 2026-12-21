@@ -60,7 +60,15 @@ struct PostEmbedView: View {
         }
 
         if let external = embed.external, let uri = external.uri, let url = URL(string: uri) {
-            if external.isTenorEmbed, let gifURL = external.preferredInlineMediaURL {
+            if external.isInlineGIFEmbed, let videoURL = external.inlineVideoURL {
+                Button {
+                    openURL(url)
+                } label: {
+                    inlineGIFVideoCard(videoURL: videoURL, external: external)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, contentLeadingPadding)
+            } else if external.isInlineGIFEmbed, let gifURL = external.preferredInlineMediaURL {
                 Button {
                     openURL(url)
                 } label: {
@@ -78,6 +86,62 @@ struct PostEmbedView: View {
                 .padding(.leading, contentLeadingPadding)
             }
         }
+    }
+
+    // MARK: - GIF Embed
+
+    /// Inline GIF card for embeds whose media is a video file (Klipy GIFs are
+    /// MP4s): plays muted in a seamless loop, with the GIF badge and title
+    /// overlaid. Tapping opens the media URL.
+    private func inlineGIFVideoCard(videoURL: URL, external: RichEmbedExternal) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            LoopingVideoView(url: videoURL)
+                .frame(height: 220)
+                .frame(maxWidth: .infinity)
+                .background(Color.skyPrimary.opacity(0.08))
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.55)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .allowsHitTesting(false)
+
+            gifBadgeRow(external: external)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.skyPrimary.opacity(0.12), lineWidth: 1)
+        }
+        // Pin the button's tappable region to the visible card frame.
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// GIF badge plus the embed title, overlaid on the bottom of a GIF card.
+    private func gifBadgeRow(external: RichEmbedExternal) -> some View {
+        HStack(spacing: 8) {
+            Label {
+                Text("GIF")
+                    .font(.caption.weight(.semibold))
+            } icon: {
+                Image(systemName: "play.circle.fill")
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.black.opacity(0.35), in: Capsule())
+
+            if let title = external.title, !title.isEmpty {
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+            }
+        }
+        .padding(12)
     }
 
     // MARK: - Tenor / GIF Embed
@@ -99,26 +163,7 @@ struct PostEmbedView: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            HStack(spacing: 8) {
-                Label {
-                    Text("GIF")
-                        .font(.caption.weight(.semibold))
-                } icon: {
-                    Image(systemName: "play.circle.fill")
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.black.opacity(0.35), in: Capsule())
-
-                if let title = external.title, !title.isEmpty {
-                    Text(title)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(1)
-                }
-            }
-            .padding(12)
+            gifBadgeRow(external: external)
         }
         .overlay {
             RoundedRectangle(cornerRadius: 12)

@@ -427,12 +427,14 @@ final class ComposePostViewModelTests: XCTestCase {
         let live = makeImmediateEditMenuState(post: entry.post, isOwnPost: true, betaEnabled: true, onOpen: {})
         XCTAssertNotNil(live.onOpen)
         XCTAssertNotNil(live.remaining)
+        XCTAssertNotNil(live.deadline, "live state must carry the deadline for the run-down clock")
         XCTAssertFalse(live.isExpired)
         XCTAssertTrue(live.isVisible)
 
         let expired = makeImmediateEditMenuState(post: old.post, isOwnPost: true, betaEnabled: true, onOpen: {})
         XCTAssertNil(expired.onOpen)
         XCTAssertTrue(expired.isExpired)
+        XCTAssertNotNil(expired.deadline)
         XCTAssertTrue(expired.isVisible)
 
         let hiddenBetaOff = makeImmediateEditMenuState(post: entry.post, isOwnPost: true, betaEnabled: false, onOpen: {})

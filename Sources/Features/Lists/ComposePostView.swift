@@ -20,6 +20,8 @@ struct ComposePostView: View {
                 let activeReplyTo = viewModel.editReplyTo ?? viewModel.replyTo
                 if viewModel.isImmediateEdit {
                     immediateEditTimerSection
+                } else if viewModel.editPost != nil {
+                    legacyEditRecreateNoticeSection
                 }
                 if activeReplyTo != nil || viewModel.quote != nil {
                     Section {
@@ -271,6 +273,22 @@ struct ComposePostView: View {
             return Color.errorRed
         }
         return .secondary
+    }
+
+    /// Warning shown for the legacy "Edit Post" flow: it deletes the original
+    /// and republishes the edited text as a brand-new post, so engagement and
+    /// the original URI are lost.
+    private var legacyEditRecreateNoticeSection: some View {
+        Section {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text(loc("compose.edit_recreate_notice"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 
     @ViewBuilder private var imageAttachmentsSection: some View {

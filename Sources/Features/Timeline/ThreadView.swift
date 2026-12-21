@@ -361,6 +361,7 @@ struct ThreadView: View {
             onImmediateEditPost: immediateEdit.onOpen,
             immediateEditTimeRemaining: immediateEdit.remaining,
             isImmediateEditExpired: immediateEdit.isExpired,
+            immediateEditDeadline: immediateEdit.deadline,
             onReportPost: {
                 guard let activeDID = accountStore.activeAccount?.did, post.author?.did != activeDID else { return }
                 if post.uri != nil {

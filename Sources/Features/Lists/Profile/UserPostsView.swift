@@ -332,6 +332,7 @@ struct UserPostsView: View {
             onImmediateEditPost: immediateEdit.onOpen,
             immediateEditTimeRemaining: immediateEdit.remaining,
             isImmediateEditExpired: immediateEdit.isExpired,
+            immediateEditDeadline: immediateEdit.deadline,
             onReportPost: isOwnPost(entry) ? nil : { likerActions.postToReport = entry },
             onBlockAllLikers: {
                 guard let account = accountStore.activeAccount,

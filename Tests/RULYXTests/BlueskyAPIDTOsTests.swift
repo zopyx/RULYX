@@ -480,7 +480,34 @@ final class BlueskyAPIDTOsTests: XCTestCase {
         let external = try JSONDecoder().decode(RichEmbedExternal.self, from: json)
 
         XCTAssertTrue(external.isTenorEmbed)
+        XCTAssertTrue(external.isInlineGIFEmbed)
+        XCTAssertFalse(external.isKlipyEmbed)
+        XCTAssertNil(external.inlineVideoURL)
         XCTAssertEqual(external.preferredInlineMediaURL?.absoluteString, "https://media.tenor.com/example.gif")
+    }
+
+    func testRichEmbedExternalRecognizesKlipyGIFAsInlineVideo() throws {
+        let json = Data("""
+        {"uri": "https://static.klipy.com/ii/abc/gif.mp4", "title": "Dancing cat", "description": "GIF"}
+        """.utf8)
+        let external = try JSONDecoder().decode(RichEmbedExternal.self, from: json)
+
+        XCTAssertTrue(external.isKlipyEmbed)
+        XCTAssertTrue(external.isInlineGIFEmbed)
+        XCTAssertFalse(external.isTenorEmbed)
+        XCTAssertEqual(external.inlineVideoURL?.absoluteString, "https://static.klipy.com/ii/abc/gif.mp4")
+        XCTAssertEqual(external.preferredInlineMediaURL?.absoluteString, "https://static.klipy.com/ii/abc/gif.mp4")
+    }
+
+    func testRichEmbedExternalKlipyWithoutVideoURLIsNotInlineVideo() throws {
+        let json = Data("""
+        {"uri": "https://klipy.com/gifs/dancing-cat", "title": "Dancing cat", "description": "GIF"}
+        """.utf8)
+        let external = try JSONDecoder().decode(RichEmbedExternal.self, from: json)
+
+        XCTAssertTrue(external.isKlipyEmbed)
+        XCTAssertTrue(external.isInlineGIFEmbed)
+        XCTAssertNil(external.inlineVideoURL)
     }
 
     func testRichRecordDecodesMentionAndLinkFacets() throws {

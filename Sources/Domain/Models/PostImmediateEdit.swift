@@ -72,6 +72,8 @@ struct ImmediateEditMenuState {
     /// The entry is then rendered disabled so the feature stays discoverable
     /// and the reason it cannot be used is visible.
     var isExpired: Bool
+    /// Moment the edit window closes; drives the live run-down in the menu.
+    var deadline: Date?
 
     /// Whether the row shows the entry at all.
     var isVisible: Bool {
@@ -89,16 +91,17 @@ func makeImmediateEditMenuState(
     betaEnabled: Bool,
     onOpen: @escaping () -> Void
 ) -> ImmediateEditMenuState {
-    guard betaEnabled, isOwnPost, !post.isEdited, post.immediateEditDeadline != nil else {
-        return ImmediateEditMenuState(onOpen: nil, remaining: nil, isExpired: false)
+    guard betaEnabled, isOwnPost, !post.isEdited, let deadline = post.immediateEditDeadline else {
+        return ImmediateEditMenuState(onOpen: nil, remaining: nil, isExpired: false, deadline: nil)
     }
     let seconds = post.immediateEditSecondsRemaining()
     if seconds > 0 {
         return ImmediateEditMenuState(
             onOpen: onOpen,
             remaining: RichPost.formatImmediateEditRemaining(seconds),
-            isExpired: false
+            isExpired: false,
+            deadline: deadline
         )
     }
-    return ImmediateEditMenuState(onOpen: nil, remaining: nil, isExpired: true)
+    return ImmediateEditMenuState(onOpen: nil, remaining: nil, isExpired: true, deadline: deadline)
 }

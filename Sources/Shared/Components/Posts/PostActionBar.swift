@@ -13,6 +13,11 @@ struct PostActionBar: View {
     var isReposted: Bool
     let callbacks: PostRowCallbacks
 
+    /// Per-second clock driving the "Immediate edit" run-down in the gear menu.
+    /// Only rows whose five-minute edit window is still open tick, and only
+    /// until the deadline, so idle rows stay cheap.
+    @State private var immediateEditClock = Date()
+
     // MARK: - Computed Properties
 
     private var effectiveLikeCount: Int? {
@@ -88,6 +93,42 @@ struct PostActionBar: View {
             }
         }
         .foregroundStyle(.secondary)
+        .task(id: callbacks.immediateEditDeadline) {
+            guard let deadline = callbacks.immediateEditDeadline else { return }
+            immediateEditClock = .now
+            while !Task.isCancelled {
+                if deadline.timeIntervalSinceNow <= 0 { break }
+                try? await Task.sleep(for: .seconds(1))
+                immediateEditClock = .now
+            }
+            immediateEditClock = .now
+        }
+    }
+
+    // MARK: - Immediate Edit Run-Down
+
+    /// Whole seconds left in the post's edit window, recomputed against the
+    /// per-second clock. `nil` when the post has no edit window.
+    private var immediateEditRemainingSeconds: Int? {
+        guard let deadline = callbacks.immediateEditDeadline else { return nil }
+        return max(0, Int(ceil(deadline.timeIntervalSince(immediateEditClock))))
+    }
+
+    /// Whether the "Immediate edit" entry is shown (live window, expired, or
+    /// statically flagged expired by the caller).
+    private var showsImmediateEditEntry: Bool {
+        callbacks.onImmediateEditPost != nil
+            || callbacks.isImmediateEditExpired
+            || callbacks.immediateEditDeadline != nil
+    }
+
+    /// Whether the edit window has closed, judged by the live clock when a
+    /// deadline is known.
+    private var isImmediateEditExpiredNow: Bool {
+        if let remaining = immediateEditRemainingSeconds {
+            return remaining <= 0
+        }
+        return callbacks.isImmediateEditExpired
     }
 
     // MARK: - Gear Menu
@@ -102,8 +143,7 @@ struct PostActionBar: View {
             || callbacks.onTranslate != nil
             || callbacks.onReportPost != nil
             || callbacks.onEditPost != nil
-            || callbacks.onImmediateEditPost != nil
-            || callbacks.isImmediateEditExpired
+            || showsImmediateEditEntry
             || callbacks.onDeletePost != nil
     }
 
@@ -267,11 +307,11 @@ struct PostActionBar: View {
                 }
             }
             if callbacks.onEditPost != nil || callbacks.onDeletePost != nil
-                || callbacks.onImmediateEditPost != nil || callbacks.isImmediateEditExpired
+                || showsImmediateEditEntry
             {
                 Divider()
             }
-            if callbacks.onImmediateEditPost != nil || callbacks.isImmediateEditExpired {
+            if showsImmediateEditEntry {
                 Button {
                     callbacks.onImmediateEditPost?()
                 } label: {
@@ -281,7 +321,7 @@ struct PostActionBar: View {
                         Image(systemName: "clock.arrow.circlepath")
                     }
                 }
-                .disabled(callbacks.onImmediateEditPost == nil || callbacks.isImmediateEditExpired)
+                .disabled(callbacks.onImmediateEditPost == nil || isImmediateEditExpiredNow)
             }
             if let onEditPost = callbacks.onEditPost {
                 Button(action: onEditPost) {
@@ -311,12 +351,15 @@ struct PostActionBar: View {
 
     // MARK: - Private Helpers
 
-    /// "Immediate edit" menu label with the remaining edit-window time, e.g.
-    /// "Immediate edit · 4:32", or the expired label when the window has closed.
+    /// "Immediate edit" menu label with the live run-down, e.g.
+    /// "Immediate edit · 4:32", or the expired label once the window closed.
     private var immediateEditMenuLabel: Text {
         let title = loc("post.immediate_edit")
-        if callbacks.isImmediateEditExpired {
+        if isImmediateEditExpiredNow {
             return Text(verbatim: "\(title) · \(loc("post.immediate_edit.expired"))")
+        }
+        if let seconds = immediateEditRemainingSeconds {
+            return Text(verbatim: "\(title) · \(RichPost.formatImmediateEditRemaining(seconds))")
         }
         if let remaining = callbacks.immediateEditTimeRemaining {
             return Text(verbatim: "\(title) · \(remaining)")

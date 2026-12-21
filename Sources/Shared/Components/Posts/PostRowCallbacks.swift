@@ -75,6 +75,9 @@ struct PostRowCallbacks {
     /// Shows "Immediate edit" disabled with the window-expired label (beta on,
     /// own post, not yet edited, but the five-minute window has closed).
     var isImmediateEditExpired: Bool = false
+    /// Moment the edit window closes; when set, the gear menu runs a live
+    /// countdown against it while the menu is open.
+    var immediateEditDeadline: Date?
     /// Report the post via API or email.
     var onReportPost: (() -> Void)?
     /// Block all users who liked the post (batch operation).
@@ -119,6 +122,7 @@ struct PostRowCallbacks {
         onImmediateEditPost: (() -> Void)? = nil,
         immediateEditTimeRemaining: String? = nil,
         isImmediateEditExpired: Bool = false,
+        immediateEditDeadline: Date? = nil,
         onReportPost: (() -> Void)? = nil,
         onBlockAllLikers: (() -> Void)? = nil,
         onAddAllLikersToList: ((BlueskyList) -> Void)? = nil,
@@ -148,6 +152,7 @@ struct PostRowCallbacks {
         self.onImmediateEditPost = onImmediateEditPost
         self.immediateEditTimeRemaining = immediateEditTimeRemaining
         self.isImmediateEditExpired = isImmediateEditExpired
+        self.immediateEditDeadline = immediateEditDeadline
         self.onReportPost = onReportPost
         self.onBlockAllLikers = onBlockAllLikers
         self.onAddAllLikersToList = onAddAllLikersToList
