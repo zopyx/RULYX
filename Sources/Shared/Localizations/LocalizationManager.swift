@@ -17,8 +17,24 @@ final class LocalizationManager: ObservableObject {
 
     /// Active language's key→value dictionary.
     private var bundle: [String: String] = [:]
-    /// All loaded language bundles (code → key→value).
-    var allBundles: [String: [String: String]] = [:]
+    /// Cache of decoded language bundles (code → key→value).
+    private var cachedBundles: [String: [String: String]] = [:]
+    /// Language codes already decoded (or attempted) into `cachedBundles`.
+    private var loadedCodes: Set<String> = []
+    /// All loaded language bundles (code → key→value). Reading this loads every
+    /// bundle; the app itself only decodes English and the active language at launch.
+    var allBundles: [String: [String: String]] {
+        get {
+            if loadedCodes.count < supportedLanguages.count {
+                loadAll()
+            }
+            return cachedBundles
+        }
+        set {
+            cachedBundles = newValue
+            loadedCodes = Set(newValue.keys)
+        }
+    }
 
     /// Supported language codes with their display names.
     let supportedLanguages: [(code: String, displayName: String)] = [
@@ -55,33 +71,48 @@ final class LocalizationManager: ObservableObject {
         let preferred = Locale.current.language.languageCode?.identifier
         let allCodes = supportedLanguages.map(\.code)
         currentLanguage = saved ?? (preferred != nil && allCodes.contains(preferred!) ? preferred! : "en")
-        loadAll()
+        // Decode only English + the active language at launch; other bundles are
+        // decoded on demand when the user switches language, keeping cold start
+        // from parsing 14 unused JSON files on the main thread.
+        _ = loadBundle(for: "en")
         loadCurrentBundle()
     }
 
     /// Look up `key` in the active bundle; fall back to English, then raw key.
     func localized(_ key: String) -> String {
-        bundle[key] ?? allBundles["en"]?[key] ?? key
+        bundle[key] ?? loadBundle(for: "en")[key] ?? key
     }
 
     /// Load all 16 JSON bundles from the main bundle into memory.
     private func loadAll() {
-        let allCodes = supportedLanguages.map(\.code)
-        for lang in allCodes {
-            guard let url = Bundle.main.url(forResource: lang, withExtension: "json"),
-                  let data = try? Data(contentsOf: url),
-                  let dict = try? JSONDecoder().decode([String: String].self, from: data)
-            else {
-                allBundles[lang] = [:]
-                continue
-            }
-            allBundles[lang] = dict
+        for lang in supportedLanguages.map(\.code) {
+            _ = loadBundle(for: lang)
         }
+    }
+
+    /// Decodes a language bundle once and caches it. Returns an empty dictionary
+    /// when the bundle is missing from the app bundle.
+    @discardableResult
+    private func loadBundle(for lang: String) -> [String: String] {
+        if loadedCodes.contains(lang) {
+            return cachedBundles[lang] ?? [:]
+        }
+        loadedCodes.insert(lang)
+        guard let url = Bundle.main.url(forResource: lang, withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let dict = try? JSONDecoder().decode([String: String].self, from: data)
+        else {
+            cachedBundles[lang] = [:]
+            return [:]
+        }
+        cachedBundles[lang] = dict
+        return dict
     }
 
     /// Swap the active bundle to match `currentLanguage` and notify observers.
     private func loadCurrentBundle() {
-        bundle = allBundles[currentLanguage] ?? allBundles["en"] ?? [:]
+        let active = loadBundle(for: currentLanguage)
+        bundle = active.isEmpty ? loadBundle(for: "en") : active
         objectWillChange.send()
     }
 }
