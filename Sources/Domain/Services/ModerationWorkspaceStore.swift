@@ -13,13 +13,16 @@ final class ModerationWorkspaceStore: ObservableObject {
     /// The operation log sourced from `ModerationAuditStore`.
     @Published private(set) var operationLog: [ModerationOperationLogEntry] = []
     /// The currently selected workspace tab. Changes propagate to `WorkspacePreferencesStore`.
-    @Published var selectedTab: WorkspaceTab = .moderation {
+    @Published var selectedTab: WorkspaceTab = .triage {
         didSet {
             guard selectedTab != oldValue else { return }
             preferencesStore.selectedTab = selectedTab
         }
     }
 
+    /// The active scope inside the Lookup root. Driven by in-app navigation (e.g. DM button)
+    /// and push-notification routing so the right reading surface opens.
+    @Published var lookupScope: LookupScope = .search
     /// Incremented each time the moderation navigation stack should pop to root.
     @Published private(set) var moderationNavigationResetToken = UUID()
     /// A pending chat conversation to navigate to (set from moderation context).
@@ -52,8 +55,14 @@ final class ModerationWorkspaceStore: ObservableObject {
 
     /// Resets the moderation tab to its root state and generates a new navigation token.
     func returnToModerationRoot() {
-        selectedTab = .moderation
+        selectedTab = .lists
         moderationNavigationResetToken = UUID()
+    }
+
+    /// Opens the chat surface inside the Lookup root (used by DM deep links).
+    func openChats() {
+        lookupScope = .chat
+        selectedTab = .lookup
     }
 
     /// Saves a profile search query through the preferences store.

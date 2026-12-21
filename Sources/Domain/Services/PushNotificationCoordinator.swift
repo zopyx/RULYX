@@ -167,7 +167,7 @@ final class PushNotificationCoordinator: ObservableObject {
         if let route = PushNotificationRoute(userInfo: payload) {
             if let conversationID = route.conversationID {
                 workspaceStore.pendingChatConversationID = conversationID
-                workspaceStore.selectedTab = .chat
+                workspaceStore.openChats()
                 if shouldNavigate {
                     return
                 }
@@ -177,13 +177,16 @@ final class PushNotificationCoordinator: ObservableObject {
                let conversation = await chatStore.getOrCreateConvo(memberDID: memberDID)
             {
                 workspaceStore.pendingChatConversation = conversation
-                workspaceStore.selectedTab = .chat
+                workspaceStore.openChats()
             }
         }
     }
 
     private var isPushNotificationsEnabled: Bool {
-        Bundle.main.object(forInfoDictionaryKey: "PushNotificationsEnabled") as? Bool ?? false
+        // UI-test runs use preview accounts and must stay deterministic: skip the
+        // system notification-permission prompt so tests never stall on an alert.
+        guard !CommandLine.arguments.contains("--uitesting") else { return false }
+        return Bundle.main.object(forInfoDictionaryKey: "PushNotificationsEnabled") as? Bool ?? false
     }
 
     /// Whether the running build carries the `aps-environment` entitlement.

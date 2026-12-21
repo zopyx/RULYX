@@ -46,43 +46,41 @@ struct InfoView: View {
             background
                 .ignoresSafeArea()
 
-            NavigationStack {
-                VStack(spacing: 0) {
-                    // MARK: Segmented Tab Picker
+            VStack(spacing: 0) {
+                // MARK: Segmented Tab Picker
 
-                    Picker(selection: $selectedTab) {
-                        ForEach(InfoTab.allCases, id: \.self) { tab in
-                            Text(verbatim: localizationManager.localized("info.\(tab.rawValue.lowercased())")).tag(tab)
-                        }
-                    } label: {
-                        Text(verbatim: localizationManager.localized("info.section"))
+                Picker(selection: $selectedTab) {
+                    ForEach(InfoTab.allCases, id: \.self) { tab in
+                        Text(verbatim: localizationManager.localized("info.\(tab.rawValue.lowercased())")).tag(tab)
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-
-                    // MARK: Tab Content
-
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            switch selectedTab {
-                            case .overview: overviewTab
-                            case .features: featuresTab
-                            case .legal: legalTab
-                            }
-                        }
-                        .padding(16)
-                    }
+                } label: {
+                    Text(verbatim: localizationManager.localized("info.section"))
                 }
-                // Suppresses the navigation bar title since the view provides its
-                // own visual identity via the logo and background gradient.
-                .navigationTitle("")
-                .toolbarTitleDisplayMode(.inline)
-                .toolbarBackground(.hidden, for: .navigationBar)
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+                // MARK: Tab Content
+
+                ScrollView {
+                    VStack(spacing: 16) {
+                        switch selectedTab {
+                        case .overview: overviewTab
+                        case .features: featuresTab
+                        case .legal: legalTab
+                        }
+                    }
+                    .padding(16)
+                }
             }
+            // Suppresses the navigation bar title since the view provides its
+            // own visual identity via the logo and background gradient.
+            .navigationTitle(loc("me.about.title"))
+            .toolbarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
 
         // MARK: Splash Replay Overlay

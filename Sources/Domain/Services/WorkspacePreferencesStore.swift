@@ -1,13 +1,32 @@
 import Foundation
 
-/// The available tabs in the main workspace. Persisted across app launches.
-enum WorkspaceTab: String, Hashable {
-    case moderation
-    case account
-    case settings
-    case info
+/// The available root destinations in the main workspace. Persisted across app launches.
+///
+/// The app organises itself around the moderation loop — Triage (act), Lists (curate),
+/// Lookup (investigate), Me (configure) — instead of individual API surfaces.
+enum WorkspaceTab: String, CaseIterable, Hashable {
+    case triage
+    case lists
+    case lookup
+    case me
+
+    /// Maps a persisted value from an earlier app version (seven-tab layout) onto the
+    /// four-root layout so upgrades land on the closest equivalent destination.
+    init?(storedValue: String) {
+        switch storedValue {
+        case "triage": self = .triage
+        case "lists", "moderation": self = .lists
+        case "lookup", "timeline", "notifications", "chat", "info": self = .lookup
+        case "me", "settings", "account": self = .me
+        default: return nil
+        }
+    }
+}
+
+/// Reading scopes inside the Lookup root. Timeline and chat content live here now.
+enum LookupScope: String, CaseIterable, Hashable {
+    case search
     case timeline
-    case notifications
     case chat
 }
 
@@ -53,7 +72,7 @@ final class WorkspacePreferencesStore: ObservableObject {
     /// Recent profile searches capped at 12 entries.
     @Published private(set) var recentSearches: [RecentProfileSearch] = []
     /// The currently selected workspace tab. Changes are immediately persisted.
-    @Published var selectedTab: WorkspaceTab = .moderation {
+    @Published var selectedTab: WorkspaceTab = .triage {
         didSet {
             defaults.set(selectedTab.rawValue, forKey: selectedTabKey)
         }
@@ -90,7 +109,7 @@ final class WorkspacePreferencesStore: ObservableObject {
                 RecentProfileSearch(query: "alice.bsky.social"),
                 RecentProfileSearch(query: "reply filters"),
             ]
-            selectedTab = .moderation
+            selectedTab = .triage
             lastProfileQuery = "safety"
             return
         }
@@ -159,7 +178,7 @@ final class WorkspacePreferencesStore: ObservableObject {
         }
 
         if let storedSelectedTab = defaults.string(forKey: selectedTabKey),
-           let selectedTab = WorkspaceTab(rawValue: storedSelectedTab)
+           let selectedTab = WorkspaceTab(storedValue: storedSelectedTab)
         {
             self.selectedTab = selectedTab
         }

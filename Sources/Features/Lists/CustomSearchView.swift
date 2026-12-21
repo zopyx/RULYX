@@ -6,6 +6,8 @@ import UIKit
 /// Supports searching by keyword with tabs for Top / Newest / Users results,
 /// with post interaction actions (like, reply, repost, block likers, etc.).
 struct CustomSearchView: View {
+    /// Optional navigation title (the Lookup root keeps its own title).
+    var titleOverride: String?
     @State private var viewModel = CustomSearchViewModel()
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var container: BlueskyServiceContainerWrapper
@@ -30,7 +32,7 @@ struct CustomSearchView: View {
     var body: some View {
         listContent
             .listStyle(.insetGrouped)
-            .pageTitle(loc("customsearch.title"))
+            .pageTitle(titleOverride ?? loc("customsearch.title"))
             .modifier(SearchSheetsModifier(
                 selectedPostURI: $selectedPostURI,
                 imagePreview: $imagePreview,

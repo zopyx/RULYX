@@ -1,0 +1,234 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Triage — attention queue with inline decisions and 5 s undo</title><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0E0F12; }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+       -webkit-font-smoothing: antialiased; color: #1C1C1E; }
+.phone { position: relative; width: 390px; height: 844px; border-radius: 54px; background: #000;
+         overflow: hidden; box-shadow: 0 0 0 10px #1B1B1D, 0 0 0 12px #3A3A3E, 0 26px 60px rgba(0,0,0,.55); }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40; display: flex; align-items: flex-end;
+          justify-content: space-between; padding: 0 28px 8px; font-size: 15.5px; font-weight: 600; color: #000; }
+.statusicons { display: inline-flex; align-items: center; gap: 5px; }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 122px; height: 35px;
+          border-radius: 20px; background: #000; }
+.homebar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px;
+           border-radius: 3px; background: rgba(0,0,0,.85); z-index: 60; }
+
+/* top bar */
+.topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 46px; padding: 0 14px;
+          margin-top: 54px; position: relative; z-index: 20; }
+.tb-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.tb-title.center { position: absolute; left: 50%; transform: translateX(-50%); }
+.tb-left { justify-self: start; grid-column: 1; display: flex; align-items: center; gap: 4px; }
+.tb-right { justify-self: end; grid-column: 3; display: flex; align-items: center; gap: 8px; }
+.tb-action { font-size: 15.5px; color: #1187FA; font-weight: 500; padding: 6px 2px; }
+.backlink { display: flex; align-items: center; gap: 1px; color: #1187FA; font-size: 16px; font-weight: 400; }
+.iconbtn { width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; color: #1187FA; }
+
+/* content */
+.content { flex: 1; overflow: hidden; padding: 6px 16px 0; }
+.content.noPad { padding-left: 0; padding-right: 0; }
+.eyebrow { font-size: 12.5px; font-weight: 600; color: #6E6E73; letter-spacing: .02em; text-transform: uppercase; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 2px 8px; }
+.sec-head .title { font-size: 13px; font-weight: 600; color: #6E6E73; letter-spacing: .03em; text-transform: uppercase; }
+.sec-head .aux { font-size: 12.5px; color: #8E8E93; }
+
+/* cards */
+.card { position: relative; background: #fff; border-radius: 16px; border: 1px solid rgba(0,0,0,.05);
+        box-shadow: 0 1px 2px rgba(0,0,0,.04); padding: 13px 14px; margin-bottom: 10px; }
+.card.risk-high::before, .card.risk-mid::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px;
+        width: 3px; border-radius: 0 3px 3px 0; }
+.card.risk-high::before { background: #FF3B30; }
+.card.risk-mid::before { background: #FF9500; }
+.card.risk-high .cardhead, .card.risk-mid .cardhead { padding-left: 3px; }
+.group { background: #fff; border-radius: 16px; border: 1px solid rgba(0,0,0,.05); box-shadow: 0 1px 2px rgba(0,0,0,.04);
+         overflow: hidden; margin-bottom: 10px; }
+.grow { display: flex; align-items: center; gap: 11px; padding: 11px 14px; position: relative; }
+.grow + .grow::after { content: ""; position: absolute; top: 0; left: 60px; right: 0; height: 1px; background: #ECECF0; }
+.grow.plain + .grow.plain::after { left: 14px; }
+.grow .gtext { flex: 1; min-width: 0; }
+.grow .gname { font-size: 15.5px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow .gsub { font-size: 12.5px; color: #8E8E93; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chev { color: #C7C7CC; flex-shrink: 0; }
+.chk { width: 22px; height: 22px; border-radius: 11px; border: 1.6px solid #C7C7CC; flex-shrink: 0;
+       display: grid; place-items: center; font-size: 13px; font-weight: 800; color: transparent; }
+.chk.on { background: #1187FA; border-color: #1187FA; color: #fff; }
+
+/* avatars & pills */
+.avatar { border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; flex-shrink: 0;
+          letter-spacing: -0.02em; }
+.pill { display: inline-flex; align-items: center; font-size: 10px; font-weight: 650; padding: 2px 6px; border-radius: 999px;
+        border: 1px solid transparent; white-space: nowrap; letter-spacing: .01em; }
+.pill.neutral { color: #6E6E73; background: #F2F2F7; border-color: #E5E5EA; }
+.pill.blocked { color: #D92D20; background: rgba(255,59,48,.09); border-color: rgba(255,59,48,.28); }
+.pill.staged { color: #B25E00; background: rgba(255,149,0,.12); border-color: rgba(255,149,0,.32); }
+.pill.accent { color: #0A6CD6; background: rgba(17,135,250,.1); border-color: rgba(17,135,250,.25); }
+.pill.owned { color: #0A6CD6; background: rgba(17,135,250,.1); border-color: rgba(17,135,250,.22); }
+.pill.green { color: #1B8A47; background: rgba(52,199,89,.12); border-color: rgba(52,199,89,.28); }
+.pill.acting { color: #fff; background: #1187FA; border-color: #1187FA; }
+.pill.reading { color: #55555B; background: #ECECF0; border-color: #DEDEE4; }
+.pillrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* lens chip */
+.lens { display: flex; align-items: center; gap: 5px; background: #fff; border: 1px solid #E5E5EA; border-radius: 999px;
+        padding: 3px 8px 3px 4px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.lens .lname { font-size: 12px; font-weight: 600; color: #1C1C1E; }
+.lens .lsep { width: 1px; height: 14px; background: #E5E5EA; margin: 0 1px; }
+
+/* scope chips */
+.chips { display: flex; gap: 5px; padding: 6px 0 4px; overflow: hidden; }
+.chip { font-size: 11.5px; font-weight: 600; padding: 5px 9px; border-radius: 999px; background: #fff;
+        color: #48484A; border: 1px solid #E5E5EA; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.chip.sel { background: #1C1C1E; color: #fff; border-color: #1C1C1E; }
+.chip .cnt { font-size: 11px; opacity: .65; font-weight: 600; }
+.chip.accent { background: rgba(17,135,250,.1); color: #0A6CD6; border-color: rgba(17,135,250,.25); }
+
+/* triage card */
+.cardhead { display: flex; align-items: center; gap: 10px; }
+.who { flex: 1; min-width: 0; }
+.wname { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whandle { font-size: 12.5px; color: #8E8E93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.when { font-size: 12px; color: #8E8E93; align-self: flex-start; margin-top: 3px; white-space: nowrap; }
+.quotebox { margin: 10px 0 1px; padding: 10px 12px; border-radius: 12px; background: #F6F6F9; border: 1px solid #EEEEF2;
+            font-size: 14px; line-height: 1.4; color: #1C1C1E; }
+.whyrow { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #8E8E93; margin-top: 8px; }
+.whyrow b { color: #6E6E73; font-weight: 600; }
+.actions { display: grid; grid-template-columns: 1fr 1fr 1.25fr 38px; gap: 6px; margin-top: 11px; }
+.act { height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 4px;
+       font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; }
+.act.red { color: #D92D20; background: rgba(255,59,48,.09); }
+.act.orange { color: #B25E00; background: rgba(255,149,0,.11); }
+.act.blue { color: #0A6CD6; background: rgba(17,135,250,.1); }
+.act.gray { color: #48484A; background: #F2F2F7; }
+.act.solid { color: #fff; background: #1187FA; }
+.act.wide { width: 100%; height: 44px; border-radius: 13px; font-size: 15px; }
+.act.big-red { background: #FF3B30; color: #fff; }
+
+/* toast */
+.toast { position: absolute; left: 16px; right: 16px; bottom: 92px; z-index: 50; display: flex; align-items: center;
+         justify-content: space-between; background: rgba(28,28,30,.94); color: #fff; border-radius: 14px; padding: 11px 15px;
+         font-size: 13.5px; font-weight: 500; box-shadow: 0 12px 30px rgba(0,0,0,.28); backdrop-filter: blur(16px); }
+.toast .undo { color: #66C7FF; font-weight: 650; font-size: 13.5px; }
+
+/* floating tab bar */
+.tabbar { position: absolute; left: 12px; right: 12px; bottom: 22px; height: 62px; z-index: 45; display: flex; align-items: stretch;
+          padding: 5px; gap: 2px; border-radius: 31px; background: rgba(255,255,255,.84);
+          backdrop-filter: blur(24px) saturate(1.7); -webkit-backdrop-filter: blur(24px) saturate(1.7);
+          border: 1px solid rgba(0,0,0,.07); box-shadow: 0 10px 30px rgba(0,0,0,.16); }
+.tabitem { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+           border-radius: 26px; color: #8E8E93; font-size: 10px; font-weight: 600; letter-spacing: .01em; }
+.tabitem.sel { color: #0A6CD6; background: rgba(17,135,250,.14); }
+
+/* search field */
+.searchfield { display: flex; align-items: center; gap: 7px; background: #E9E9EE; border-radius: 12px; padding: 9px 11px;
+               color: #8E8E93; font-size: 16px; margin: 4px 0 6px; }
+.searchfield .q { color: #1C1C1E; font-weight: 400; }
+.searchfield .clear { margin-left: auto; color: #AEAEB2; }
+
+/* segmented */
+.seg { display: flex; background: #E9E9EE; border-radius: 11px; padding: 2px; margin: 2px 0 8px; }
+.seg .s { flex: 1; text-align: center; font-size: 12.5px; font-weight: 600; color: #48484A; padding: 6px 2px; border-radius: 9px;
+          white-space: nowrap; }
+.seg .s.sel { background: #fff; color: #1C1C1E; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg .s .n { font-size: 10.5px; background: rgba(255,149,0,.16); color: #B25E00; border-radius: 999px; padding: 1px 5px; margin-left: 3px; }
+
+/* list cards */
+.lcard .top { display: flex; align-items: center; gap: 8px; }
+.lcard .lname { font-size: 16.5px; font-weight: 650; letter-spacing: -0.015em; flex: 1; }
+.lcard .meta { font-size: 12.5px; color: #8E8E93; margin-top: 3px; }
+.astack { display: flex; align-items: center; margin-top: 11px; }
+.astack .avatar { width: 24px; height: 24px; font-size: 9.5px; box-shadow: 0 0 0 2px #fff; margin-right: -7px; }
+.astack .more { margin-left: 13px; font-size: 12px; color: #6E6E73; font-weight: 600; }
+.lfoot { display: flex; align-items: center; gap: 7px; margin-top: 11px; padding-top: 10px; border-top: 1px solid #F0F0F4; }
+.lfoot .grow-txt { font-size: 12.5px; color: #6E6E73; flex: 1; }
+.stagedbar { position: absolute; left: 12px; right: 12px; bottom: 20px; z-index: 50; background: rgba(255,255,255,.92);
+             backdrop-filter: blur(24px) saturate(1.7); border: 1px solid rgba(0,0,0,.07); border-radius: 20px;
+             padding: 11px 12px 12px; box-shadow: 0 12px 34px rgba(0,0,0,.18); }
+.stagedbar .sb-top { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; }
+.stagedbar .sb-txt { font-size: 12.5px; color: #6E6E73; flex: 1; }
+
+/* bottom sheet */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.38); z-index: 70; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 75; background: #F7F7FA; border-radius: 28px 28px 0 0;
+         padding: 8px 16px 30px; box-shadow: 0 -14px 44px rgba(0,0,0,.25); max-height: 84%; overflow: hidden; }
+.grabber { width: 38px; height: 5px; border-radius: 3px; background: #C7C7CC; margin: 0 auto 12px; }
+.sheet h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+.sheet .sub { font-size: 13px; color: #6E6E73; margin-top: 3px; line-height: 1.35; }
+.sheet .btnrow { display: grid; gap: 8px; margin-top: 14px; }
+.infobox { display: flex; gap: 9px; background: rgba(17,135,250,.07); border: 1px solid rgba(17,135,250,.18);
+           border-radius: 13px; padding: 10px 12px; font-size: 12.5px; color: #28527A; line-height: 1.4; margin-top: 12px; }
+.btnsec { height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 15.5px; font-weight: 600;
+          background: #fff; color: #1187FA; border: 1px solid #E5E5EA; }
+
+/* profile */
+.phead { display: flex; flex-direction: column; align-items: center; padding: 10px 0 2px; }
+.pname { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; margin-top: 10px; }
+.phandle { font-size: 13.5px; color: #8E8E93; margin-top: 1px; }
+.pstats { display: flex; gap: 16px; margin-top: 11px; font-size: 13px; color: #6E6E73; }
+.pstats b { color: #1C1C1E; font-weight: 650; }
+.pact { display: grid; grid-template-columns: 1fr 1fr 1.3fr 44px; gap: 6px; margin: 12px 0 4px; }
+.pact .act { height: 40px; border-radius: 12px; font-size: 13px; }
+
+/* me */
+.acct { display: flex; align-items: center; gap: 11px; padding: 11px 14px; position: relative; }
+.acct + .acct::after { content: ""; position: absolute; top: 0; left: 62px; right: 0; height: 1px; background: #ECECF0; }
+.acct .aname { font-size: 15.5px; font-weight: 600; }
+.acct .ahandle { font-size: 12.5px; color: #8E8E93; }
+.metaline { font-size: 11.5px; color: #8E8E93; padding: 7px 14px 9px; background: #FAFAFC; border-top: 1px solid #F0F0F4; }
+body{padding:26px;background:#0E0F12;} .phone{margin:0 auto;}</style></head><body><div class="phone ">
+  <div class="status">
+      <span class="time">9:41</span>
+      <div class="island"></div>
+      <span class="statusicons">
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="0.8"/><rect x="5" y="5.5" width="3" height="6.5" rx="0.8"/><rect x="10" y="3" width="3" height="9" rx="0.8"/><rect x="15" y="0.5" width="3" height="11.5" rx="0.8"/></svg>
+        <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.5C3.4 2.8 5.6 2 8.5 2s5.1.8 7 2.5"/><path d="M4 7c1.3-1.1 2.8-1.7 4.5-1.7S11.7 5.9 13 7"/><circle cx="8.5" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+        <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="22" height="12" rx="3.6" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2.2" y="2.2" width="17" height="8.6" rx="2.2" fill="currentColor"/><path d="M24.4 4.4v4.2c1.2-.3 1.8-1 1.8-2.1s-.6-1.8-1.8-2.1z" fill="currentColor" opacity="0.5"/></svg>
+      </span>
+    </div>
+  <div class="screen" style="background:#F2F2F7">
+    
+    <div class="topbar">
+      <div class="tb-left"><div class="lens"><div class="avatar" style="width:22px;height:22px;font-size:7px;background:linear-gradient(140deg,#5AA9FF,#1D7FE0);">LM</div><span class="lname">@lena</span><div class="lsep"></div><div class="avatar" style="width:18px;height:18px;font-size:6px;background:linear-gradient(140deg,#FF8AA8,#E5477B);">MI</div></div></div>
+      <div class="tb-title center">Triage</div>
+      <div class="tb-right"><span class="tb-action">Select</span></div>
+    </div>
+    <div class="content">
+      <div class="chips">
+        <span class="chip sel">All</span>
+        <span class="chip">Mentions <span class="cnt">4</span></span>
+        <span class="chip">Notifications <span class="cnt">9</span></span>
+        <span class="chip">Chat <span class="cnt">2</span></span>
+        <span class="chip">Words <span class="cnt">3</span></span>
+      </div>
+      <div class="sec-head"><span class="title">Needs a decision · 7</span><span class="aux">Newest first</span></div>
+      <div class="card risk-high">
+          <div class="cardhead">
+            <div class="avatar" style="width:38px;height:38px;font-size:13px;background:linear-gradient(140deg,#FF8AA8,#E5477B);">KR</div>
+            <div class="who"><div class="wname">Kai Reuter</div><div class="whandle">@kai-reuter.bsky.social</div>
+              <div class="pillrow"><span class="pill accent">Listed on 2 lists</span><span class="pill neutral">Follower</span></div></div>
+            <span class="when">12m</span>
+          </div>
+          <div class="quotebox">“you people are unbelievable, someone should do something about your kind”</div>
+          <div class="whyrow"><b>Why</b><span>Mentioned you · 4th time in 24 h</span></div>
+          <div class="actions"><div class="act red">Block</div><div class="act orange">Mute</div><div class="act blue">Add to list</div><div class="act gray"><svg class="" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></div></div>
+        </div>
+      <div class="card risk-mid">
+          <div class="cardhead">
+            <div class="avatar" style="width:38px;height:38px;font-size:13px;background:linear-gradient(140deg,#FFB05C,#E07A12);">DS</div>
+            <div class="who"><div class="wname">Daily Signal</div><div class="whandle">@daily-signal.bsky.social</div>
+              <div class="pillrow"><span class="pill blocked">Blocked</span></div></div>
+            <span class="when">28m</span>
+          </div>
+          <div class="quotebox">“The latest report proves the whole thing is a hoax, read the comments…”</div>
+          <div class="whyrow"><b>Why</b><span>Matches muted word “hoax”</span></div>
+          <div class="actions"><div class="act red">Block</div><div class="act orange">Mute</div><div class="act blue">Add to list</div><div class="act gray"><svg class="" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></div></div>
+        </div>
+      <div class="content-fade"></div>
+    </div>
+    <div class="toast"><span>Blocked @kai-reuter · acting as @lena</span><span class="undo">Undo</span></div>
+    
+  </div>
+  <div class="tabbar"><div class="tabitem sel"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.4 12.2l2.5 2.5 4.8-5"/></svg><span>Triage</span></div><div class="tabitem"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="3.5"/><path d="M8 10h8M8 14h5"/></svg><span>Lists</span></div><div class="tabitem"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M15.6 15.6L20 20"/></svg><span>Lookup</span></div><div class="tabitem"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="9.8" r="3"/><path d="M6.6 18.2c1.5-2.1 3.2-3.1 5.4-3.1s3.9 1 5.4 3.1"/></svg><span>Me</span></div></div>
+  <div class="homebar"></div>
+</div></body></html>

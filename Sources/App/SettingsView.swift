@@ -78,267 +78,265 @@ struct SettingsView: View {
     // MARK: - Body
 
     var body: some View {
-        NavigationStack {
-            List {
-                // MARK: Preferences Section
+        List {
+            // MARK: Preferences Section
 
-                Section {
-                    Picker(
-                        selection: Binding(
-                            get: { appearanceMode },
-                            set: { appearanceMode = $0 }
-                        )
-                    ) {
-                        Text(loc: "settings.appearance.light").tag("light")
-                        Text(loc: "settings.appearance.system").tag("system")
-                        Text(loc: "settings.appearance.dark").tag("dark")
-                    } label: {
-                        Label {
-                            Text(localizationManager.localized("settings.appearance"))
-                        } icon: {
-                            Image(systemName: "moon.fill")
-                        }
-                    }
-
-                    Picker(selection: Binding(
-                        get: { localizationManager.currentLanguage },
-                        set: { localizationManager.currentLanguage = $0 }
-                    )) {
-                        ForEach(localizationManager.supportedLanguages, id: \.code) { lang in
-                            HStack {
-                                Text(lang.displayName)
-                                Spacer()
-                                Text(lang.code.uppercased())
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .tag(lang.code)
-                        }
-                    } label: {
-                        Label {
-                            Text(localizationManager.localized("settings.language"))
-                        } icon: {
-                            Image(systemName: "globe")
-                        }
-                    }
-                    .accessibilityHint(loc: "settings.language.hint")
-                } header: {
-                    Text(localizationManager.localized("settings.preferences"))
-                }
-
-                Section {
-                    Toggle(isOn: $autoBlockBackEnabled) {
-                        Label {
-                            Text(loc("settings.autoblock"))
-                        } icon: {
-                            Image(systemName: "shield.checkered")
-                        }
-                    }
-                    .accessibilityHint(loc("settings.autoblock.hint"))
-
-                    if autoBlockBackEnabled {
-                        Picker(selection: sanitizedIntervalBinding) {
-                            ForEach(AutoBlockBackService.Interval.allCases) { interval in
-                                Text(loc(interval.labelKey))
-                                    .tag(interval.rawValue)
-                            }
-                        } label: {
-                            Label {
-                                Text(loc("settings.autoblock.interval"))
-                            } icon: {
-                                Image(systemName: "clock.arrow.circlepath")
-                            }
-                        }
-                    }
-
-                    Toggle(isOn: $confirmBlocks) {
-                        Label {
-                            Text(loc("settings.confirm_blocks"))
-                        } icon: {
-                            Image(systemName: "hand.raised")
-                        }
-                    }
-
-                    Toggle(isOn: $confirmUnfollow) {
-                        Label {
-                            Text(loc("settings.confirm_unfollow"))
-                        } icon: {
-                            Image(systemName: "person.badge.minus")
-                        }
-                    }
-
-                    NavigationLink {
-                        AutoBlockListPickerView()
-                            .environmentObject(container)
-                            .environmentObject(accountStore)
-                            .environmentObject(internalListStore)
-                            .environmentObject(localizationManager)
-                    } label: {
-                        Label {
-                            Text(loc("settings.autoblock.lists"))
-                        } icon: {
-                            Image(systemName: "list.bullet.clipboard")
-                        }
-                    }
-                } header: {
-                    Text(loc("settings.moderation"))
-                } footer: {
-                    Text(loc("settings.autoblock.footer"))
-                }
-
-                // MARK: Security Section (Biometrics)
-
-                if appLockManager.isBiometricsAvailable {
-                    Section {
-                        Toggle(isOn: $appLockManager.isEnabled) {
-                            Label {
-                                Text(loc("settings.biometric_lock").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel))
-                            } icon: {
-                                Image(systemName: biometricIcon)
-                            }
-                        }
-
-                        if appLockManager.isEnabled {
-                            Picker(loc("settings.auto_lock"), selection: $appLockManager.timeoutMinutes) {
-                                Text(loc: "settings.auto_lock.immediately").tag(0)
-                                Text(loc: "settings.auto_lock.1min").tag(1)
-                                Text(loc: "settings.auto_lock.5min").tag(5)
-                                Text(loc: "settings.auto_lock.15min").tag(15)
-                                Text(loc: "settings.auto_lock.30min").tag(30)
-                            }
-                        }
-                    } header: {
-                        Text(loc: "settings.security")
-                    } footer: {
-                        if appLockManager.isEnabled {
-                            Text(loc("settings.biometric_footer").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel))
-                        }
+            Section {
+                Picker(
+                    selection: Binding(
+                        get: { appearanceMode },
+                        set: { appearanceMode = $0 }
+                    )
+                ) {
+                    Text(loc: "settings.appearance.light").tag("light")
+                    Text(loc: "settings.appearance.system").tag("system")
+                    Text(loc: "settings.appearance.dark").tag("dark")
+                } label: {
+                    Label {
+                        Text(localizationManager.localized("settings.appearance"))
+                    } icon: {
+                        Image(systemName: "moon.fill")
                     }
                 }
 
-                // MARK: AI Section
-
-                Section {
-                    NavigationLink {
-                        AIModelManagementView()
-                            .environmentObject(aiService)
-                            .environmentObject(localizationManager)
-                    } label: {
-                        Label {
-                            Text(localizationManager.localized("ai.models.title"))
-                        } icon: {
-                            Image(systemName: "brain")
+                Picker(selection: Binding(
+                    get: { localizationManager.currentLanguage },
+                    set: { localizationManager.currentLanguage = $0 }
+                )) {
+                    ForEach(localizationManager.supportedLanguages, id: \.code) { lang in
+                        HStack {
+                            Text(lang.displayName)
+                            Spacer()
+                            Text(lang.code.uppercased())
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
                         }
+                        .tag(lang.code)
                     }
-                } header: {
-                    Text(localizationManager.localized("settings.ai"))
-                }
-
-                // MARK: Internal Section
-
-                Section {
-                    Toggle(isOn: $showBetaFeatures) {
-                        Label {
-                            Text(localizationManager.localized("settings.beta_features"))
-                        } icon: {
-                            Image(systemName: "flask")
-                        }
-                    }
-
-                    Toggle(isOn: $debugMode) {
-                        Label {
-                            Text(localizationManager.localized("settings.debug"))
-                        } icon: {
-                            Image(systemName: "wrench.adjustable")
-                        }
-                    }
-                    .accessibilityHint(loc: "settings.debug_tools.hint")
-
-                    if debugMode {
-                        Toggle(isOn: $performanceOverlayEnabled) {
-                            Label {
-                                Text("Performance Overlay")
-                            } icon: {
-                                Image(systemName: "chart.bar.fill")
-                            }
-                        }
-
-                        Toggle(isOn: $showDangerousOperations) {
-                            Label {
-                                Text(localizationManager.localized("settings.dangerous_operations"))
-                            } icon: {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                            }
-                        }
-                        .accessibilityHint(loc: "settings.dangerous_operations.hint")
-
-                        Button {
-                            isShowingHTTPRequestDebugView = true
-                        } label: {
-                            Label {
-                                Text(localizationManager.localized("debug.http.title"))
-                            } icon: {
-                                Image(systemName: "antenna.radiowaves.left.and.right")
-                            }
-                        }
-                    }
-
-                    Button(role: .destructive) {
-                        isShowingClearCacheConfirmation = true
-                    } label: {
-                        Label {
-                            Text(localizationManager.localized("settings.clear_cache"))
-                        } icon: {
-                            Image(systemName: "trash")
-                        }
-                    }
-                    .accessibilityHint(loc: "settings.clear_cache.hint")
-
-                    if let cacheStatusMessage {
-                        Text(cacheStatusMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    HStack {
-                        Text(localizationManager.localized("settings.internal"))
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
-                    // Hidden gesture: double-tapping the "Internal" section header
-                    // opens the HTTP request debug view regardless of `debugMode`.
-                    .onTapGesture(count: 2) {
-                        isShowingHTTPRequestDebugView = true
+                } label: {
+                    Label {
+                        Text(localizationManager.localized("settings.language"))
+                    } icon: {
+                        Image(systemName: "globe")
                     }
                 }
+                .accessibilityHint(loc: "settings.language.hint")
+            } header: {
+                Text(localizationManager.localized("settings.preferences"))
             }
-            .pageTitle(localizationManager.localized("settings.title"))
 
-            // MARK: Sheet — HTTP Request Debug View
+            Section {
+                Toggle(isOn: $autoBlockBackEnabled) {
+                    Label {
+                        Text(loc("settings.autoblock"))
+                    } icon: {
+                        Image(systemName: "shield.checkered")
+                    }
+                }
+                .accessibilityHint(loc("settings.autoblock.hint"))
 
-            .sheet(isPresented: $isShowingHTTPRequestDebugView) {
-                NavigationStack {
-                    HTTPRequestDebugView()
-                        .environmentObject(httpRequestDebugStore)
+                if autoBlockBackEnabled {
+                    Picker(selection: sanitizedIntervalBinding) {
+                        ForEach(AutoBlockBackService.Interval.allCases) { interval in
+                            Text(loc(interval.labelKey))
+                                .tag(interval.rawValue)
+                        }
+                    } label: {
+                        Label {
+                            Text(loc("settings.autoblock.interval"))
+                        } icon: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                    }
+                }
+
+                Toggle(isOn: $confirmBlocks) {
+                    Label {
+                        Text(loc("settings.confirm_blocks"))
+                    } icon: {
+                        Image(systemName: "hand.raised")
+                    }
+                }
+
+                Toggle(isOn: $confirmUnfollow) {
+                    Label {
+                        Text(loc("settings.confirm_unfollow"))
+                    } icon: {
+                        Image(systemName: "person.badge.minus")
+                    }
+                }
+
+                NavigationLink {
+                    AutoBlockListPickerView()
+                        .environmentObject(container)
+                        .environmentObject(accountStore)
+                        .environmentObject(internalListStore)
                         .environmentObject(localizationManager)
+                } label: {
+                    Label {
+                        Text(loc("settings.autoblock.lists"))
+                    } icon: {
+                        Image(systemName: "list.bullet.clipboard")
+                    }
+                }
+            } header: {
+                Text(loc("settings.moderation"))
+            } footer: {
+                Text(loc("settings.autoblock.footer"))
+            }
+
+            // MARK: Security Section (Biometrics)
+
+            if appLockManager.isBiometricsAvailable {
+                Section {
+                    Toggle(isOn: $appLockManager.isEnabled) {
+                        Label {
+                            Text(loc("settings.biometric_lock").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel))
+                        } icon: {
+                            Image(systemName: biometricIcon)
+                        }
+                    }
+
+                    if appLockManager.isEnabled {
+                        Picker(loc("settings.auto_lock"), selection: $appLockManager.timeoutMinutes) {
+                            Text(loc: "settings.auto_lock.immediately").tag(0)
+                            Text(loc: "settings.auto_lock.1min").tag(1)
+                            Text(loc: "settings.auto_lock.5min").tag(5)
+                            Text(loc: "settings.auto_lock.15min").tag(15)
+                            Text(loc: "settings.auto_lock.30min").tag(30)
+                        }
+                    }
+                } header: {
+                    Text(loc: "settings.security")
+                } footer: {
+                    if appLockManager.isEnabled {
+                        Text(loc("settings.biometric_footer").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel))
+                    }
                 }
             }
 
-            // MARK: Confirmation — Clear Cache
+            // MARK: AI Section
 
-            .confirmationDialog(
-                localizationManager.localized("settings.clear_cache.confirm"),
-                isPresented: $isShowingClearCacheConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button(localizationManager.localized("settings.clear_cache"), role: .destructive) {
-                    Task { await container.auth.clearAllCaches() }
-                    cacheStatusMessage = loc("settings.cache_cleared")
+            Section {
+                NavigationLink {
+                    AIModelManagementView()
+                        .environmentObject(aiService)
+                        .environmentObject(localizationManager)
+                } label: {
+                    Label {
+                        Text(localizationManager.localized("ai.models.title"))
+                    } icon: {
+                        Image(systemName: "brain")
+                    }
                 }
-                Button(localizationManager.localized("settings.cancel"), role: .cancel) {}
-            } message: {
-                Text(localizationManager.localized("settings.clear_cache.message"))
+            } header: {
+                Text(localizationManager.localized("settings.ai"))
             }
+
+            // MARK: Internal Section
+
+            Section {
+                Toggle(isOn: $showBetaFeatures) {
+                    Label {
+                        Text(localizationManager.localized("settings.beta_features"))
+                    } icon: {
+                        Image(systemName: "flask")
+                    }
+                }
+
+                Toggle(isOn: $debugMode) {
+                    Label {
+                        Text(localizationManager.localized("settings.debug"))
+                    } icon: {
+                        Image(systemName: "wrench.adjustable")
+                    }
+                }
+                .accessibilityHint(loc: "settings.debug_tools.hint")
+
+                if debugMode {
+                    Toggle(isOn: $performanceOverlayEnabled) {
+                        Label {
+                            Text("Performance Overlay")
+                        } icon: {
+                            Image(systemName: "chart.bar.fill")
+                        }
+                    }
+
+                    Toggle(isOn: $showDangerousOperations) {
+                        Label {
+                            Text(localizationManager.localized("settings.dangerous_operations"))
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                        }
+                    }
+                    .accessibilityHint(loc: "settings.dangerous_operations.hint")
+
+                    Button {
+                        isShowingHTTPRequestDebugView = true
+                    } label: {
+                        Label {
+                            Text(localizationManager.localized("debug.http.title"))
+                        } icon: {
+                            Image(systemName: "antenna.radiowaves.left.and.right")
+                        }
+                    }
+                }
+
+                Button(role: .destructive) {
+                    isShowingClearCacheConfirmation = true
+                } label: {
+                    Label {
+                        Text(localizationManager.localized("settings.clear_cache"))
+                    } icon: {
+                        Image(systemName: "trash")
+                    }
+                }
+                .accessibilityHint(loc: "settings.clear_cache.hint")
+
+                if let cacheStatusMessage {
+                    Text(cacheStatusMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                HStack {
+                    Text(localizationManager.localized("settings.internal"))
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+                // Hidden gesture: double-tapping the "Internal" section header
+                // opens the HTTP request debug view regardless of `debugMode`.
+                .onTapGesture(count: 2) {
+                    isShowingHTTPRequestDebugView = true
+                }
+            }
+        }
+        .pageTitle(localizationManager.localized("settings.title"))
+
+        // MARK: Sheet — HTTP Request Debug View
+
+        .sheet(isPresented: $isShowingHTTPRequestDebugView) {
+            NavigationStack {
+                HTTPRequestDebugView()
+                    .environmentObject(httpRequestDebugStore)
+                    .environmentObject(localizationManager)
+            }
+        }
+
+        // MARK: Confirmation — Clear Cache
+
+        .confirmationDialog(
+            localizationManager.localized("settings.clear_cache.confirm"),
+            isPresented: $isShowingClearCacheConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(localizationManager.localized("settings.clear_cache"), role: .destructive) {
+                Task { await container.auth.clearAllCaches() }
+                cacheStatusMessage = loc("settings.cache_cleared")
+            }
+            Button(localizationManager.localized("settings.cancel"), role: .cancel) {}
+        } message: {
+            Text(localizationManager.localized("settings.clear_cache.message"))
         }
     }
 

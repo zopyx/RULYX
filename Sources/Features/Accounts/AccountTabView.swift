@@ -22,250 +22,247 @@ struct AccountTabView: View {
     // MARK: - Body
 
     var body: some View {
-        NavigationStack {
-            List {
-                if accountStore.accounts.isEmpty {
-                    VStack(spacing: 16) {
-                        ContentUnavailableView(
-                            loc("account.no_accounts.title"),
-                            systemImage: "person.crop.circle.badge.plus",
-                            description: Text(loc: "account.no_accounts.desc")
-                        )
+        List {
+            if accountStore.accounts.isEmpty {
+                VStack(spacing: 16) {
+                    ContentUnavailableView(
+                        loc("account.no_accounts.title"),
+                        systemImage: "person.crop.circle.badge.plus",
+                        description: Text(loc: "account.no_accounts.desc")
+                    )
+                    Button {
+                        isPresentingAddAccount = true
+                    } label: {
+                        Label(loc("account.manage.add"), systemImage: "plus")
+                            .frame(maxWidth: 200)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("account-add-first")
+                    Button {
+                        presentImportPicker()
+                    } label: {
+                        Label(loc("account.import"), systemImage: "square.and.arrow.down")
+                            .frame(maxWidth: 200)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                }
+                .listRowBackground(Color.clear)
+                .frame(maxWidth: .infinity)
+            } else {
+                Section {
+                    accountRows
+                } header: {
+                    HStack {
+                        Text(loc("account.manage.saved"))
+                        Spacer()
+                        Button(editMode.isEditing ? loc("actions.done") : loc("account.manage.edit")) {
+                            withAnimation {
+                                editMode = editMode.isEditing ? .inactive : .active
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .tint(.skyPrimary)
                         Button {
                             isPresentingAddAccount = true
                         } label: {
-                            Label(loc("account.manage.add"), systemImage: "plus")
-                                .frame(maxWidth: 200)
+                            Image(systemName: "plus.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(Color.skyPrimary)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("account-add-first")
-                        Button {
-                            presentImportPicker()
-                        } label: {
-                            Label(loc("account.import"), systemImage: "square.and.arrow.down")
-                                .frame(maxWidth: 200)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .accessibilityLabel(loc("account.manage.add"))
                     }
-                    .listRowBackground(Color.clear)
-                    .frame(maxWidth: .infinity)
-                } else {
-                    Section {
-                        accountRows
-                    } header: {
-                        HStack {
-                            Text(loc("account.manage.saved"))
-                            Spacer()
-                            Button(editMode.isEditing ? loc("actions.done") : loc("account.manage.edit")) {
-                                withAnimation {
-                                    editMode = editMode.isEditing ? .inactive : .active
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .tint(.skyPrimary)
-                            Button {
-                                isPresentingAddAccount = true
-                            } label: {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(Color.skyPrimary)
-                            }
-                            .accessibilityLabel(loc("account.manage.add"))
-                        }
-                    } footer: {
-                        HStack {
-                            Spacer()
-                            Button {
-                                Task { await exportAccounts() }
-                            } label: {
-                                Text(loc("account.export"))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-
-                            Text("·")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-
-                            Button {
-                                presentImportPicker()
-                            } label: {
-                                Text(loc("account.import"))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    Section {
-                        Menu {
-                            ForEach(accountStore.accounts) { account in
-                                Button {
-                                    accountStore.preferredSearchAccountID = account.id
-                                } label: {
-                                    HStack {
-                                        AccountRowView(
-                                            account: account,
-                                            isActive: account.id == accountStore.activeAccountID,
-                                            isDeactivated: accountStore.isDeactivated(account)
-                                        )
-                                        if account.id == accountStore.preferredSearchAccountID {
-                                            Spacer()
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                            }
-                        } label: {
-                            preferredSearchRow
-                        }
-                        .buttonStyle(.plain)
-                        Text(loc: "account.preferred_search.hint")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } header: {
-                        HStack(spacing: 4) {
-                            Text(loc("account.preferred_search.section"))
-                            HelpInfoButton(
-                                action: { showPreferredSearchInfo = true },
-                                accessibilityLabel: loc("account.preferred_search.info.hint")
-                            )
-                        }
-                        .padding(.top, 24)
-                    }
-                }
-            }
-            .pageTitle(loc("account.manage.title"))
-            .navigationBarBackButtonHidden(true)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+                } footer: {
+                    HStack {
+                        Spacer()
                         Button {
                             Task { await exportAccounts() }
                         } label: {
-                            Label(loc("account.export"), systemImage: "square.and.arrow.up")
+                            Text(loc("account.export"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
-                        .disabled(accountStore.accounts.isEmpty)
+                        .buttonStyle(.plain)
+
+                        Text("·")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
 
                         Button {
                             presentImportPicker()
                         } label: {
-                            Label(loc("account.import"), systemImage: "square.and.arrow.down")
+                            Text(loc("account.import"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel(loc("account.manage.more"))
-                }
-            }
-            .task {
-                await accountStore.refreshAccountProfiles(using: container.profile)
-            }
-            .environment(\.editMode, $editMode)
-            .sheet(isPresented: $isPresentingAddAccount) {
-                AddAccountView()
-                    .environmentObject(accountStore)
-            }
-            .alert(Text(loc: "account.manage.title"), isPresented: .constant(accountStore.errorMessage != nil), actions: {
-                Button(loc("actions.ok")) {
-                    accountStore.errorMessage = nil
-                }
-            }, message: {
-                Text(accountStore.errorMessage ?? "")
-            })
-            .sheet(isPresented: $showPreferredSearchInfo) {
-                NavigationStack {
-                    List {
-                        Section {
-                            Text(loc: "account.preferred_search.info.p1")
-                                .font(.body)
-                            Text(loc: "account.preferred_search.info.p2")
-                                .font(.body)
-                            Text(loc: "account.preferred_search.info.p3")
-                                .font(.body)
-                        }
-                    }
-                    .listStyle(.insetGrouped)
-                    .pageTitle(Text(loc: "account.preferred_search.info.title"))
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ToolbarCloseButton(action: { showPreferredSearchInfo = false })
-                        }
+                        .buttonStyle(.plain)
                     }
                 }
-            }
-            .sheet(item: $editingLabelAccount) { account in
-                NavigationStack {
-                    List {
-                        Section(loc("account.edit_label.section")) {
-                            TextField(loc("account.edit_label.placeholder"), text: $editLabelText)
-                                .textInputAutocapitalization(.never)
-                            Button(loc("account.edit_label.clear"), role: .destructive) {
-                                accountStore.setLabel(for: account, label: nil)
-                                editingLabelAccount = nil
+
+                Section {
+                    Menu {
+                        ForEach(accountStore.accounts) { account in
+                            Button {
+                                accountStore.preferredSearchAccountID = account.id
+                            } label: {
+                                HStack {
+                                    AccountRowView(
+                                        account: account,
+                                        isActive: account.id == accountStore.activeAccountID,
+                                        isDeactivated: accountStore.isDeactivated(account)
+                                    )
+                                    if account.id == accountStore.preferredSearchAccountID {
+                                        Spacer()
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
                             }
                         }
-                        Section(loc("account.edit_label.suggestions")) {
-                            ForEach(["Work", "Personal", "Community", "Testing"], id: \.self) { option in
-                                Button {
-                                    editLabelText = option
-                                } label: {
-                                    HStack {
-                                        Text(loc: "account.edit_label.\(option.lowercased())").foregroundStyle(.primary)
-                                        if editLabelText == option {
-                                            Spacer()
-                                            Image(systemName: "checkmark")
-                                        }
+                    } label: {
+                        preferredSearchRow
+                    }
+                    .buttonStyle(.plain)
+                    Text(loc: "account.preferred_search.hint")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    HStack(spacing: 4) {
+                        Text(loc("account.preferred_search.section"))
+                        HelpInfoButton(
+                            action: { showPreferredSearchInfo = true },
+                            accessibilityLabel: loc("account.preferred_search.info.hint")
+                        )
+                    }
+                    .padding(.top, 24)
+                }
+            }
+        }
+        .pageTitle(loc("account.manage.title"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        Task { await exportAccounts() }
+                    } label: {
+                        Label(loc("account.export"), systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(accountStore.accounts.isEmpty)
+
+                    Button {
+                        presentImportPicker()
+                    } label: {
+                        Label(loc("account.import"), systemImage: "square.and.arrow.down")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel(loc("account.manage.more"))
+            }
+        }
+        .task {
+            await accountStore.refreshAccountProfiles(using: container.profile)
+        }
+        .environment(\.editMode, $editMode)
+        .sheet(isPresented: $isPresentingAddAccount) {
+            AddAccountView()
+                .environmentObject(accountStore)
+        }
+        .alert(Text(loc: "account.manage.title"), isPresented: .constant(accountStore.errorMessage != nil), actions: {
+            Button(loc("actions.ok")) {
+                accountStore.errorMessage = nil
+            }
+        }, message: {
+            Text(accountStore.errorMessage ?? "")
+        })
+        .sheet(isPresented: $showPreferredSearchInfo) {
+            NavigationStack {
+                List {
+                    Section {
+                        Text(loc: "account.preferred_search.info.p1")
+                            .font(.body)
+                        Text(loc: "account.preferred_search.info.p2")
+                            .font(.body)
+                        Text(loc: "account.preferred_search.info.p3")
+                            .font(.body)
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .pageTitle(Text(loc: "account.preferred_search.info.title"))
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarCloseButton(action: { showPreferredSearchInfo = false })
+                    }
+                }
+            }
+        }
+        .sheet(item: $editingLabelAccount) { account in
+            NavigationStack {
+                List {
+                    Section(loc("account.edit_label.section")) {
+                        TextField(loc("account.edit_label.placeholder"), text: $editLabelText)
+                            .textInputAutocapitalization(.never)
+                        Button(loc("account.edit_label.clear"), role: .destructive) {
+                            accountStore.setLabel(for: account, label: nil)
+                            editingLabelAccount = nil
+                        }
+                    }
+                    Section(loc("account.edit_label.suggestions")) {
+                        ForEach(["Work", "Personal", "Community", "Testing"], id: \.self) { option in
+                            Button {
+                                editLabelText = option
+                            } label: {
+                                HStack {
+                                    Text(loc: "account.edit_label.\(option.lowercased())").foregroundStyle(.primary)
+                                    if editLabelText == option {
+                                        Spacer()
+                                        Image(systemName: "checkmark")
                                     }
                                 }
                             }
                         }
                     }
-                    .pageTitle(loc("account.edit_label.title"))
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(loc("account.edit_label.save")) {
-                                accountStore.setLabel(for: account, label: editLabelText)
-                                editingLabelAccount = nil
-                            }
-                        }
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(loc("account.edit_label.cancel")) { editingLabelAccount = nil }
+                }
+                .pageTitle(loc("account.edit_label.title"))
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(loc("account.edit_label.save")) {
+                            accountStore.setLabel(for: account, label: editLabelText)
+                            editingLabelAccount = nil
                         }
                     }
-                }
-                .presentationDetents([.medium])
-            }
-            .fileImporter(
-                isPresented: $showImportPicker,
-                allowedContentTypes: [.json]
-            ) { result in
-                handleImport(result)
-            }
-            .sheet(isPresented: .init(get: { exportFileURL != nil }, set: {
-                if !$0 {
-                    exportFileURL = nil
-                }
-            })) {
-                if let url = exportFileURL {
-                    ShareSheet(activityItems: [url])
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(loc("account.edit_label.cancel")) { editingLabelAccount = nil }
+                    }
                 }
             }
-            .alert(loc("account.import.error"), isPresented: .constant(importError != nil)) {
-                Button(loc("actions.ok")) { importError = nil }
-            } message: {
-                Text(importError ?? "")
+            .presentationDetents([.medium])
+        }
+        .fileImporter(
+            isPresented: $showImportPicker,
+            allowedContentTypes: [.json]
+        ) { result in
+            handleImport(result)
+        }
+        .sheet(isPresented: .init(get: { exportFileURL != nil }, set: {
+            if !$0 {
+                exportFileURL = nil
             }
-            .alert(loc("account.import.success"), isPresented: .constant(importSuccess != nil)) {
-                Button(loc("actions.ok")) { importSuccess = nil }
-            } message: {
-                Text(importSuccess ?? "")
+        })) {
+            if let url = exportFileURL {
+                ShareSheet(activityItems: [url])
             }
+        }
+        .alert(loc("account.import.error"), isPresented: .constant(importError != nil)) {
+            Button(loc("actions.ok")) { importError = nil }
+        } message: {
+            Text(importError ?? "")
+        }
+        .alert(loc("account.import.success"), isPresented: .constant(importSuccess != nil)) {
+            Button(loc("actions.ok")) { importSuccess = nil }
+        } message: {
+            Text(importSuccess ?? "")
         }
     }
 

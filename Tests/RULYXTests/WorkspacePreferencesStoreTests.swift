@@ -30,7 +30,7 @@ final class WorkspacePreferencesStoreTests: XCTestCase {
         let store = WorkspacePreferencesStore(defaults: defaults)
         XCTAssertTrue(store.savedSearches.isEmpty)
         XCTAssertTrue(store.recentSearches.isEmpty)
-        XCTAssertEqual(store.selectedTab, .moderation)
+        XCTAssertEqual(store.selectedTab, .triage)
         XCTAssertEqual(store.lastProfileQuery, "")
     }
 
@@ -124,15 +124,36 @@ final class WorkspacePreferencesStoreTests: XCTestCase {
 
     func testSelectedTabDefault() {
         let store = WorkspacePreferencesStore(defaults: defaults)
-        XCTAssertEqual(store.selectedTab, .moderation)
+        XCTAssertEqual(store.selectedTab, .triage)
     }
 
     func testSelectedTabPersisted() {
         let store1 = WorkspacePreferencesStore(defaults: defaults)
-        store1.selectedTab = .account
+        store1.selectedTab = .me
 
         let store2 = WorkspacePreferencesStore(defaults: defaults)
-        XCTAssertEqual(store2.selectedTab, .account)
+        XCTAssertEqual(store2.selectedTab, .me)
+    }
+
+    func testLegacyStoredTabsMapToNewRoots() {
+        XCTAssertEqual(WorkspaceTab(storedValue: "moderation"), .lists)
+        XCTAssertEqual(WorkspaceTab(storedValue: "lists"), .lists)
+        XCTAssertEqual(WorkspaceTab(storedValue: "timeline"), .lookup)
+        XCTAssertEqual(WorkspaceTab(storedValue: "notifications"), .lookup)
+        XCTAssertEqual(WorkspaceTab(storedValue: "chat"), .lookup)
+        XCTAssertEqual(WorkspaceTab(storedValue: "info"), .lookup)
+        XCTAssertEqual(WorkspaceTab(storedValue: "lookup"), .lookup)
+        XCTAssertEqual(WorkspaceTab(storedValue: "settings"), .me)
+        XCTAssertEqual(WorkspaceTab(storedValue: "account"), .me)
+        XCTAssertEqual(WorkspaceTab(storedValue: "me"), .me)
+        XCTAssertEqual(WorkspaceTab(storedValue: "triage"), .triage)
+        XCTAssertNil(WorkspaceTab(storedValue: "does-not-exist"))
+    }
+
+    func testLegacySelectedTabIsMigratedOnLoad() {
+        defaults.set("notifications", forKey: "moderation.selectedTab")
+        let store = WorkspacePreferencesStore(defaults: defaults)
+        XCTAssertEqual(store.selectedTab, .lookup)
     }
 
     func testRecentSearchEmptyIgnored() {

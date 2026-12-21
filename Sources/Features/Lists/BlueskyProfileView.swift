@@ -1120,7 +1120,7 @@ struct BlueskyProfileView: View {
                                 chatStore.setAccount(account, appPassword: appPassword)
                                 if let convo = await chatStore.getOrCreateConvo(memberDID: member.actor.did) {
                                     workspaceStore.pendingChatConversation = convo
-                                    workspaceStore.selectedTab = .chat
+                                    workspaceStore.openChats()
                                     dismiss()
                                 }
                             }

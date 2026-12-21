@@ -549,7 +549,10 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
 
     override func fetchExistingBlockRecordURIs(account _: AppAccount, appPassword _: String?) async throws -> [String: String] {
         try await Task.sleep(for: .milliseconds(50))
-        return [:]
+        // Triage undo: every preview actor gets a synthetic block record URI.
+        return previewActors.reduce(into: [:]) { result, actor in
+            result[actor.did] = "at://did:plc:previewaccount/app.bsky.graph.block/\(actor.did)"
+        }
     }
 
     override func muteActor(
@@ -647,6 +650,78 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
             cursor: nextCursor,
             feed: Array(previewEntries[startIndex ..< endIndex])
         )
+    }
+
+    // MARK: - Triage Preview Data
+
+    /// Deterministic preview posts keyed by URI so notifications can show content.
+    private static let previewNotificationPosts: [(uri: String, text: String, reason: String, minutesAgo: Int)] = [
+        ("at://did:plc:1/app.bsky.feed.post/triage-1", "You people are unbelievable, someone should do something about your kind.", "mention", 12),
+        ("at://did:plc:2/app.bsky.feed.post/triage-2", "The latest report proves the whole thing is a hoax, read the comments before sharing.", "reply", 28),
+        ("at://did:plc:3/app.bsky.feed.post/triage-3", "Quoting your post: this is why moderation matters on this platform.", "quote", 45),
+        ("at://did:plc:4/app.bsky.feed.post/triage-4", "Great thread about local news coverage, thanks for sharing.", "like", 60),
+        ("at://did:plc:5/app.bsky.feed.post/triage-5", "Reposting this for the weekend crowd.", "repost", 95),
+        ("at://did:plc:6/app.bsky.feed.post/triage-6", "", "follow", 120),
+    ]
+
+    override func fetchNotifications(
+        cursor _: String? = nil,
+        limit _: Int = 50,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ListNotificationsResponse {
+        try await Task.sleep(for: .milliseconds(150))
+
+        let now = Date()
+        let items: [NotificationItem] = Self.previewNotificationPosts.enumerated().map { index, entry in
+            let actor = previewActors[index % previewActors.count]
+            return NotificationItem(
+                uri: entry.uri,
+                cid: "preview-notif-cid-\(index)",
+                author: ActorView(
+                    did: actor.did,
+                    handle: actor.handle,
+                    displayName: actor.displayName,
+                    description: nil,
+                    avatar: nil,
+                    createdAt: nil,
+                    viewer: nil
+                ),
+                reason: entry.reason,
+                reasonSubject: entry.reason == "like" || entry.reason == "repost" ? entry.uri : nil,
+                record: nil,
+                isRead: index > 2,
+                indexedAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(-Double(entry.minutesAgo) * 60))
+            )
+        }
+        return ListNotificationsResponse(cursor: nil, notifications: items)
+    }
+
+    override func fetchPosts(uris: [String]) async throws -> [RichPost] {
+        try await Task.sleep(for: .milliseconds(80))
+
+        let now = Date()
+        var result: [RichPost] = []
+        for uri in uris {
+            guard let entry = Self.previewNotificationPosts.first(where: { $0.uri == uri }) else { continue }
+            let actor = previewActors.first { uri.contains($0.did) } ?? previewActors[0]
+            result.append(RichPost(
+                uri: uri,
+                cid: "preview-post-cid",
+                author: RichAuthor(did: actor.did, handle: actor.handle, displayName: actor.displayName, avatar: nil),
+                record: RichRecord(
+                    text: entry.text.isEmpty ? nil : entry.text,
+                    createdAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(-Double(entry.minutesAgo) * 60))
+                ),
+                embed: nil,
+                viewer: nil,
+                replyCount: 2,
+                repostCount: 1,
+                likeCount: 4,
+                indexedAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(-Double(entry.minutesAgo) * 60))
+            ))
+        }
+        return result
     }
 
     private func previewMembers(for list: BlueskyList) -> [BlueskyListMember] {

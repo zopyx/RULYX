@@ -18,10 +18,10 @@ final class RULYXUITests: XCTestCase {
 
         // Wait for the app to be fully ready — the custom tab bar
         // should render with all navigation buttons visible.
-        let tabButton = app.buttons["tab-moderation"]
+        let tabButton = app.buttons["tab-triage"]
         XCTAssertTrue(
             tabButton.waitForExistence(timeout: 8),
-            "App should launch and show the Moderation tab button, got: \(app.debugDescription)"
+            "App should launch and show the Triage tab button, got: \(app.debugDescription)"
         )
     }
 
@@ -69,16 +69,15 @@ final class RULYXUITests: XCTestCase {
         sleep(1)
 
         // After dismissal, the main app should load with tab navigation visible.
-        let tabButton = onboardingApp.buttons["tab-moderation"]
+        let tabButton = onboardingApp.buttons["tab-triage"]
         XCTAssertTrue(
             tabButton.waitForExistence(timeout: 5),
-            "Main app with Moderation tab should appear after completing onboarding"
+            "Main app with Triage tab should appear after completing onboarding"
         )
 
-        // Verify all expected tabs are present using accessibility identifiers.
+        // Verify all four root tabs are present using accessibility identifiers.
         let expectedTabIDs = [
-            "tab-moderation", "tab-timeline", "tab-notifications",
-            "tab-chat", "tab-info", "tab-settings", "tab-accounts",
+            "tab-triage", "tab-lists", "tab-lookup", "tab-me",
         ]
         for tabID in expectedTabIDs {
             XCTAssertTrue(
@@ -93,10 +92,14 @@ final class RULYXUITests: XCTestCase {
     /// Navigates to the Settings tab, toggles the Auto Block Back switch,
     /// and verifies the toggle state persists after re-navigating.
     func testSettingsNavigationAndToggle() {
-        // Navigate to Settings tab.
-        let settingsTab = app.buttons["tab-settings"]
-        XCTAssertTrue(settingsTab.exists, "Settings tab button should exist")
-        settingsTab.tap()
+        // Navigate to Me → Settings.
+        let meTab = app.buttons["tab-me"]
+        XCTAssertTrue(meTab.exists, "Me tab button should exist")
+        meTab.tap()
+        sleep(1)
+        let settingsRow = app.buttons["me-settings"]
+        XCTAssertTrue(settingsRow.waitForExistence(timeout: 5), "Settings row should exist in Me, got: \(app.debugDescription)")
+        settingsRow.tap()
         sleep(1)
 
         // Verify we're on Settings — look for the Appearance picker.
@@ -151,9 +154,9 @@ final class RULYXUITests: XCTestCase {
 
     /// Navigates to the Accounts tab and verifies preview accounts are listed.
     func testAccountsTabShowsAccounts() {
-        // Navigate to Accounts tab.
-        let accountsTab = app.buttons["tab-accounts"]
-        XCTAssertTrue(accountsTab.exists, "Accounts tab button should exist")
+        // Accounts now live in the Me root.
+        let accountsTab = app.buttons["tab-me"]
+        XCTAssertTrue(accountsTab.exists, "Me tab button should exist")
         accountsTab.tap()
         sleep(1)
 
@@ -185,10 +188,11 @@ final class RULYXUITests: XCTestCase {
         )
 
         // Verify the "Add Account" or management UI is present.
-        let addAccountButton = app.buttons["Manage Accounts"]
-        let hasManageButton = addAccountButton.waitForExistence(timeout: 2)
-        // Even if the button label differs, the Accounts tab loaded correctly.
-        _ = hasManageButton
+        let addAccountButton = app.buttons["me-manage-accounts"]
+        XCTAssertTrue(
+            addAccountButton.waitForExistence(timeout: 3),
+            "Manage Accounts row should be available on the Me root"
+        )
     }
 
     /// First-launch bootstrap: with no saved accounts the Accounts tab must still open, because
@@ -209,21 +213,21 @@ final class RULYXUITests: XCTestCase {
         #endif
         freshApp.launch()
 
-        let accountsTab = freshApp.buttons["tab-accounts"]
+        let accountsTab = freshApp.buttons["tab-me"]
         XCTAssertTrue(
             accountsTab.waitForExistence(timeout: 15),
-            "Accounts tab slot should exist on a fresh install, got: \(freshApp.debugDescription)"
+            "Me tab slot should exist on a fresh install, got: \(freshApp.debugDescription)"
         )
         accountsTab.tap()
 
         XCTAssertTrue(
-            freshApp.buttons["account-add-first"].waitForExistence(timeout: 5),
-            "Tapping the Accounts tab without accounts must open the Accounts screen with its Add Account button, got: \(freshApp.debugDescription)"
+            freshApp.buttons["me-add-account"].waitForExistence(timeout: 5),
+            "Tapping Me without accounts must show its Add Account button, got: \(freshApp.debugDescription)"
         )
 
         // The empty state's own button must reach the credential form — that form is the only way
         // to configure a first account.
-        freshApp.buttons["account-add-first"].tap()
+        freshApp.buttons["me-add-account"].tap()
         XCTAssertTrue(
             freshApp.textFields.firstMatch.waitForExistence(timeout: 5),
             "Add Account must present the handle field on a fresh install, got: \(freshApp.debugDescription)"
@@ -236,9 +240,10 @@ final class RULYXUITests: XCTestCase {
     /// Navigates to the Moderation tab (default tab) and verifies
     /// content renders — either list items or an empty state view.
     func testModerationTabNavigation() {
-        // Moderation is the default tab after launch — verify it's loaded.
-        let moderationTab = app.buttons["tab-moderation"]
-        XCTAssertTrue(moderationTab.exists, "Moderation tab button should exist")
+        // Lists is the moderation workspace; Triage is the default tab.
+        let moderationTab = app.buttons["tab-lists"]
+        XCTAssertTrue(moderationTab.exists, "Lists tab button should exist")
+        moderationTab.tap()
         sleep(1)
 
         // The Moderation tab should show at least some content.
@@ -251,15 +256,15 @@ final class RULYXUITests: XCTestCase {
         )
 
         // Navigate away and back to verify the tab stays stable.
-        app.buttons["tab-settings"].tap()
+        app.buttons["tab-me"].tap()
         sleep(1)
-        app.buttons["tab-moderation"].tap()
+        app.buttons["tab-lists"].tap()
         sleep(1)
 
         // Content should still render after returning.
         XCTAssertTrue(
-            app.buttons["tab-moderation"].exists,
-            "Moderation tab should still be accessible after navigating away and back"
+            app.buttons["tab-lists"].exists,
+            "Lists tab should still be accessible after navigating away and back"
         )
     }
 
@@ -269,10 +274,14 @@ final class RULYXUITests: XCTestCase {
     /// (Overview / Features / Legal) is present, taps each segment,
     /// and confirms content appears for all three.
     func testInfoTabContent() {
-        // Navigate to Info tab.
-        let infoTab = app.buttons["tab-info"]
-        XCTAssertTrue(infoTab.exists, "Info tab button should exist")
-        infoTab.tap()
+        // Info lives under Me → About RULYX.
+        let meTab = app.buttons["tab-me"]
+        XCTAssertTrue(meTab.exists, "Me tab button should exist")
+        meTab.tap()
+        sleep(1)
+        let aboutRow = app.buttons["me-about"]
+        XCTAssertTrue(aboutRow.waitForExistence(timeout: 5), "About row should exist in Me")
+        aboutRow.tap()
         sleep(1)
 
         // Wait for the Info view to render.
@@ -331,8 +340,7 @@ final class RULYXUITests: XCTestCase {
     /// content — no blank screens or crashes.
     func testTabPersistenceAcrossAllTabs() {
         let tabIDs = [
-            "tab-moderation", "tab-timeline", "tab-notifications",
-            "tab-chat", "tab-info", "tab-settings", "tab-accounts",
+            "tab-triage", "tab-lists", "tab-lookup", "tab-me",
         ]
 
         for tabID in tabIDs {
@@ -343,19 +351,81 @@ final class RULYXUITests: XCTestCase {
 
             // After tapping each tab, verify the tab bar is still visible
             // (no crash / blank screen).
-            let moderationTab = app.buttons["tab-moderation"]
+            let triageTab = app.buttons["tab-triage"]
             XCTAssertTrue(
-                moderationTab.waitForExistence(timeout: 3),
+                triageTab.waitForExistence(timeout: 3),
                 "Tab bar should remain visible after navigating to '\(tabID)'"
             )
         }
 
-        // Final assertion: navigating back to Moderation works.
-        app.buttons["tab-moderation"].tap()
+        // Final assertion: navigating back to Triage works.
+        app.buttons["tab-triage"].tap()
         sleep(1)
         XCTAssertTrue(
-            app.buttons["tab-moderation"].waitForExistence(timeout: 3),
-            "Should return to Moderation tab successfully after cycling all tabs"
+            app.buttons["tab-triage"].waitForExistence(timeout: 3),
+            "Should return to Triage tab successfully after cycling all tabs"
         )
+    }
+
+    // MARK: - New UX Roots
+
+    /// Lookup unifies search, timeline and chat behind one navigation stack.
+    func testLookupScopesSwitch() {
+        app.buttons["tab-lookup"].tap()
+        sleep(1)
+
+        let timelineChip = app.buttons["lookup-scope-timeline"]
+        XCTAssertTrue(timelineChip.waitForExistence(timeout: 5), "Lookup scope chips should be visible")
+        timelineChip.tap()
+        sleep(2)
+        XCTAssertTrue(app.buttons["tab-lookup"].exists, "Lookup should stay reachable on the timeline scope")
+
+        let chatChip = app.buttons["lookup-scope-chat"]
+        XCTAssertTrue(chatChip.exists, "Chat scope chip should exist")
+        chatChip.tap()
+        sleep(2)
+        XCTAssertTrue(app.buttons["tab-lookup"].exists, "Lookup should stay reachable on the chat scope")
+
+        let searchChip = app.buttons["lookup-scope-search"]
+        XCTAssertTrue(searchChip.exists, "Search scope chip should exist")
+        searchChip.tap()
+        sleep(1)
+    }
+
+    /// Triage cards offer a five-second undo: blocking removes the card, undo restores it.
+    func testTriageBlockUndoRestoresCard() {
+        app.buttons["tab-triage"].tap()
+        sleep(2)
+
+        let blockButton = app.buttons["Block"].firstMatch
+        XCTAssertTrue(blockButton.waitForExistence(timeout: 8), "Triage card should expose a Block action")
+        let cardCountBefore = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'triage-card-'")).count
+        XCTAssertGreaterThan(cardCountBefore, 0, "Triage should show at least one decision card")
+
+        blockButton.tap()
+        sleep(2)
+        let undoButton = app.buttons["triage-undo-button"]
+        XCTAssertTrue(undoButton.waitForExistence(timeout: 5), "Undo toast should appear after blocking")
+
+        undoButton.tap()
+        sleep(2)
+        let cardCountAfter = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'triage-card-'")).count
+        XCTAssertEqual(cardCountAfter, cardCountBefore, "Undoing the block should restore the Triage card")
+    }
+
+    /// The account lens sheet opens from the Triage toolbar chip.
+    func testAccountLensSheetOpens() {
+        let lensChip = app.buttons["account-lens-chip"]
+        XCTAssertTrue(lensChip.waitForExistence(timeout: 8), "Account lens chip should be in the toolbar")
+        lensChip.tap()
+        sleep(1)
+        XCTAssertTrue(
+            app.staticTexts["Account lens"].waitForExistence(timeout: 5),
+            "Lens sheet should show its title, got: \(app.debugDescription)"
+        )
+        let actingRow = app.buttons["lens-acting-team-alpha.bsky.social"]
+        XCTAssertTrue(actingRow.waitForExistence(timeout: 3), "Lens sheet should list the acting account")
+        let readingRow = app.buttons["lens-reading-safety-lab.bsky.social"]
+        XCTAssertTrue(readingRow.waitForExistence(timeout: 3), "Lens sheet should list reading accounts")
     }
 }

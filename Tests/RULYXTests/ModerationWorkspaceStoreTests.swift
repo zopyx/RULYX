@@ -101,29 +101,29 @@ final class ModerationWorkspaceStoreTests: XCTestCase {
 
     func testSelectedTabPersistsAcrossWorkspaceStores() {
         let store1 = ModerationWorkspaceStore(defaults: defaults)
-        store1.selectedTab = .account
+        store1.selectedTab = .me
 
         let store2 = ModerationWorkspaceStore(defaults: defaults)
-        XCTAssertEqual(store2.selectedTab, .account)
+        XCTAssertEqual(store2.selectedTab, .me)
     }
 
     func testPreferenceUpdatesDoNotResetSelectedTab() {
         let store = ModerationWorkspaceStore(defaults: defaults)
-        store.selectedTab = .account
+        store.selectedTab = .me
 
         store.noteRecentSearch("alice.bsky.social")
 
-        XCTAssertEqual(store.selectedTab, .account)
+        XCTAssertEqual(store.selectedTab, .me)
     }
 
     func testReturnToModerationRootSelectsModerationAndResetsNavigationToken() {
         let store = ModerationWorkspaceStore(defaults: defaults)
         let originalToken = store.moderationNavigationResetToken
 
-        store.selectedTab = .account
+        store.selectedTab = .me
         store.returnToModerationRoot()
 
-        XCTAssertEqual(store.selectedTab, .moderation)
+        XCTAssertEqual(store.selectedTab, .lists)
         XCTAssertNotEqual(store.moderationNavigationResetToken, originalToken)
     }
 }

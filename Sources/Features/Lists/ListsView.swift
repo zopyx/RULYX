@@ -323,6 +323,15 @@ struct ListsView: View {
             }
             .navigationTitle("")
             .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    AccountLensChip()
+                }
+                ToolbarItem(placement: .principal) {
+                    Text(loc("tab.lists"))
+                        .font(.system(size: 17, weight: .semibold))
+                }
+            }
             .sheet(isPresented: $presentationState.isShowingAccountPicker) {
                 AccountSwitcherSheet(isPresented: $presentationState.isShowingAccountPicker)
                     .environmentObject(accountStore)

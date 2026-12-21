@@ -11,26 +11,25 @@ struct TimelineTab: View {
     @EnvironmentObject var analyticsStore: AnalyticsStore
     @State private var viewModel = FeedTimelineViewModel()
     @State private var navigationPath = NavigationPath()
+    /// When embedded in the Lookup root, the parent owns the navigation stack;
+    /// timeline pushes then go through this shared path.
+    var externalPath: Binding<NavigationPath>?
+
+    private var activePath: Binding<NavigationPath> {
+        externalPath ?? $navigationPath
+    }
 
     // MARK: - Body
 
     var body: some View {
-        NavigationStack(path: $navigationPath) {
-            FeedTimelineView(viewModel: viewModel, navigationPath: $navigationPath)
-                .environmentObject(accountStore)
-                .environmentObject(workspaceStore)
-                .environmentObject(mutedWordsStore)
-                .environmentObject(analyticsStore)
-                .navigationDestination(for: TimelineRoute.self) { route in
-                    switch route {
-                    case let .thread(postURI):
-                        ThreadView(postURI: postURI)
-                            .environmentObject(accountStore)
-                            .environmentObject(workspaceStore)
-                            .environmentObject(mutedWordsStore)
-                            .environmentObject(analyticsStore)
-                    }
+        Group {
+            if externalPath == nil {
+                NavigationStack(path: activePath) {
+                    timelineContent
                 }
+            } else {
+                timelineContent
+            }
         }
         .onAppear {
             syncFeedStore()
@@ -39,6 +38,24 @@ struct TimelineTab: View {
             viewModel.prepareForAccountChange()
             syncFeedStore()
         }
+    }
+
+    private var timelineContent: some View {
+        FeedTimelineView(viewModel: viewModel, navigationPath: activePath)
+            .environmentObject(accountStore)
+            .environmentObject(workspaceStore)
+            .environmentObject(mutedWordsStore)
+            .environmentObject(analyticsStore)
+            .navigationDestination(for: TimelineRoute.self) { route in
+                switch route {
+                case let .thread(postURI):
+                    ThreadView(postURI: postURI)
+                        .environmentObject(accountStore)
+                        .environmentObject(workspaceStore)
+                        .environmentObject(mutedWordsStore)
+                        .environmentObject(analyticsStore)
+                }
+            }
     }
 
     /// Ensures the feed store uses the current active account's DID.

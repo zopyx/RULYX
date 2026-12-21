@@ -5,9 +5,11 @@ import SwiftUI
 struct ChatTab: View {
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var chatStore: ChatStore
+    /// When embedded in the Lookup root, the parent owns the navigation stack.
+    var externalPath: Binding<NavigationPath>?
 
     var body: some View {
-        ConversationListView()
+        ConversationListView(externalPath: externalPath)
             .environmentObject(chatStore)
             .environmentObject(accountStore)
     }
