@@ -682,6 +682,64 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(alpha?.displayName, "Alpha Renamed")
         XCTAssertEqual(beta?.displayName, "Beta Renamed")
     }
+
+    func testRefreshAccountProfilesIfStaleThrottlesRepeatedCalls() async {
+        let (store, _) = makeStore()
+        let authClient = MockAuthenticatingClient()
+        let profileService = MockProfileService()
+        await addTestAccount(store: store, client: authClient, handle: "throttle.bsky.social")
+
+        profileService.fetchProfileHandler = { did, _, _ in
+            BlueskyProfile(
+                id: did,
+                did: did,
+                handle: "first.bsky.social",
+                displayName: nil,
+                description: nil,
+                websiteURL: nil,
+                avatarURL: nil,
+                bannerURL: nil,
+                followersCount: 0,
+                followsCount: 0,
+                postsCount: 0,
+                listsCount: nil,
+                starterPacksCount: nil,
+                createdAt: nil,
+                labels: [],
+                viewerState: nil
+            )
+        }
+        await store.refreshAccountProfilesIfStale(using: profileService, minInterval: 300)
+        XCTAssertEqual(store.activeAccount?.handle, "first.bsky.social")
+
+        profileService.fetchProfileHandler = { did, _, _ in
+            BlueskyProfile(
+                id: did,
+                did: did,
+                handle: "second.bsky.social",
+                displayName: nil,
+                description: nil,
+                websiteURL: nil,
+                avatarURL: nil,
+                bannerURL: nil,
+                followersCount: 0,
+                followsCount: 0,
+                postsCount: 0,
+                listsCount: nil,
+                starterPacksCount: nil,
+                createdAt: nil,
+                labels: [],
+                viewerState: nil
+            )
+        }
+        // Within the interval the refresh is throttled — no network call.
+        await store.refreshAccountProfilesIfStale(using: profileService, minInterval: 300)
+        XCTAssertEqual(store.activeAccount?.handle, "first.bsky.social")
+
+        // With a zero interval the refresh runs immediately.
+        await store.refreshAccountProfilesIfStale(using: profileService, minInterval: 0)
+        XCTAssertEqual(store.activeAccount?.handle, "second.bsky.social")
+    }
 }
 
 private final class MockKeychainService: KeychainServicing, @unchecked Sendable {

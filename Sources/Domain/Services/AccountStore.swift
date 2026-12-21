@@ -42,6 +42,9 @@ final class AccountStore: ObservableObject, AccountStoreProtocol {
 
     private let defaults: UserDefaults
     private let keychain: KeychainServicing
+    /// Timestamp of the last foreground profile refresh, used to throttle
+    /// repeated refreshes when the app becomes active again.
+    private var lastProfileRefreshAt: Date?
 
     // MARK: - UserDefaults Keys
 
@@ -516,6 +519,20 @@ final class AccountStore: ObservableObject, AccountStoreProtocol {
             accounts = updatedAccounts
             persist()
         }
+    }
+
+    /// Foreground-only refresh used by app lifecycle notifications: skips the
+    /// network round-trips when profiles were refreshed within `minInterval`,
+    /// so returning to the app does not fire a burst of requests every time.
+    func refreshAccountProfilesIfStale(
+        using client: BlueskyProfileInspecting,
+        minInterval: TimeInterval = 300
+    ) async {
+        if let lastProfileRefreshAt, Date().timeIntervalSince(lastProfileRefreshAt) < minInterval {
+            return
+        }
+        lastProfileRefreshAt = Date()
+        await refreshAccountProfiles(using: client)
     }
 
     // MARK: - Persistence

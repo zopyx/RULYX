@@ -228,7 +228,7 @@ struct RULYXApp: App {
                             deps.chatStore.signalSync()
                             Task {
                                 await deps.autoBlockBackService.performAutoBlockBack()
-                                await deps.accountStore.refreshAccountProfiles(using: deps.blueskyClient)
+                                await deps.accountStore.refreshAccountProfilesIfStale(using: deps.blueskyClient)
                             }
                         }
                     }

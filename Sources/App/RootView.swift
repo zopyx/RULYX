@@ -23,7 +23,6 @@ struct RootView: View {
     @EnvironmentObject private var container: BlueskyServiceContainerWrapper
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject private var chatStore: ChatStore
 
     /// Accessibility gates: the tab bar keeps its captions only while they are legible, and the
     /// account-switch overlay stops animating when Reduce Motion is on.
@@ -261,9 +260,7 @@ struct RootView: View {
             .padding(.bottom, 8)
         }
         .safeAreaInset(edge: .top) {
-            if let statusMessage = chatStore.statusMessage {
-                ChatStatusBanner(message: statusMessage)
-            }
+            ChatStatusBannerHost()
         }
         .safeAreaInset(edge: .bottom) {
             floatingTabBar
@@ -598,6 +595,21 @@ private struct AccountAvatarView: View {
         .overlay {
             Circle()
                 .stroke(Color.white.opacity(0.2), lineWidth: 1)
+        }
+    }
+}
+
+// MARK: - ChatStatusBannerHost
+
+/// Hosts the chat status banner in its own view so RootView does not observe
+/// `ChatStore`. Chat polling publishes several times per minute; observing it
+/// at the root invalidated the entire tab hierarchy on every publish.
+private struct ChatStatusBannerHost: View {
+    @EnvironmentObject private var chatStore: ChatStore
+
+    var body: some View {
+        if let statusMessage = chatStore.statusMessage {
+            ChatStatusBanner(message: statusMessage)
         }
     }
 }
