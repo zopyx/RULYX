@@ -41,11 +41,13 @@ struct ListDetailView: View {
 
     // MARK: - Computed properties
 
-    /// Extracts the list owner's DID from the list AT URI.
+    /// Extracts the list owner's DID from the list AT URI
+    /// (`at://<did>/app.bsky.graph.list/<rkey>`).
     private var ownerDID: String? {
-        let parts = currentList.id.split(separator: "/")
-        guard parts.count >= 2, parts[0].description == "at:" else { return nil }
-        return parts[1].description
+        guard currentList.id.hasPrefix("at://") else { return nil }
+        let rest = currentList.id.dropFirst("at://".count)
+        guard let did = rest.split(separator: "/").first, !did.isEmpty else { return nil }
+        return String(did)
     }
 
     /// Whether the current account owns this list and can edit/delete it.
@@ -440,6 +442,7 @@ struct ListDetailView: View {
                 title: listTitleWithMemberCount,
                 isOwnedList: isOwnedList,
                 ownerActor: ownerActor,
+                ownerDID: ownerDID,
                 imagePreview: $imagePreview
             )
 
