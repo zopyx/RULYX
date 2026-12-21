@@ -503,7 +503,7 @@ struct BlueskyProfileView: View {
                                 HStack(spacing: 14) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(profile.title)
-                                            .appFont(.heading)
+                                            .font(.title3.weight(.bold))
                                         Text(profile.handle)
                                             .font(.subheadline)
                                             .foregroundStyle(.secondary)
@@ -535,7 +535,7 @@ struct BlueskyProfileView: View {
                                             Spacer()
                                         }
                                     }
-                                    .buttonStyle(.borderedProminent)
+                                    .glassProminentButton()
                                     .controlSize(.small)
                                 }
                             }
@@ -550,7 +550,7 @@ struct BlueskyProfileView: View {
 
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(profile.title)
-                                            .appFont(.heading)
+                                            .font(.title3.weight(.bold))
                                         Text(profile.handle)
                                             .font(.subheadline)
                                             .foregroundStyle(.secondary)
@@ -582,7 +582,7 @@ struct BlueskyProfileView: View {
                                             Spacer()
                                         }
                                     }
-                                    .buttonStyle(.borderedProminent)
+                                    .glassProminentButton()
                                     .controlSize(.small)
                                 }
                             }
@@ -590,8 +590,12 @@ struct BlueskyProfileView: View {
                             .padding(.vertical, 12)
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .rulyxCard()
                 }
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
 
                 Section {
                     NavigationLink {
@@ -601,6 +605,7 @@ struct BlueskyProfileView: View {
                             Text(loc: "profile.stats.followers")
                             Spacer()
                             Text(statText(profile.followersCount))
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -611,6 +616,7 @@ struct BlueskyProfileView: View {
                             Text(loc: "profile.stats.following")
                             Spacer()
                             Text(statText(profile.followsCount))
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -621,6 +627,7 @@ struct BlueskyProfileView: View {
                             Text(loc: "profile.stats.posts")
                             Spacer()
                             Text(statText(profile.postsCount))
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                             Image(systemName: "chevron.right")
                                 .flipsForRightToLeftLayoutDirection(true)
@@ -1663,7 +1670,7 @@ struct BlueskyProfileView: View {
     private func profileBanner(url: URL) -> some View {
         Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 200)
+            .frame(height: 168)
             .overlay(
                 AsyncImage(url: url) { phase in
                     switch phase {
@@ -1699,7 +1706,7 @@ struct BlueskyProfileView: View {
                     avatarPlaceholder(for: profile)
                 }
                 .scaledToFill()
-                .frame(width: 72, height: 72)
+                .frame(width: 82, height: 82)
                 .clipShape(Circle())
                 .overlay {
                     Circle()
@@ -1714,7 +1721,7 @@ struct BlueskyProfileView: View {
     private func avatarPlaceholder(for profile: BlueskyProfile) -> some View {
         Circle()
             .fill(Color.skyPrimary.opacity(0.16))
-            .frame(width: 72, height: 72)
+            .frame(width: 82, height: 82)
             .overlay {
                 Text(profile.title.prefix(1).uppercased())
                     .font(.title.weight(.bold))

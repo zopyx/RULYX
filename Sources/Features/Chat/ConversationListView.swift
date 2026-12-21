@@ -70,9 +70,7 @@ struct ConversationListView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let chatError = chatStore.error, chatStore.conversations.isEmpty {
                     VStack(spacing: 12) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 48))
-                            .foregroundStyle(Color.warningOrange)
+                        RulyxIconTile(systemImage: "exclamationmark.triangle.fill", tint: .warningOrange, size: 56)
                         Text(loc: "chat.error.title")
                             .font(.headline)
                         Text(chatError.localizedDescription)
