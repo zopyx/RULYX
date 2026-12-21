@@ -720,7 +720,18 @@ struct ListDetailView: View {
     }
 
     private func loadOwner() async {
-        guard !isOwnedList, let did = ownerDID else { return }
+        if isOwnedList {
+            if let account = accountStore.activeAccount {
+                ownerActor = BlueskyActor(
+                    did: account.did ?? account.handle,
+                    handle: account.handle,
+                    displayName: account.displayName,
+                    avatarURL: account.avatarURL
+                )
+            }
+            return
+        }
+        guard let did = ownerDID else { return }
         do {
             let actors = try await LiveBlueskyClient.fetchProfileBatch(identifiers: [did], httpClient: HTTPClient())
             ownerActor = actors.first

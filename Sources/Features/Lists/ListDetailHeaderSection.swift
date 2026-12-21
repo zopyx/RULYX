@@ -31,7 +31,7 @@ extension ListDetailView {
                 VStack(alignment: .leading, spacing: 12) {
                     headerRow
 
-                    if !isOwnedList, let owner = ownerDisplay {
+                    if let owner = ownerDisplay {
                         Divider()
                             .overlay(Color.rulyxSeparator)
                         ownerSection(owner)
