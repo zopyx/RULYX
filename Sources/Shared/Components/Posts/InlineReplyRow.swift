@@ -24,9 +24,7 @@ struct InlineReplyRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
                         if let avatarURL = author.avatar.flatMap(URL.init) {
-                            AsyncImage(url: avatarURL) { image in
-                                image.resizable().scaledToFill()
-                            } placeholder: {
+                            FreshAvatarImage(url: avatarURL) {
                                 Circle().fill(Color.skyPrimary.opacity(0.16))
                             }
                             .frame(width: 20, height: 20)

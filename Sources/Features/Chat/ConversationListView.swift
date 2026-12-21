@@ -383,14 +383,10 @@ struct ConversationListView: View {
         var body: some View {
             HStack(spacing: 12) {
                 if let url = avatarURL {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case let .success(image):
-                            image.resizable().scaledToFill()
-                        default:
-                            Image(systemName: "person.circle.fill")
-                                .resizable()
-                        }
+                    FreshAvatarImage(url: url) {
+                        Image(systemName: "person.circle.fill")
+                            .resizable()
+                            .foregroundStyle(.secondary)
                     }
                     .frame(width: 48, height: 48)
                     .clipShape(Circle())

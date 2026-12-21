@@ -42,9 +42,7 @@ struct LikesListView: View {
                         ForEach(likes, id: \.createdAt) { like in
                             HStack(spacing: 10) {
                                 if let avatar = like.actor.avatar.flatMap(URL.init) {
-                                    AsyncImage(url: avatar) { image in
-                                        image.resizable().scaledToFill()
-                                    } placeholder: {
+                                    FreshAvatarImage(url: avatar) {
                                         Circle().fill(Color.skyPrimary.opacity(0.16))
                                     }
                                     .frame(width: 36, height: 36)

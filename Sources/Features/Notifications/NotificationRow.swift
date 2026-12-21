@@ -58,11 +58,7 @@ struct NotificationRow: View {
 
     /// Author avatar with initials fallback and border overlay.
     private var avatarView: some View {
-        AsyncImage(url: avatarURL) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
+        FreshAvatarImage(url: avatarURL) {
             Circle()
                 .fill(Color.skyPrimary.opacity(0.16))
                 .overlay {

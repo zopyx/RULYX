@@ -109,14 +109,10 @@ private struct ActorSearchRow: View {
     var body: some View {
         HStack {
             if let url = actor.avatarURL {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case let .success(image):
-                        image.resizable().scaledToFill()
-                    default:
-                        Image(systemName: "person.circle.fill")
-                            .resizable()
-                    }
+                FreshAvatarImage(url: url) {
+                    Image(systemName: "person.circle.fill")
+                        .resizable()
+                        .foregroundStyle(.secondary)
                 }
                 .frame(width: 40, height: 40)
                 .clipShape(Circle())

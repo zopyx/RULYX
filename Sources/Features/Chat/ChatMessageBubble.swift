@@ -177,10 +177,16 @@ struct ChatMessageBubble: View {
         return message.reactions.contains { $0.value == emoji && $0.senderDID == currentUserDID }
     }
 
+    /// Compiled once and reused — `NSRegularExpression` compilation is expensive
+    /// and this ran for every bubble on every body evaluation while scrolling.
+    private static let mentionRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: "@[a-zA-Z0-9_]([a-zA-Z0-9_.-]*[a-zA-Z0-9_])?"
+    )
+
     /// Converts @mentions in the text to tappable links with a custom mention:// scheme.
     private func mentionAttributedString(from text: String, isOutgoing: Bool) -> AttributedString {
         var attributed = AttributedString(text)
-        guard let regex = try? NSRegularExpression(pattern: "@[a-zA-Z0-9_]([a-zA-Z0-9_.-]*[a-zA-Z0-9_])?")
+        guard let regex = Self.mentionRegex
         else { return attributed }
         let nsRange = NSRange(text.startIndex..., in: text)
         for match in regex.matches(in: text, range: nsRange).reversed() {
