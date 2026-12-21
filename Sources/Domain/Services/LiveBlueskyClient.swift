@@ -1073,23 +1073,31 @@ class LiveBlueskyClient: ObservableObject,
 
     // MARK: - Moderation Reports
 
-    /// The DID of the Ozone labeler used for moderation report proxy.
-    private static let bskyLabelerDID = "did:plc:ar7c4by46qjdydhdevvrndac"
-
-    /// Submits a moderation report against an account (by DID) with a specific reason type.
-    func reportAccount(did targetDID: String, reasonType: String, reason: String?, account: AppAccount, appPassword: String?) async throws {
-        let _: CreateModerationReportResponse = try await sessionService.performAuthenticatedRequest(
+    /// Submits a `com.atproto.moderation.createReport` request against a repo or record.
+    ///
+    /// All report paths (account, list, post) go through this single helper so the
+    /// request body always matches the current lexicon: validated reason taxonomy,
+    /// `reason` clamped to 2000 graphemes / 20000 bytes, union subject with the
+    /// correct `$type`, and consistent `modTool` metadata.
+    ///
+    /// No `atproto-proxy` header is sent: the PDS routes `createReport` to its
+    /// configured report service (Bluesky's moderation service for bsky.social,
+    /// the PDS's own configured service for third-party PDS hosts).
+    private func submitModerationReport(
+        reasonType: String,
+        reason: String?,
+        subject: ModerationReportSubject,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> CreateModerationReportResponse {
+        try await sessionService.performAuthenticatedRequest(
             account: account,
             appPassword: appPassword
         ) { authSession in
-            let body = CreateModerationReportRequest(
-                reasonType: reasonType,
+            let body = ModerationReportRequestFactory.makeRequest(
+                reasonTypeRawValue: reasonType,
                 reason: reason,
-                subject: ModerationReportSubject(did: targetDID, uri: nil, cid: nil),
-                modTool: ModerationReportTool(
-                    name: "RULYX/1.0",
-                    meta: ["account": account.handle]
-                )
+                subject: subject
             )
             let url = authSession.pdsURL.appendingPathComponent("xrpc/com.atproto.moderation.createReport")
             var request = URLRequest(url: url)
@@ -1097,7 +1105,6 @@ class LiveBlueskyClient: ObservableObject,
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(authSession.accessJWT)", forHTTPHeaderField: "Authorization")
-            request.setValue("\(Self.bskyLabelerDID)#atproto_labeler", forHTTPHeaderField: "atproto-proxy")
             request.httpBody = try JSONEncoder().encode(body)
             let (data, httpResponse) = try await httpClient.data(for: request, source: "Moderation Report")
             guard (200 ..< 300).contains(httpResponse.statusCode) else {
@@ -1110,15 +1117,20 @@ class LiveBlueskyClient: ObservableObject,
         }
     }
 
-    /// Submits a moderation report against an account using the default reason type.
-    func reportAccount(did targetDID: String, reason: String?, account: AppAccount, appPassword: String?) async throws {
-        try await reportAccount(
-            did: targetDID,
-            selectedReason: nil,
+    /// Submits a moderation report against an account (by DID) with a raw reason type string.
+    func reportAccount(did targetDID: String, reasonType: String, reason: String?, account: AppAccount, appPassword: String?) async throws {
+        _ = try await submitModerationReport(
+            reasonType: reasonType,
             reason: reason,
+            subject: .repo(did: targetDID),
             account: account,
             appPassword: appPassword
         )
+    }
+
+    /// Submits a moderation report against an account using the default reason type.
+    func reportAccount(did targetDID: String, reason: String?, account: AppAccount, appPassword: String?) async throws {
+        try await reportAccount(did: targetDID, selectedReason: nil, reason: reason, account: account, appPassword: appPassword)
     }
 
     /// Submits a moderation report against an account with a selectable reason type.
@@ -1138,19 +1150,12 @@ class LiveBlueskyClient: ObservableObject,
         )
     }
 
-    /// Submits a moderation report against a list using the default reason type.
+    /// Submits a moderation report against a list record (strongRef; requires the list CID).
     func reportList(_ list: BlueskyList, reason: String?, account: AppAccount, appPassword: String?) async throws {
-        try await reportList(
-            list,
-            selectedReason: nil,
-            reason: reason,
-            account: account,
-            appPassword: appPassword
-        )
+        try await reportList(list, selectedReason: nil, reason: reason, account: account, appPassword: appPassword)
     }
 
-    /// Submits a moderation report against a list with a selectable reason type.
-    /// Proxied through the Ozone labeler service.
+    /// Submits a moderation report against a list record with a selectable reason type.
     func reportList(
         _ list: BlueskyList,
         selectedReason: ModerationReportReasonType?,
@@ -1158,36 +1163,14 @@ class LiveBlueskyClient: ObservableObject,
         account: AppAccount,
         appPassword: String?
     ) async throws {
-        let _: CreateModerationReportResponse = try await sessionService.performAuthenticatedRequest(
+        let subject = try ModerationReportRequestFactory.recordSubject(uri: list.id, cid: list.cid)
+        _ = try await submitModerationReport(
+            reasonType: (selectedReason ?? ModerationReportReasonType.simplifiedDefault).rawValue,
+            reason: reason,
+            subject: subject,
             account: account,
             appPassword: appPassword
-        ) { authSession in
-            let body = CreateModerationReportRequest(
-                reasonType: (selectedReason ?? ModerationReportReasonType.simplifiedDefault).rawValue,
-                reason: reason,
-                subject: ModerationReportSubject(did: nil, uri: list.id, cid: list.cid),
-                modTool: ModerationReportTool(
-                    name: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "RULYX",
-                    meta: nil
-                )
-            )
-            let url = authSession.pdsURL.appendingPathComponent("xrpc/com.atproto.moderation.createReport")
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("Bearer \(authSession.accessJWT)", forHTTPHeaderField: "Authorization")
-            request.setValue("\(Self.bskyLabelerDID)#atproto_labeler", forHTTPHeaderField: "atproto-proxy")
-            request.httpBody = try JSONEncoder().encode(body)
-            let (data, httpResponse) = try await httpClient.data(for: request, source: "Moderation Report")
-            guard (200 ..< 300).contains(httpResponse.statusCode) else {
-                if let errorPayload = try? JSONDecoder().decode(APIErrorPayload.self, from: data) {
-                    throw BlueskyAPIError.server(errorPayload.message ?? errorPayload.error ?? "Report failed.")
-                }
-                throw BlueskyAPIError.invalidResponse
-            }
-            return try JSONDecoder().decode(CreateModerationReportResponse.self, from: data)
-        }
+        )
     }
 
     /// Submits a moderation report against a specific record (post) by URI and CID.
@@ -1199,36 +1182,15 @@ class LiveBlueskyClient: ObservableObject,
         account: AppAccount,
         appPassword: String?
     ) async throws {
-        let _: CreateModerationReportResponse = try await sessionService.performAuthenticatedRequest(
+        // `reportRecord` requires a CID; callers such as the post report flow check
+        // the CID up front so a missing one can be surfaced to the user.
+        _ = try await submitModerationReport(
+            reasonType: (selectedReason ?? ModerationReportReasonType.simplifiedDefault).rawValue,
+            reason: reason,
+            subject: .record(uri: uri, cid: cid),
             account: account,
             appPassword: appPassword
-        ) { authSession in
-            let body = CreateModerationReportRequest(
-                reasonType: (selectedReason ?? ModerationReportReasonType.simplifiedDefault).rawValue,
-                reason: reason,
-                subject: ModerationReportSubject(did: nil, uri: uri, cid: cid),
-                modTool: ModerationReportTool(
-                    name: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "RULYX",
-                    meta: nil
-                )
-            )
-            let url = authSession.pdsURL.appendingPathComponent("xrpc/com.atproto.moderation.createReport")
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("Bearer \(authSession.accessJWT)", forHTTPHeaderField: "Authorization")
-            request.setValue("\(Self.bskyLabelerDID)#atproto_labeler", forHTTPHeaderField: "atproto-proxy")
-            request.httpBody = try JSONEncoder().encode(body)
-            let (data, httpResponse) = try await httpClient.data(for: request, source: "Moderation Report")
-            guard (200 ..< 300).contains(httpResponse.statusCode) else {
-                if let errorPayload = try? JSONDecoder().decode(APIErrorPayload.self, from: data) {
-                    throw BlueskyAPIError.server(errorPayload.message ?? errorPayload.error ?? "Report failed.")
-                }
-                throw BlueskyAPIError.invalidResponse
-            }
-            return try JSONDecoder().decode(CreateModerationReportResponse.self, from: data)
-        }
+        )
     }
 
     // MARK: - Profile

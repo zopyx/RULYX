@@ -19,6 +19,10 @@ class PostLikerActionsManager: ObservableObject {
     @Published var reportReason = ModerationReportReasonType.simplifiedDefault
     @Published var reportEvidence = ""
     @Published var isSubmittingReport = false
+    /// Error text for the currently open report sheet (validation or API failure).
+    @Published var reportErrorMessage: String?
+    /// Non-nil after a successful submit; drives the confirmation alert.
+    @Published var reportSuccessMessage: String?
 
     /// Fetch the user's moderation, internal, and regular lists as potential targets for "add likers".
     func loadAvailableTargetLists(using blueskyClient: LiveBlueskyClient, internalListStore: InternalListStore? = nil, account: AppAccount, appPassword: String) async {
@@ -144,14 +148,24 @@ class PostLikerActionsManager: ObservableObject {
     }
 
     /// Submit a post report via the Bluesky API.
+    ///
+    /// Surfaces validation and network errors through `reportErrorMessage` so the
+    /// still-open sheet can display them; on success it dismisses the sheet and
+    /// publishes `reportSuccessMessage` for the confirmation alert.
     func submitPostReport(using blueskyClient: LiveBlueskyClient, account: AppAccount, appPassword: String) async {
-        guard let entry = postToReport, let cid = entry.post.cid else { return }
+        guard let entry = postToReport, !isSubmittingReport else { return }
+        guard let cid = entry.post.cid?.trimmingCharacters(in: .whitespacesAndNewlines), !cid.isEmpty else {
+            reportErrorMessage = loc("report.error.missing_cid")
+            return
+        }
         isSubmittingReport = true
+        reportErrorMessage = nil
+        defer { isSubmittingReport = false }
         do {
             try await blueskyClient.reportRecord(
                 uri: entry.post.uri,
                 cid: cid,
-                reason: reportEvidence.isEmpty ? nil : reportEvidence,
+                reason: reportEvidence,
                 selectedReason: reportReason,
                 account: account,
                 appPassword: appPassword
@@ -159,10 +173,12 @@ class PostLikerActionsManager: ObservableObject {
             postToReport = nil
             reportEvidence = ""
             reportReason = .simplifiedDefault
+            reportErrorMessage = nil
+            reportSuccessMessage = loc("report.success.message")
         } catch {
             AppLogger.moderation.error("Post report failed: \(error.localizedDescription, privacy: .public)")
+            reportErrorMessage = AppError.userMessage(from: error)
         }
-        isSubmittingReport = false
     }
 
     // MARK: - Private Helpers

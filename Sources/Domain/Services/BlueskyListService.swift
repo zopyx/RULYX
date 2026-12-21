@@ -340,7 +340,7 @@ final class BlueskyListService: ObservableObject, BlueskyListServicing {
         )
     }
 
-    /// Reports a list to the Bluesky moderation service with a specific reason type.
+    /// Reports a list record (strongRef; requires the list CID).
     func reportList(
         _ list: BlueskyList,
         selectedReason: ModerationReportReasonType?,
@@ -348,18 +348,15 @@ final class BlueskyListService: ObservableObject, BlueskyListServicing {
         account: AppAccount,
         appPassword: String?
     ) async throws {
+        let subject = try ModerationReportRequestFactory.recordSubject(uri: list.id, cid: list.cid)
         let _: CreateModerationReportResponse = try await sessionService.performAuthenticatedRequest(
             account: account,
             appPassword: appPassword
         ) { authSession in
-            let body = CreateModerationReportRequest(
-                reasonType: (selectedReason ?? ModerationReportReasonType.simplifiedDefault).rawValue,
+            let body = ModerationReportRequestFactory.makeRequest(
+                reasonType: selectedReason ?? ModerationReportReasonType.simplifiedDefault,
                 reason: reason,
-                subject: ModerationReportSubject(did: nil, uri: list.id, cid: list.cid),
-                modTool: ModerationReportTool(
-                    name: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "RULYX",
-                    meta: nil
-                )
+                subject: subject
             )
             return try await requestExecutor.send(
                 path: "com.atproto.moderation.createReport",

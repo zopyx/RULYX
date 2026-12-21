@@ -391,12 +391,43 @@ struct SimplifiedReportSheet: View {
     @Binding var evidenceText: String
     /// Whether a submit is in progress.
     let isSubmitting: Bool
+    /// Inline error shown in the Submit tab (validation or API failure).
+    let errorMessage: String?
     /// Closure that creates the support email draft.
     let makeSupportDraft: () -> SupportEmailDraft
     /// Dismisses the sheet without action.
     let onCancel: () -> Void
     /// Submits the report via the API.
     let onSubmit: () -> Void
+
+    init(
+        title: String,
+        selectedReason: Binding<ModerationReportReasonType>,
+        evidenceText: Binding<String>,
+        isSubmitting: Bool,
+        errorMessage: String? = nil,
+        makeSupportDraft: @escaping () -> SupportEmailDraft,
+        onCancel: @escaping () -> Void,
+        onSubmit: @escaping () -> Void
+    ) {
+        self.title = title
+        _selectedReason = selectedReason
+        _evidenceText = evidenceText
+        self.isSubmitting = isSubmitting
+        self.errorMessage = errorMessage
+        self.makeSupportDraft = makeSupportDraft
+        self.onCancel = onCancel
+        self.onSubmit = onSubmit
+    }
+
+    /// Evidence binding that caps input at the lexicon limits (2000 graphemes /
+    /// 20000 UTF-8 bytes) as the user types, matching `createReport`'s `reason` field.
+    private var boundedEvidence: Binding<String> {
+        Binding(
+            get: { evidenceText },
+            set: { evidenceText = ModerationReportLimits.boundedReason($0) }
+        )
+    }
 
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var supportImages: [UIImage] = []
@@ -431,27 +462,62 @@ struct SimplifiedReportSheet: View {
                     Text(loc("profile.report.reason_explanation"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Picker(loc("profile.report.reason"), selection: $selectedReason) {
-                        ForEach(ModerationReportReasonType.allCases) { reason in
-                            Text(reason.localizedTitle)
-                                .tag(reason)
+                    NavigationLink {
+                        ReportReasonPickerView(selection: $selectedReason)
+                    } label: {
+                        HStack {
+                            Text(loc("profile.report.reason"))
+                            Spacer()
+                            Text(selectedReason.localizedTitle)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
                         }
                     }
-                    .pickerStyle(.navigationLink)
+                    .accessibilityValue(selectedReason.localizedTitle)
                 }
 
                 if reportTab == .submit {
                     Section {
                         ZStack(alignment: .topLeading) {
                             if evidenceText.isEmpty {
-                                Text(loc: "profile.report.evidence_placeholder")
+                                Text(loc("profile.report.evidence_placeholder"))
                                     .foregroundStyle(.tertiary)
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 8)
                             }
-                            TextEditor(text: $evidenceText)
+                            TextEditor(text: boundedEvidence)
                                 .frame(minHeight: 100)
                                 .foregroundStyle(.primary)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Text("\(evidenceText.count)/\(ModerationReportLimits.maxReasonGraphemes)")
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(
+                                    evidenceText.count >= ModerationReportLimits.maxReasonGraphemes
+                                        ? Color.warningOrange
+                                        : .secondary
+                                )
+                                .accessibilityLabel(
+                                    loc("report.reason.character_count")
+                                        .replacingOccurrences(of: "{count}", with: "\(evidenceText.count)")
+                                        .replacingOccurrences(of: "{max}", with: "\(ModerationReportLimits.maxReasonGraphemes)")
+                                )
+                        }
+
+                        if let errorMessage, !errorMessage.isEmpty {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.warningOrange)
+                                    .accessibilityHidden(true)
+                                Text(errorMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.errorRed)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
 
                         Button(action: onSubmit) {
@@ -719,25 +785,6 @@ extension String {
     var nilIfBlank: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
-    }
-}
-
-@MainActor
-extension ModerationReportReasonType {
-    /// Localized title for each report reason.
-    var localizedTitle: String {
-        switch self {
-        case .harassmentTargeted:
-            loc("profile.report.reason.harassment_targeted")
-        case .harassmentHateSpeech:
-            loc("profile.report.reason.harassment_hate_speech")
-        case .harassmentDoxxing:
-            loc("profile.report.reason.harassment_doxxing")
-        case .harassmentTroll:
-            loc("profile.report.reason.harassment_troll")
-        case .harassmentOther:
-            loc("profile.report.reason.harassment_other")
-        }
     }
 }
 

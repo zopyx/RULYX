@@ -49,18 +49,35 @@ struct PostLikerActionsViewModifier: ViewModifier {
                     selectedReason: $manager.reportReason,
                     evidenceText: $manager.reportEvidence,
                     isSubmitting: manager.isSubmittingReport,
+                    errorMessage: manager.reportErrorMessage,
                     makeSupportDraft: { manager.makeReportDraft(for: entry) },
                     onCancel: {
                         manager.postToReport = nil
                         manager.reportEvidence = ""
                         manager.reportReason = .simplifiedDefault
+                        manager.reportErrorMessage = nil
                     },
                     onSubmit: {
                         guard let account = accountStore.activeAccount,
-                              let appPassword = accountStore.appPassword(for: account) else { return }
+                              let appPassword = accountStore.appPassword(for: account)
+                        else {
+                            manager.reportErrorMessage = loc("report.error.missing_credentials")
+                            return
+                        }
                         Task { await manager.submitPostReport(using: container.liveClient, account: account, appPassword: appPassword) }
                     }
                 )
+            }
+            .alert(
+                loc("report.success.title"),
+                isPresented: Binding(
+                    get: { manager.reportSuccessMessage != nil },
+                    set: { if !$0 { manager.reportSuccessMessage = nil } }
+                )
+            ) {
+                Button(loc("actions.ok")) { manager.reportSuccessMessage = nil }
+            } message: {
+                Text(manager.reportSuccessMessage ?? "")
             }
             .sheet(item: $manager.batchOperationConfig) { config in
                 BatchOperationProgressView(config: config)

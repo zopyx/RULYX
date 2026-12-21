@@ -185,6 +185,8 @@ final class LiveBlueskyClientTests: XCTestCase {
         let expectation = expectation(description: "report list request captured")
 
         MockURLProtocol.requestHandler = { request in
+            // The PDS routes createReport to its configured report service; no forced proxy.
+            XCTAssertNil(request.value(forHTTPHeaderField: "atproto-proxy"))
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             let body: [String: Any] = [
                 "id": 1,
@@ -201,6 +203,7 @@ final class LiveBlueskyClientTests: XCTestCase {
                 id: 1,
                 reasonType: ModerationReportReasonType.simplifiedDefault.rawValue,
                 reason: "spam list",
+                subject: nil,
                 reportedBy: account.did ?? "",
                 createdAt: "2026-05-18T10:00:00Z"
             )

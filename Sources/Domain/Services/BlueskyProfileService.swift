@@ -601,24 +601,19 @@ final class BlueskyProfileService: ObservableObject, BlueskyProfileInspecting {
         }
     }
 
-    /// DID of the Bluesky labeler service used for moderation reporting.
-    private static let bskyLabelerDID = "did:plc:ar7c4by46qjdydhdevvrndac"
-
-    /// Reports an account to the Bluesky moderation service with a specific
-    /// reason type string, using the AT Protocol proxy header for labeler routing.
+    /// Reports an account to the moderation service with a specific reason type string.
+    /// The PDS routes `createReport` to its configured report service, so no proxy header
+    /// is set here. The body is built by `ModerationReportRequestFactory` so every report
+    /// path shares the same validation and tool metadata.
     func reportAccount(did targetDID: String, reasonType: String, reason: String?, account: AppAccount, appPassword: String?) async throws {
         let _: CreateModerationReportResponse = try await sessionService.performAuthenticatedRequest(
             account: account,
             appPassword: appPassword
         ) { authSession in
-            let body = CreateModerationReportRequest(
-                reasonType: reasonType,
+            let body = ModerationReportRequestFactory.makeRequest(
+                reasonTypeRawValue: reasonType,
                 reason: reason,
-                subject: ModerationReportSubject(did: targetDID, uri: nil, cid: nil),
-                modTool: ModerationReportTool(
-                    name: "RULYX/1.0",
-                    meta: ["account": account.handle]
-                )
+                subject: .repo(did: targetDID)
             )
             let url = authSession.pdsURL.appendingPathComponent("xrpc/com.atproto.moderation.createReport")
             var request = URLRequest(url: url)
@@ -626,7 +621,6 @@ final class BlueskyProfileService: ObservableObject, BlueskyProfileInspecting {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(authSession.accessJWT)", forHTTPHeaderField: "Authorization")
-            request.setValue("\(Self.bskyLabelerDID)#atproto_labeler", forHTTPHeaderField: "atproto-proxy")
             request.httpBody = try JSONEncoder().encode(body)
             let (data, httpResponse) = try await httpClient.data(for: request, source: "Moderation Report")
             guard (200 ..< 300).contains(httpResponse.statusCode) else {

@@ -59,6 +59,7 @@
 		22A4A150E9859AA06A459020 /* ComposeContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6FDB05B05B579AA328BF56 /* ComposeContext.swift */; };
 		231E3F803FEAF55455960654 /* HTTPRequestDebugStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64F6BF1B58BC5CD685E5EAD9 /* HTTPRequestDebugStoreTests.swift */; };
 		23E168529534A0F98C8FE234 /* AccountStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6571FE9481793C96679D91 /* AccountStoreTests.swift */; };
+		23F26BC4DCFDB209D88D7C15 /* ReportReasonPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 829FB9FFE6A744C1891FB44C /* ReportReasonPickerView.swift */; };
 		2437CAA488C1815E9265C741 /* CustomSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D4561994799AE58C89450A /* CustomSearchView.swift */; };
 		24488F154C53147D5126ED66 /* ReplyComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B692C913A711E686C56BD6A7 /* ReplyComposerView.swift */; };
 		2488A9706FF1B7AFC18FBADC /* PluralRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77B4BA42B59065562FF3217C /* PluralRulesTests.swift */; };
@@ -343,6 +344,7 @@
 		F8A450DEA62E7A0AE09AC4EF /* ChatStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B0AB9F230FBDB2A5E65142 /* ChatStoreTests.swift */; };
 		F8C9D827F47501C80D29CEDF /* ChatService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 393E4DF7A43F2925ACC71FF0 /* ChatService.swift */; };
 		F9B5783C1A482BC52EA7BF77 /* PostLikerActionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB23243B6248BE1FD15F9CB /* PostLikerActionsManager.swift */; };
+		F9C81EEAFAFD3659F3905B73 /* ModerationReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4562E19DC6EFE2EA1962E343 /* ModerationReportTests.swift */; };
 		FA65D6F2390BC6DFD08038FC /* pt.json in Resources */ = {isa = PBXBuildFile; fileRef = 9A6EA9FA5268900C2C290E0D /* pt.json */; };
 		FA9E21318F69F3D0236FBD91 /* ChatServicing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3501AD3D873E70893438CCB3 /* ChatServicing.swift */; };
 		FADCA048E31BA75CE56E6558 /* MediaDownloadProgressState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF68F0A0ED55B98D4210882 /* MediaDownloadProgressState.swift */; };
@@ -459,6 +461,7 @@
 		42D9B83F264D8E62D89372F1 /* ModerationWorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModerationWorkspaceStore.swift; sourceTree = "<group>"; };
 		4367917D50438DA7F30B161F /* LocalizationCompletenessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationCompletenessTests.swift; sourceTree = "<group>"; };
 		455BE6AADDCAE77994743069 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDependencies.swift; sourceTree = "<group>"; };
+		4562E19DC6EFE2EA1962E343 /* ModerationReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModerationReportTests.swift; sourceTree = "<group>"; };
 		46306C493712AA4404E12EB9 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		463861EF57B66C6208DE4BFA /* ListBatchController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListBatchController.swift; sourceTree = "<group>"; };
 		46D74D2314222D92AA8ED0E4 /* NewConversationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewConversationSheet.swift; sourceTree = "<group>"; };
@@ -543,6 +546,7 @@
 		8230452C82C6F12684AC1C95 /* MentionsSearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MentionsSearchViewModel.swift; sourceTree = "<group>"; };
 		824692A0A8442A52D569C6EC /* AccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStore.swift; sourceTree = "<group>"; };
 		82878D19E2603A1619CD7C70 /* PushNotificationRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationRoute.swift; sourceTree = "<group>"; };
+		829FB9FFE6A744C1891FB44C /* ReportReasonPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportReasonPickerView.swift; sourceTree = "<group>"; };
 		82C44F8C94A626A941786DAE /* NotificationViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationViewModel.swift; sourceTree = "<group>"; };
 		83AB5243A902E67DBF19206E /* ListsView+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ListsView+Presentation.swift"; sourceTree = "<group>"; };
 		83B3F04F6B6A8D971735B290 /* ja.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ja.json; sourceTree = "<group>"; };
@@ -804,6 +808,7 @@
 				19C77449D3B4F3E98039767B /* MediaDownloadServiceTests.swift */,
 				547649B68D511304DB5515F5 /* ModelTests.swift */,
 				52463180B718A02DC76271D5 /* ModerationAuditStoreTests.swift */,
+				4562E19DC6EFE2EA1962E343 /* ModerationReportTests.swift */,
 				E9F02CAA88181DA9F722C790 /* ModerationWorkspaceStoreTests.swift */,
 				21101CBB5C669FA99A2EB0AF /* NotificationViewModelTests.swift */,
 				69990F1AE78EC54B66B27C83 /* OwnRepoBlocklistTests.swift */,
@@ -1092,6 +1097,7 @@
 				410CE5B162163F64F1707CFC /* OfflineBanner.swift */,
 				38E33392E147CCE40701D6B6 /* PageTitleModifier.swift */,
 				52EF5DB95F2D06DB9B6024BC /* ReauthenticationSheet.swift */,
+				829FB9FFE6A744C1891FB44C /* ReportReasonPickerView.swift */,
 				CC6C6354A3B0AAD68494A616 /* SkeletonRow.swift */,
 				A244B2F96EE4EBBE75E6E9CF /* SplashScreenView.swift */,
 				57053C65176DBDA9C7D5E7E9 /* StatePanels.swift */,
@@ -1548,6 +1554,7 @@
 				B8141545B4110EE6A55DC4E5 /* MockURLProtocol.swift in Sources */,
 				5386C33152EAF5D1A2248DCB /* ModelTests.swift in Sources */,
 				DD6DAD575A71ACC33E77C95A /* ModerationAuditStoreTests.swift in Sources */,
+				F9C81EEAFAFD3659F3905B73 /* ModerationReportTests.swift in Sources */,
 				AF8EEAD318A3119A31C8B66C /* ModerationWorkspaceStoreTests.swift in Sources */,
 				6520ACA09FE4F0A2018F8418 /* NotificationViewModelTests.swift in Sources */,
 				ABA4AE425F7B83FA902B2AB4 /* OwnRepoBlocklistTests.swift in Sources */,
@@ -1793,6 +1800,7 @@
 				4160D219B6BFFD02231A897A /* RelationshipsView.swift in Sources */,
 				24488F154C53147D5126ED66 /* ReplyComposerView.swift in Sources */,
 				BB720FEA1BCF4B1685689ACC /* ReportGeneratorView.swift in Sources */,
+				23F26BC4DCFDB209D88D7C15 /* ReportReasonPickerView.swift in Sources */,
 				79DC8865B65E060924692E1A /* RootView.swift in Sources */,
 				6E97880B0F6A4FB1661FC868 /* RulyxDesign.swift in Sources */,
 				3D953E56E782CF08D579BF0B /* SearchToken.swift in Sources */,

@@ -244,6 +244,17 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
         try await Task.sleep(for: .milliseconds(100))
     }
 
+    override func reportRecord(
+        uri _: String,
+        cid _: String,
+        reason _: String?,
+        selectedReason _: ModerationReportReasonType?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws {
+        try await Task.sleep(for: .milliseconds(100))
+    }
+
     override func fetchFollowers(
         actor _: String,
         account _: AppAccount,
