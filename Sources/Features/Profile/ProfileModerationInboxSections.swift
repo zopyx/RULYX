@@ -10,6 +10,7 @@ final class ProfileModerationInboxViewModel: ObservableObject {
     @Published private(set) var status: ModerationInboxAccountStatus?
     @Published private(set) var reports: [ModerationInboxReport] = []
     @Published private(set) var actionedSubjects: [ModerationInboxActionedSubject] = []
+    @Published private(set) var notifications: [ModerationInboxNotification] = []
     @Published private(set) var isLoading = false
     @Published private(set) var hasLoaded = false
     @Published private(set) var errorMessage: String?
@@ -42,6 +43,12 @@ final class ProfileModerationInboxViewModel: ObservableObject {
             failures += 1
             log(error, resource: "listActionedSubjects")
         }
+        do {
+            notifications = try await client.fetchModerationInboxNotifications(account: account, appPassword: appPassword).notifications
+        } catch {
+            failures += 1
+            log(error, resource: "listNotifications")
+        }
 
         if failures > 0 {
             errorMessage = loc("profile.moderation.error")
@@ -56,6 +63,7 @@ final class ProfileModerationInboxViewModel: ObservableObject {
         status = nil
         reports = []
         actionedSubjects = []
+        notifications = []
         errorMessage = nil
         hasLoaded = false
         isLoading = false
@@ -147,6 +155,153 @@ struct ProfileModerationInboxSections: View {
                 }
             }
         }
+    }
+
+    // MARK: Moderation notices
+
+    private var notificationsSection: some View {
+        Section {
+            if model.notifications.isEmpty {
+                Text(loc("profile.moderation.notifications.empty"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.notifications) { notification in
+                    notificationRow(notification)
+                }
+            }
+        } header: {
+            HStack(spacing: 8) {
+                Text(loc("profile.moderation.notifications.section"))
+                if !model.notifications.isEmpty {
+                    Text("\(model.notifications.count)")
+                        .font(.caption2.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.skyPrimary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.skyPrimary.opacity(0.12), in: Capsule())
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func notificationRow(_ notification: ModerationInboxNotification) -> some View {
+        if let subject = notification.target.subject, let identifier = subjectIdentifier(subject) {
+            NavigationLink {
+                ModerationSubjectDetailView(
+                    subject: subject,
+                    subjectIdentifier: identifier,
+                    notification: notification,
+                    account: account,
+                    appPassword: appPassword,
+                    client: client
+                )
+            } label: {
+                notificationRowContent(notification)
+            }
+        } else if let reportID = notification.target.reportId,
+                  let report = model.reports.first(where: { $0.reportID == reportID })
+        {
+            NavigationLink {
+                ModerationReportDetailView(
+                    report: report,
+                    account: account,
+                    appPassword: appPassword,
+                    client: client
+                )
+            } label: {
+                notificationRowContent(notification)
+            }
+        } else {
+            notificationRowContent(notification)
+        }
+    }
+
+    private func notificationRowContent(_ notification: ModerationInboxNotification) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            RulyxIconTile(
+                systemImage: notificationIcon(notification),
+                tint: notificationTone(notification),
+                size: 30
+            )
+            VStack(alignment: .leading, spacing: 3) {
+                Text(notificationTitle(notification))
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                HStack(spacing: 6) {
+                    if let date = SharedDateFormatters.parseISO8601(notification.createdAt) {
+                        Text(date.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    if let subject = notification.target.subject {
+                        Text("·")
+                            .foregroundStyle(.tertiary)
+                        Text(subjectTitle(subject))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 8)
+            if !notification.isRead {
+                Circle()
+                    .fill(Color.skyPrimary)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel(loc("profile.moderation.unread"))
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func notificationTitle(_ notification: ModerationInboxNotification) -> String {
+        let actionType = notification.target.actionType
+        switch notification.reason {
+        case "actionTaken":
+            switch actionType {
+            case "labelApplied": return loc("profile.moderation.notice.labelAdded")
+            case "labelRemoved": return loc("profile.moderation.notice.labelRemoved")
+            default: return loc("profile.moderation.notice.actionTakenGeneric")
+            }
+        case "reportResolved": return loc("profile.moderation.notice.reportResolved")
+        case "reportReopened": return loc("profile.moderation.notice.reportReopened")
+        case "actionReversed": return loc("profile.moderation.notice.actionReversed")
+        case "appealResolved":
+            switch notification.target.appealOutcome {
+            case "approved": return loc("profile.moderation.notice.appealApproved")
+            case "denied": return loc("profile.moderation.notice.appealDenied")
+            default: return loc("profile.moderation.notice.appealResolved")
+            }
+        case "standingChanged": return loc("profile.moderation.notice.standingChanged")
+        default: return notification.reason
+        }
+    }
+
+    private func notificationIcon(_ notification: ModerationInboxNotification) -> String {
+        switch notification.reason {
+        case "actionTaken": "tag.fill"
+        case "actionReversed": "arrow.uturn.backward.circle.fill"
+        case "appealResolved": "checkmark.bubble.fill"
+        case "standingChanged": "chart.line.uptrend.xyaxis"
+        default: "text.bubble.fill"
+        }
+    }
+
+    private func notificationTone(_ notification: ModerationInboxNotification) -> Color {
+        switch notification.reason {
+        case "actionTaken": .warningOrange
+        case "actionReversed": .successGreen
+        case "appealResolved": .skyPrimary
+        default: .secondary
+        }
+    }
+
+    private func subjectIdentifier(_ subject: ModerationInboxSubject?) -> String? {
+        guard let subject else { return nil }
+        return subject.uri ?? subject.did
     }
 
     // MARK: Submitted reports
@@ -260,8 +415,23 @@ struct ProfileModerationInboxSections: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(model.actionedSubjects) { subject in
-                    actionedRow(subject)
+                ForEach(model.actionedSubjects) { item in
+                    if let identifier = subjectIdentifier(item.subject) {
+                        NavigationLink {
+                            ModerationSubjectDetailView(
+                                subject: item.subject,
+                                subjectIdentifier: identifier,
+                                notification: nil,
+                                account: account,
+                                appPassword: appPassword,
+                                client: client
+                            )
+                        } label: {
+                            actionedRow(item)
+                        }
+                    } else {
+                        actionedRow(item)
+                    }
                 }
             }
         } header: {
@@ -299,6 +469,12 @@ struct ProfileModerationInboxSections: View {
                 Spacer(minLength: 8)
                 if let labels = item.enforcement.labels, !labels.isEmpty {
                     RulyxPill(text: labels.joined(separator: ", "), tone: .orange)
+                }
+                if item.isRead == false {
+                    Circle()
+                        .fill(Color.skyPrimary)
+                        .frame(width: 7, height: 7)
+                        .accessibilityLabel(loc("profile.moderation.unread"))
                 }
             }
             if let action = item.latestAction {

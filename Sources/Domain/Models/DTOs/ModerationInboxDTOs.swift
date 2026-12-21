@@ -128,6 +128,7 @@ struct ModerationInboxActionedSubject: Decodable, Identifiable, Equatable {
     let availableActions: [String]?
     let latestAction: ModerationInboxAction?
     let actionCount: Int?
+    let isRead: Bool?
     let createdAt: String
     let updatedAt: String
 
@@ -143,6 +144,7 @@ struct ModerationInboxActionedSubject: Decodable, Identifiable, Equatable {
         case availableActions
         case latestAction
         case actionCount
+        case isRead
         case createdAt
         case updatedAt
     }
@@ -162,6 +164,9 @@ struct ModerationInboxAppeal: Decodable, Equatable {
     let appealedAt: String?
     let resolvedAt: String?
     let note: String?
+    let outcome: String?
+    let appealedAction: String?
+    let resolutionAction: String?
     let appealableUntil: String?
 }
 
@@ -174,7 +179,14 @@ struct ModerationInboxAction: Decodable, Equatable {
     let reversedAt: String?
     let expiresAt: String?
     let labels: [String]?
-    let policies: [String]?
+    let policies: [ModerationInboxPolicy]?
+}
+
+/// Policy referenced by a takedown action.
+struct ModerationInboxPolicy: Decodable, Equatable {
+    let key: String
+    let displayName: String
+    let link: String
 }
 
 // MARK: - Account status (standing)
@@ -187,4 +199,117 @@ struct ModerationInboxAccountStatus: Decodable, Equatable {
     let enforcement: ModerationInboxEnforcement?
     let updatedAt: String
     let expiresAt: String?
+}
+
+// MARK: - Subject detail (tools.ozone.inbox.getActionedSubject)
+
+/// Response from `tools.ozone.inbox.getActionedSubject` (`defs#subjectViewDetail`).
+struct ModerationInboxSubjectDetail: Decodable, Equatable {
+    let src: String
+    let subject: ModerationInboxSubject
+    let record: JSONValue?
+    let account: ModerationInboxReportedAccount?
+    let enforcement: ModerationInboxEnforcement
+    let appeal: ModerationInboxAppeal?
+    let availableActions: [String]?
+    let actions: [ModerationInboxAction]
+    let cursor: String?
+    let reports: ModerationInboxReportsSummary?
+    let isRead: Bool?
+    let createdAt: String
+    let updatedAt: String
+}
+
+/// Best-effort current profile info for an account subject.
+struct ModerationInboxReportedAccount: Decodable, Equatable {
+    let handle: String?
+    let profile: JSONValue?
+}
+
+/// Aggregate view of reports filed against a subject (no reporter identities).
+struct ModerationInboxReportsSummary: Decodable, Equatable {
+    let reasonTypes: [String]
+    let firstReportedOn: String
+    let lastReportedOn: String
+}
+
+// MARK: - Notifications (tools.ozone.inbox.listNotifications)
+
+/// Response from `tools.ozone.inbox.listNotifications`.
+struct ModerationInboxNotificationsResponse: Decodable, Equatable {
+    let cursor: String?
+    let notifications: [ModerationInboxNotification]
+}
+
+/// A moderation inbox notification (Hinweis) about reports, actions or standing.
+struct ModerationInboxNotification: Decodable, Identifiable, Equatable {
+    let id: Int
+    let reason: String
+    let target: ModerationInboxNotificationTarget
+    let isRead: Bool
+    let createdAt: String
+}
+
+/// Notification target union (reportRef, subjectRef or standingRef).
+struct ModerationInboxNotificationTarget: Decodable, Equatable {
+    let type: String?
+    let reportId: Int?
+    let subject: ModerationInboxSubject?
+    let status: String?
+    let actionType: String?
+    let actionId: Int?
+    let appealOutcome: String?
+    let standing: String?
+    let previousStanding: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case type = "$type"
+        case reportId
+        case subject
+        case status
+        case actionType
+        case actionId
+        case appealOutcome
+        case standing
+        case previousStanding
+    }
+}
+
+// MARK: - Appeal request (tools.ozone.inbox.appealActionedSubject)
+
+/// Request body for `tools.ozone.inbox.appealActionedSubject`.
+struct ModerationInboxAppealRequest: Encodable, Equatable {
+    let subject: ModerationReportSubject
+    let reason: String?
+    let modTool: ModerationReportTool?
+
+    init(subject: ModerationInboxSubject, reason: String?) {
+        if let did = subject.did {
+            self.subject = .repo(did: did)
+        } else if let uri = subject.uri, let cid = subject.cid {
+            self.subject = .record(uri: uri, cid: cid)
+        } else {
+            // Fallback: encode an empty repoRef; the server rejects invalid subjects.
+            self.subject = .repo(did: subject.did ?? "")
+        }
+        self.reason = reason
+        modTool = .rulyx()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(subject, forKey: .subject)
+        if let reason {
+            try container.encode(ModerationReportLimits.boundedReason(reason), forKey: .reason)
+        }
+        if let modTool {
+            try container.encode(modTool, forKey: .modTool)
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case subject
+        case reason
+        case modTool
+    }
 }

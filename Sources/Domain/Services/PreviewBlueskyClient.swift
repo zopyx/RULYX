@@ -373,6 +373,147 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
         )
     }
 
+    override func fetchModerationInboxNotifications(
+        limit _: Int,
+        cursor _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxNotificationsResponse {
+        try await Task.sleep(for: .milliseconds(100))
+        return ModerationInboxNotificationsResponse(
+            cursor: nil,
+            notifications: [
+                ModerationInboxNotification(
+                    id: 5001,
+                    reason: "actionTaken",
+                    target: ModerationInboxNotificationTarget(
+                        type: "tools.ozone.inbox.defs#subjectRef",
+                        reportId: nil,
+                        subject: ModerationInboxSubject(
+                            type: "com.atproto.repo.strongRef",
+                            did: nil,
+                            uri: "at://did:plc:self/app.bsky.graph.list/42",
+                            cid: "bafyre",
+                            convoId: nil,
+                            messageId: nil
+                        ),
+                        status: nil,
+                        actionType: "labelApplied",
+                        actionId: 9001,
+                        appealOutcome: nil,
+                        standing: nil,
+                        previousStanding: nil
+                    ),
+                    isRead: false,
+                    createdAt: "2026-12-15T10:00:00.000Z"
+                ),
+                ModerationInboxNotification(
+                    id: 5000,
+                    reason: "reportResolved",
+                    target: ModerationInboxNotificationTarget(
+                        type: "tools.ozone.inbox.defs#reportRef",
+                        reportId: 100,
+                        subject: nil,
+                        status: "resolved",
+                        actionType: nil,
+                        actionId: nil,
+                        appealOutcome: nil,
+                        standing: nil,
+                        previousStanding: nil
+                    ),
+                    isRead: true,
+                    createdAt: "2026-12-14T08:00:00.000Z"
+                ),
+            ]
+        )
+    }
+
+    override func fetchModerationInboxActionedSubject(
+        subject: String,
+        limit _: Int,
+        cursor _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxSubjectDetail {
+        try await Task.sleep(for: .milliseconds(120))
+        let isList = subject.contains("app.bsky.graph.list")
+        return ModerationInboxSubjectDetail(
+            src: "did:plc:ar7c4by46qjdydhdevvrndac",
+            subject: ModerationInboxSubject(
+                type: "com.atproto.repo.strongRef",
+                did: nil,
+                uri: subject,
+                cid: "bafyre",
+                convoId: nil,
+                messageId: nil
+            ),
+            record: isList
+                ? .object([
+                    "$type": .string("app.bsky.graph.list"),
+                    "name": .string("Spam Watch"),
+                    "description": .string("Accounts to block"),
+                ])
+                : .object([
+                    "$type": .string("app.bsky.feed.post"),
+                    "text": .string("Buy cheap followers now!"),
+                ]),
+            account: ModerationInboxReportedAccount(
+                handle: "andreas.ruling",
+                profile: .object([
+                    "displayName": .string("Der Post-Quantum-Andreas 🌈"),
+                ])
+            ),
+            enforcement: ModerationInboxEnforcement(
+                state: "labeled",
+                scope: "network",
+                expiresAt: nil,
+                labels: ["spam"]
+            ),
+            appeal: ModerationInboxAppeal(
+                state: "none",
+                appealedAt: nil,
+                resolvedAt: nil,
+                note: nil,
+                outcome: nil,
+                appealedAction: nil,
+                resolutionAction: nil,
+                appealableUntil: "2027-01-10T00:00:00.000Z"
+            ),
+            availableActions: ["appeal"],
+            actions: [
+                ModerationInboxAction(
+                    id: 9001,
+                    type: "labelApplied",
+                    scope: "network",
+                    createdAt: "2026-12-15T10:00:00.000Z",
+                    reversedAt: nil,
+                    expiresAt: nil,
+                    labels: ["spam"],
+                    policies: nil
+                ),
+            ],
+            cursor: nil,
+            reports: ModerationInboxReportsSummary(
+                reasonTypes: [ModerationReportReasonType.misleadingSpam.rawValue],
+                firstReportedOn: "2026-12-10T00:00:00.000Z",
+                lastReportedOn: "2026-12-15T00:00:00.000Z"
+            ),
+            isRead: false,
+            createdAt: "2026-12-15T10:00:00.000Z",
+            updatedAt: "2026-12-15T10:00:00.000Z"
+        )
+    }
+
+    override func appealModerationInboxSubject(
+        subject _: ModerationInboxSubject,
+        reason _: String?,
+        account _: AppAccount,
+        appPassword _: String?
+    ) async throws -> ModerationInboxActionedSubject {
+        try await Task.sleep(for: .milliseconds(120))
+        throw BlueskyAPIError.server("Appeals are disabled in preview data.")
+    }
+
     override func fetchModerationInboxActionedSubjects(
         filter _: String,
         limit _: Int,
@@ -405,6 +546,9 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
                         appealedAt: nil,
                         resolvedAt: nil,
                         note: nil,
+                        outcome: nil,
+                        appealedAction: nil,
+                        resolutionAction: nil,
                         appealableUntil: "2027-01-10T00:00:00.000Z"
                     ),
                     availableActions: ["appeal"],
@@ -419,6 +563,7 @@ final class PreviewBlueskyClient: LiveBlueskyClient {
                         policies: nil
                     ),
                     actionCount: 1,
+                    isRead: false,
                     createdAt: "2026-12-15T10:00:00.000Z",
                     updatedAt: "2026-12-15T10:00:00.000Z"
                 ),

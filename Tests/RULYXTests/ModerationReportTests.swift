@@ -356,4 +356,113 @@ final class ModerationReportTests: XCTestCase {
         XCTAssertEqual(detail.resolution?.actionTaken, "label")
         XCTAssertEqual(detail.resolution?.scope, "network")
     }
+
+    func testDecodeInboxNotifications() throws {
+        let json = """
+        {
+          "notifications": [
+            {
+              "id": 5001,
+              "reason": "actionTaken",
+              "target": {
+                "$type": "tools.ozone.inbox.defs#subjectRef",
+                "subject": {"$type": "com.atproto.repo.strongRef", "uri": "at://did:plc:x/app.bsky.graph.list/42", "cid": "bafy"},
+                "actionType": "labelApplied",
+                "actionId": 9001
+              },
+              "isRead": false,
+              "createdAt": "2026-12-15T10:00:00.000Z"
+            },
+            {
+              "id": 5000,
+              "reason": "standingChanged",
+              "target": {
+                "$type": "tools.ozone.inbox.defs#standingRef",
+                "standing": "warning",
+                "previousStanding": "good"
+              },
+              "isRead": true,
+              "createdAt": "2026-12-14T08:00:00.000Z"
+            }
+          ]
+        }
+        """
+        let response = try JSONDecoder().decode(ModerationInboxNotificationsResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(response.notifications.count, 2)
+        let first = try XCTUnwrap(response.notifications.first)
+        XCTAssertEqual(first.reason, "actionTaken")
+        XCTAssertEqual(first.target.actionType, "labelApplied")
+        XCTAssertEqual(first.target.subject?.isAccount, false)
+        XCTAssertFalse(first.isRead)
+        let second = try XCTUnwrap(response.notifications.last)
+        XCTAssertEqual(second.target.standing, "warning")
+        XCTAssertEqual(second.target.previousStanding, "good")
+        XCTAssertNil(second.target.subject)
+    }
+
+    func testDecodeActionedSubjectDetail() throws {
+        let json = """
+        {
+          "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+          "subject": {"$type": "com.atproto.admin.defs#repoRef", "did": "did:plc:self"},
+          "record": {"$type": "app.bsky.feed.post", "text": "hello"},
+          "account": {"handle": "self.bsky.social", "profile": {"displayName": "Self"}},
+          "enforcement": {"state": "labeled", "scope": "network", "labels": ["spam"]},
+          "appeal": {"state": "none", "appealableUntil": "2027-01-10T00:00:00.000Z"},
+          "availableActions": ["appeal"],
+          "actions": [
+            {"id": 1, "type": "labelApplied", "scope": "network", "createdAt": "2026-12-15T10:00:00.000Z", "labels": ["spam"]}
+          ],
+          "reports": {
+            "reasonTypes": ["tools.ozone.report.defs#reasonMisleadingSpam"],
+            "firstReportedOn": "2026-12-10T00:00:00.000Z",
+            "lastReportedOn": "2026-12-15T00:00:00.000Z"
+          },
+          "isRead": false,
+          "createdAt": "2026-12-15T10:00:00.000Z",
+          "updatedAt": "2026-12-15T10:00:00.000Z"
+        }
+        """
+        let detail = try JSONDecoder().decode(ModerationInboxSubjectDetail.self, from: Data(json.utf8))
+        XCTAssertTrue(detail.subject.isAccount)
+        XCTAssertEqual(detail.account?.handle, "self.bsky.social")
+        XCTAssertEqual(detail.enforcement.labels, ["spam"])
+        XCTAssertEqual(detail.availableActions, ["appeal"])
+        XCTAssertEqual(detail.actions.count, 1)
+        XCTAssertEqual(detail.reports?.reasonTypes.count, 1)
+        XCTAssertNil(detail.cursor)
+    }
+
+    func testAppealRequestEncodesSubjectAndClampedReason() throws {
+        let recordSubject = ModerationInboxSubject(
+            type: "com.atproto.repo.strongRef",
+            did: nil,
+            uri: "at://did:plc:x/app.bsky.feed.post/1",
+            cid: "bafy",
+            convoId: nil,
+            messageId: nil
+        )
+        let body = try encodeToJSON(ModerationInboxAppealRequest(subject: recordSubject, reason: "Please review"))
+        let subject = try XCTUnwrap(body["subject"] as? [String: Any])
+        XCTAssertEqual(subject["$type"] as? String, "com.atproto.repo.strongRef")
+        XCTAssertEqual(subject["uri"] as? String, "at://did:plc:x/app.bsky.feed.post/1")
+        XCTAssertEqual(subject["cid"] as? String, "bafy")
+        XCTAssertEqual(body["reason"] as? String, "Please review")
+        let modTool = try XCTUnwrap(body["modTool"] as? [String: Any])
+        XCTAssertNotNil(modTool["name"] as? String)
+
+        let repoSubject = ModerationInboxSubject(
+            type: "com.atproto.admin.defs#repoRef",
+            did: "did:plc:self",
+            uri: nil,
+            cid: nil,
+            convoId: nil,
+            messageId: nil
+        )
+        let repoBody = try encodeToJSON(ModerationInboxAppealRequest(subject: repoSubject, reason: nil))
+        let repo = try XCTUnwrap(repoBody["subject"] as? [String: Any])
+        XCTAssertEqual(repo["$type"] as? String, "com.atproto.admin.defs#repoRef")
+        XCTAssertEqual(repo["did"] as? String, "did:plc:self")
+        XCTAssertNil(repoBody["reason"])
+    }
 }

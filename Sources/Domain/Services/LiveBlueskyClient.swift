@@ -1207,6 +1207,8 @@ class LiveBlueskyClient: ObservableObject,
     private func fetchModerationInbox<Response: Decodable>(
         path: String,
         queryItems: [URLQueryItem],
+        method: String = "GET",
+        body: Data? = nil,
         account: AppAccount,
         appPassword: String?
     ) async throws -> Response {
@@ -1221,10 +1223,14 @@ class LiveBlueskyClient: ObservableObject,
             components.queryItems = queryItems.isEmpty ? nil : queryItems
             guard let url = components.url else { throw BlueskyAPIError.invalidURL }
             var request = URLRequest(url: url)
-            request.httpMethod = "GET"
+            request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setValue("Bearer \(authSession.accessJWT)", forHTTPHeaderField: "Authorization")
             request.setValue("\(Self.bskyModerationServiceDID)#atproto_labeler", forHTTPHeaderField: "atproto-proxy")
+            if let body {
+                request.httpBody = body
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
             let (data, httpResponse) = try await httpClient.data(for: request, source: "Moderation Inbox")
             guard (200 ..< 300).contains(httpResponse.statusCode) else {
                 if let errorPayload = try? JSONDecoder().decode(APIErrorPayload.self, from: data) {
@@ -1304,6 +1310,68 @@ class LiveBlueskyClient: ObservableObject,
         try await fetchModerationInbox(
             path: "tools.ozone.inbox.getAccountStatus",
             queryItems: [],
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
+    /// Moderation inbox notifications (reports resolved, actions, appeals, standing).
+    func fetchModerationInboxNotifications(
+        limit: Int = 50,
+        cursor: String? = nil,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxNotificationsResponse {
+        var items = [URLQueryItem(name: "limit", value: String(max(1, min(limit, 100))))]
+        if let cursor, !cursor.isEmpty {
+            items.append(URLQueryItem(name: "cursor", value: cursor))
+        }
+        return try await fetchModerationInbox(
+            path: "tools.ozone.inbox.listNotifications",
+            queryItems: items,
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
+    /// Detailed view of a moderation-actioned subject belonging to the account,
+    /// including action history and aggregate report summary.
+    func fetchModerationInboxActionedSubject(
+        subject: String,
+        limit: Int = 50,
+        cursor: String? = nil,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxSubjectDetail {
+        var items = [
+            URLQueryItem(name: "subject", value: subject),
+            URLQueryItem(name: "limit", value: String(max(1, min(limit, 100)))),
+        ]
+        if let cursor, !cursor.isEmpty {
+            items.append(URLQueryItem(name: "cursor", value: cursor))
+        }
+        return try await fetchModerationInbox(
+            path: "tools.ozone.inbox.getActionedSubject",
+            queryItems: items,
+            account: account,
+            appPassword: appPassword
+        )
+    }
+
+    /// Appeals a moderation action on one of the account's subjects.
+    func appealModerationInboxSubject(
+        subject: ModerationInboxSubject,
+        reason: String?,
+        account: AppAccount,
+        appPassword: String?
+    ) async throws -> ModerationInboxActionedSubject {
+        let payload = ModerationInboxAppealRequest(subject: subject, reason: reason)
+        let data = try JSONEncoder().encode(payload)
+        return try await fetchModerationInbox(
+            path: "tools.ozone.inbox.appealActionedSubject",
+            queryItems: [],
+            method: "POST",
+            body: data,
             account: account,
             appPassword: appPassword
         )
