@@ -13,37 +13,21 @@ struct TimelineComposeFAB: View {
         if isVisible {
             Button(action: action) {
                 Image(systemName: "square.and.pencil")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+                    .frame(width: 52, height: 52)
                     .background(
-                        Circle().fill(
-                            LinearGradient(
-                                colors: [Color.skyPrimary, Color.skyPrimary.opacity(0.82)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        Circle().fill(.ultraThinMaterial)
                     )
                     .overlay(
-                        Circle().stroke(Color.white.opacity(0.25), lineWidth: 1)
+                        Circle().stroke(Color.skyPrimary.opacity(0.28), lineWidth: 0.75)
                     )
-                    .shadow(color: Color.skyPrimary.opacity(0.42), radius: 14, y: 8)
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
             }
             .accessibilityLabel(loc("timeline.new_post"))
             .padding(.trailing, 16)
             .padding(.bottom, 16)
             .transition(.scale.combined(with: .opacity))
-        }
-    }
-}
-
-#Preview {
-    VStack {
-        Spacer()
-        HStack {
-            Spacer()
-            TimelineComposeFAB(isVisible: true, action: {})
         }
     }
 }

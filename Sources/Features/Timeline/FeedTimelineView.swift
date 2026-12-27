@@ -73,6 +73,34 @@ struct FeedTimelineView: View {
             }
         }
         .pageTitle(loc("timeline.title"))
+        .safeAreaInset(edge: .top) {
+            feedChip
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        showFeedPicker = true
+                    } label: {
+                        Label { Text(loc("timeline.picker_title")) } icon: { Image(systemName: "rectangle.stack") }
+                    }
+
+                    Divider()
+
+                    Toggle(isOn: $hideReplies) {
+                        Label {
+                            Text(loc("timeline.hide_replies"))
+                        } icon: {
+                            Image(systemName: "arrowshape.turn.up.left")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.semibold))
+                }
+                .accessibilityLabel(loc("rel.more_actions"))
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             TimelineComposeFAB(isVisible: true) {
                 showNewPostComposer = true
@@ -237,87 +265,160 @@ struct FeedTimelineView: View {
         .postLikerActions(manager: likerActions)
     }
 
+    // MARK: - Feed Filtering
+
+    /// Replies toggle persisted across launches; hides reply posts from the timeline.
+    @AppStorage("timeline.hideReplies") private var hideReplies = false
+
+    private var displayedEntries: [RichFeedEntry] {
+        guard hideReplies else { return viewModel.visibleEntries }
+        return viewModel.visibleEntries.filter { $0.reply == nil }
+    }
+
     // MARK: - List content
 
     private var listContent: some View {
-        List {
-            ForEach(viewModel.visibleEntries, id: \.post.uri) { entry in
-                postRowView(for: entry)
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 14)
-                    .rulyxCard()
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-            }
-            if viewModel.state.hasMore {
-                Color.clear
-                    .frame(height: 1)
-                    .listRowSeparator(.hidden)
-                    .onAppear {
-                        Task { await loadMore() }
-                    }
-            }
-            if viewModel.state == .loadingMore {
-                HStack {
-                    Spacer()
-                    ProgressView()
-                        .scaleEffect(0.8)
-                    Spacer()
+        ScrollViewReader { proxy in
+            List {
+                ForEach(displayedEntries, id: \.post.uri) { entry in
+                    postRowView(for: entry)
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 14)
+                        .rulyxCard()
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .id(entry.post.uri)
                 }
-                .listRowSeparator(.hidden)
-            }
-            if viewModel.state == .exhausted {
-                Text(loc: "timeline.end")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .listRowSeparator(.hidden)
-            }
-            if case let .loadMoreFailed(msg) = viewModel.state {
-                VStack(spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(Color.warningOrange)
-                        Text(msg)
-                            .font(.caption)
+                if displayedEntries.isEmpty, !viewModel.visibleEntries.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "arrowshape.turn.up.left")
+                            .font(.title3)
+                            .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(.secondary)
-                    }
-                    Button(loc("actions.retry")) {
-                        Task { await loadMore() }
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    if reauthenticationState.isAuthFailure {
+                        Text(loc("timeline.filter_empty"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                         Button {
-                            reauthenticationState.presentReauthentication()
+                            withAnimation { hideReplies = false }
                         } label: {
-                            Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
+                            Text(loc("timeline.hide_replies.show"))
+                                .font(.footnote.weight(.semibold))
                         }
-                        .buttonStyle(.borderedProminent)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 28)
+                    .listRowSeparator(.hidden)
+                }
+                if viewModel.state.hasMore, !displayedEntries.isEmpty {
+                    Color.clear
+                        .frame(height: 1)
+                        .listRowSeparator(.hidden)
+                        .onAppear {
+                            Task { await loadMore() }
+                        }
+                }
+                if viewModel.state == .loadingMore {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                            .scaleEffect(0.8)
+                        Spacer()
+                    }
+                    .listRowSeparator(.hidden)
+                }
+                if viewModel.state == .exhausted {
+                    Text(loc: "timeline.end")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .listRowSeparator(.hidden)
+                }
+                if case let .loadMoreFailed(msg) = viewModel.state {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(Color.warningOrange)
+                            Text(msg)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button(loc("actions.retry")) {
+                            Task { await loadMore() }
+                        }
+                        .buttonStyle(.bordered)
                         .controlSize(.small)
+                        if reauthenticationState.isAuthFailure {
+                            Button {
+                                reauthenticationState.presentReauthentication()
+                            } label: {
+                                Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .listRowSeparator(.hidden)
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
+            .refreshable {
+                await refresh()
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 5)
+                    .onChanged { _ in viewModel.userDidInteract() }
+            )
+            .overlay(alignment: .top) {
+                if viewModel.newPostCount > 0 {
+                    newPostsBanner {
+                        withAnimation(.snappy(duration: 0.35)) {
+                            proxy.scrollTo(displayedEntries.first?.post.uri, anchor: .top)
+                        }
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .listRowSeparator(.hidden)
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.rulyxCanvas)
-        .refreshable {
-            await refresh()
+    }
+
+    /// Floating feed chip pinned above the list: shows the active feed and opens the picker.
+    private var feedChip: some View {
+        Button {
+            showFeedPicker = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: viewModel.feedStore.isUsingCustomFeed ? "rectangle.stack.fill" : "house.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+                Text(
+                    viewModel.feedStore.isUsingCustomFeed
+                        ? viewModel.feedStore.customFeedName
+                        : loc("timeline.following")
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .glassBackground(in: Capsule(), opaqueFallback: Color(.secondarySystemBackground))
+            .overlay(Capsule().strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5))
+            .contentShape(Capsule())
         }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 5)
-                .onChanged { _ in viewModel.userDidInteract() }
+        .buttonStyle(.plain)
+        .accessibilityLabel(loc("timeline.picker_title"))
+        .accessibilityValue(
+            viewModel.feedStore.isUsingCustomFeed ? viewModel.feedStore.customFeedName : loc("timeline.following")
         )
-        .overlay(alignment: .top) {
-            if viewModel.newPostCount > 0 {
-                newPostsBanner
-            }
-        }
+        .padding(.top, 2)
+        .padding(.bottom, 4)
     }
 
     // MARK: - Post row
@@ -421,21 +522,62 @@ struct FeedTimelineView: View {
 
     private var skeletonContent: some View {
         List {
-            ForEach(0 ..< 10) { _ in
+            ForEach(0 ..< 10, id: \.self) { _ in
                 SkeletonRow()
+                    .modifier(ShimmerSweepModifier())
                     .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
     }
 
     private var emptyStateContent: some View {
         let isCustomFeed = viewModel.feedStore.isUsingCustomFeed
-        return ContentUnavailableView {
-            Label(isCustomFeed ? loc("timeline.empty_custom") : loc("timeline.empty"), systemImage: "bubble.left.and.bubble.right")
-        } description: {
+        return VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: isCustomFeed ? "rectangle.stack" : "bubble.left.and.bubble.right")
+                .font(.system(size: 44, weight: .medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color.skyPrimary)
+            Text(verbatim: isCustomFeed ? loc("timeline.empty_custom") : loc("timeline.empty"))
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
             Text(verbatim: isCustomFeed ? loc("timeline.empty_custom_desc") : loc("timeline.empty_desc"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            VStack(spacing: 10) {
+                Button {
+                    showNewPostComposer = true
+                } label: {
+                    Label {
+                        Text(loc("timeline.new_post"))
+                    } icon: {
+                        Image(systemName: "square.and.pencil")
+                    }
+                    .frame(minWidth: 190)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button {
+                    showFeedPicker = true
+                } label: {
+                    Label {
+                        Text(loc("timeline.picker_title"))
+                    } icon: {
+                        Image(systemName: "rectangle.stack")
+                    }
+                    .frame(minWidth: 190)
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(.top, 4)
+            Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Actions
@@ -546,27 +688,31 @@ struct FeedTimelineView: View {
         }
     }
 
-    private var newPostsBanner: some View {
-        Text(loc("timeline.new_posts").replacingOccurrences(of: "{n}", with: "\(viewModel.newPostCount)"))
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.skyPrimary)
+    /// Floating "new posts" pill: blue dot + count, tap jumps to the top of the list.
+    private func newPostsBanner(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color.skyPrimary)
+                    .frame(width: 7, height: 7)
+                Text(loc("timeline.new_posts").replacingOccurrences(of: "{n}", with: "\(viewModel.newPostCount)"))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+            }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .glassBackground(in: Capsule(), opaqueFallback: Color(.secondarySystemBackground))
-            .overlay(Capsule().strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-            .padding(.top, 8)
-            .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    viewModel.newPostCount = 0
-                }
-                Task { await refresh() }
-            }
-            .transition(.move(edge: .top).combined(with: .opacity))
-            .task {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-                withAnimation { viewModel.newPostCount = 0 }
-            }
+            .overlay(Capsule().strokeBorder(Color.skyPrimary.opacity(0.25), lineWidth: 0.5))
+            .shadow(color: Color.skyPrimary.opacity(0.18), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 8)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .animation(.snappy(duration: 0.25), value: viewModel.newPostCount)
+        .task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            withAnimation { viewModel.newPostCount = 0 }
+        }
     }
 
     private func muteWord(from entry: RichFeedEntry) -> String? {
@@ -670,4 +816,33 @@ private struct ShareSheet: UIViewControllerRepresentable {
     FeedTimelineView(viewModel: FeedTimelineViewModel(), navigationPath: .constant(NavigationPath()))
         .environmentObject(AccountStore(preview: true))
         .environmentObject(PreviewBlueskyClient())
+}
+
+// MARK: - ShimmerSweepModifier
+
+/// Sweeps a soft brand-tinted highlight across a skeleton placeholder.
+private struct ShimmerSweepModifier: ViewModifier {
+    @State private var phase: CGFloat = -0.6
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                GeometryReader { proxy in
+                    LinearGradient(
+                        colors: [.clear, Color.skyPrimary.opacity(0.18), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: proxy.size.width * 0.45)
+                    .offset(x: phase * proxy.size.width * 1.8)
+                }
+                .clipped()
+                .allowsHitTesting(false)
+            }
+            .onAppear {
+                withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
+                    phase = 1.2
+                }
+            }
+    }
 }
