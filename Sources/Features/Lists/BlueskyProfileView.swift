@@ -820,13 +820,11 @@ struct BlueskyProfileView: View {
                             Toggle(isOn: Binding(
                                 get: { viewModel.pendingBlockState ?? viewerState.isBlocking },
                                 set: { _ in
-                                    runModeration {
-                                        await viewModel.toggleBlock(
-                                            account: account,
-                                            appPassword: appPassword,
-                                            using: container.liveClient
-                                        )
-                                    }
+                                    toggleBlockWithUndo(
+                                        wasBlocking: viewModel.pendingBlockState ?? viewerState.isBlocking,
+                                        account: account,
+                                        appPassword: appPassword
+                                    )
                                 }
                             )) {
                                 Label {
@@ -1849,6 +1847,68 @@ struct BlueskyProfileView: View {
         moderationTask?.cancel()
         moderationTask = Task {
             await operation()
+        }
+    }
+
+    /// Toggles the block state and, on success, posts an undo snackbar that runs the
+    /// inverse action, gives haptic feedback, and records the action in the audit log.
+    private func toggleBlockWithUndo(wasBlocking: Bool, account: AppAccount, appPassword: String) {
+        moderationTask?.cancel()
+        moderationTask = Task { @MainActor [viewModel, container, workspaceStore, member] in
+            await viewModel.toggleBlock(
+                account: account,
+                appPassword: appPassword,
+                using: container.liveClient
+            )
+
+            // `pendingBlockState` only equals the expected new state when the call succeeded;
+            // on failure the view model restores the previous state.
+            let expectedState = !wasBlocking
+            guard viewModel.pendingBlockState == expectedState else {
+                AppHaptics.error()
+                return
+            }
+
+            if wasBlocking {
+                AppHaptics.success()
+            } else {
+                AppHaptics.warning()
+            }
+
+            let handle = viewModel.profile?.handle ?? member.actor.handle
+            let messageKey = wasBlocking ? "undo.unblocked" : "undo.blocked"
+            let message = loc(messageKey).replacingOccurrences(of: "{handle}", with: handle)
+
+            UndoBarCenter.shared.show(message: message) {
+                Task { @MainActor [viewModel, container, workspaceStore] in
+                    await viewModel.toggleBlock(
+                        account: account,
+                        appPassword: appPassword,
+                        using: container.liveClient
+                    )
+                    guard viewModel.pendingBlockState == wasBlocking else {
+                        AppHaptics.error()
+                        return
+                    }
+                    workspaceStore.recordOperation(
+                        ModerationOperationLogEntry(
+                            title: loc(wasBlocking ? "undo.audit.unblock" : "undo.audit.block"),
+                            summary: loc("undo.audit.summary").replacingOccurrences(of: "{handle}", with: handle),
+                            succeededHandles: [handle],
+                            failedHandles: []
+                        )
+                    )
+                }
+            }
+
+            workspaceStore.recordOperation(
+                ModerationOperationLogEntry(
+                    title: loc(wasBlocking ? "undo.audit.unblock" : "undo.audit.block"),
+                    summary: loc("undo.audit.summary").replacingOccurrences(of: "{handle}", with: handle),
+                    succeededHandles: [handle],
+                    failedHandles: []
+                )
+            )
         }
     }
 

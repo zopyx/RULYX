@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UIKit
 
 // MARK: - ConversationDetailView
 
@@ -15,6 +17,11 @@ struct ConversationDetailView: View {
     @State private var mentionProfileActor: BlueskyActor?
     @State private var showScrollToBottom = false
     @State private var reactionPickerMessageID: String?
+    @State private var showPhotoPicker = false
+    @State private var photoPickerItem: PhotosPickerItem?
+    @State private var pendingPhoto: UIImage?
+    @State private var showGIFPicker = false
+    @State private var pendingGIF: GIFResult?
     @FocusState private var isFocused: Bool
 
     let conversation: ChatConversation
@@ -22,6 +29,27 @@ struct ConversationDetailView: View {
     /// Messages for the current conversation.
     private var convoMessages: [ChatMessageKind] {
         chatStore.messages[conversation.id] ?? []
+    }
+
+    /// Live server-side muted state for this conversation (the `conversation` snapshot
+    /// may be stale after a mute/unmute).
+    private var isConversationMuted: Bool {
+        chatStore.conversations.first(where: { $0.id == conversation.id })?.muted ?? conversation.muted
+    }
+
+    /// Whether the conversation is muted locally for a finite duration.
+    private var isTimedMuted: Bool {
+        chatStore.isTimedMuted(conversation.id)
+    }
+
+    /// Whether the conversation is muted at all (server mute or local timed mute).
+    private var isMuted: Bool {
+        isConversationMuted || isTimedMuted
+    }
+
+    /// Whether an attachment is staged in the composer.
+    private var hasAttachment: Bool {
+        pendingPhoto != nil || pendingGIF != nil
     }
 
     /// The other participant in a 1:1 conversation.
@@ -78,6 +106,7 @@ struct ConversationDetailView: View {
         .pageTitle(displayName)
         .task {
             chatStore.error = nil
+            chatStore.expireTimedMutes()
             chatStore.setVisibleConversation(conversation.id)
             await chatStore.loadMessages(convoId: conversation.id)
             await chatStore.markRead(convoId: conversation.id, messageId: lastMessageId)
@@ -113,17 +142,37 @@ struct ConversationDetailView: View {
 
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    if conversation.muted {
+                    if isMuted {
                         Button {
                             Task { await chatStore.unmute(convoId: conversation.id) }
                         } label: {
                             Label(loc("chat.unmute"), systemImage: "bell")
                         }
+                        if let until = chatStore.muteExpiry(convoId: conversation.id) {
+                            Button {} label: {
+                                Label(
+                                    loc("chat.muted_until").replacingOccurrences(of: "{time}", with: mutedUntilText(until)),
+                                    systemImage: "clock"
+                                )
+                            }
+                            .disabled(true)
+                        }
                     } else {
-                        Button {
-                            Task { await chatStore.mute(convoId: conversation.id) }
+                        Menu {
+                            Button(loc("chat.mute.1h")) {
+                                chatStore.mute(convoId: conversation.id, until: Date().addingTimeInterval(3600))
+                            }
+                            Button(loc("chat.mute.8h")) {
+                                chatStore.mute(convoId: conversation.id, until: Date().addingTimeInterval(8 * 3600))
+                            }
+                            Button(loc("chat.mute.1w")) {
+                                chatStore.mute(convoId: conversation.id, until: Date().addingTimeInterval(7 * 86400))
+                            }
+                            Button(loc("chat.mute.forever")) {
+                                Task { await chatStore.mute(convoId: conversation.id) }
+                            }
                         } label: {
-                            Label(loc("chat.mute"), systemImage: "bell.slash")
+                            Label(loc("chat.mute.duration"), systemImage: "bell.slash")
                         }
                     }
                     Button {
@@ -197,6 +246,19 @@ struct ConversationDetailView: View {
                 }
             }
             .interactiveDismissDisabled(false)
+        }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoPickerItem, matching: .images, photoLibrary: .shared())
+        .sheet(isPresented: $showGIFPicker) {
+            GIFPickerView { gif in
+                pendingGIF = gif
+                pendingPhoto = nil
+                photoPickerItem = nil
+            }
+            .environmentObject(localizationManager)
+        }
+        .onChange(of: photoPickerItem) { _, item in
+            guard let item else { return }
+            Task { await loadPhoto(from: item) }
         }
     }
 
@@ -289,47 +351,185 @@ struct ConversationDetailView: View {
         }
     }
 
-    /// Bottom input bar: growing multi-line field in a rounded surface plus a circular send
-    /// button that turns brand-blue only when there is something to send.
+    /// Bottom input bar: optional attachment preview above a growing multi-line field in a
+    /// rounded surface, an attachment picker button, and a circular send button that turns
+    /// brand-blue only when there is something to send.
     private var sendBar: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(loc("chat.message.placeholder"), text: $messageText, axis: .vertical)
-                .lineLimit(1 ... 5)
-                .focused($isFocused)
-                .disabled(chatStore.isSendingMessage)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color(.secondarySystemBackground))
-                )
-
-            Button {
-                let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { return }
-                messageText = ""
-                Task { await chatStore.sendMessage(convoId: conversation.id, text: text) }
-            } label: {
-                if chatStore.isSendingMessage {
-                    ProgressView()
-                        .frame(width: 34, height: 34)
-                } else {
-                    let isEmpty = messageText.trimmingCharacters(in: .whitespaces).isEmpty
-                    Image(systemName: "arrow.up")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(
-                            Circle().fill(isEmpty ? Color(.systemGray3) : Color.skyPrimary)
-                        )
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if hasAttachment {
+                attachmentPreview
             }
-            .disabled(messageText.trimmingCharacters(in: .whitespaces).isEmpty || chatStore.isSendingMessage)
-            .accessibilityLabel(loc("chat.send"))
+            HStack(alignment: .bottom, spacing: 8) {
+                attachmentMenu
+
+                TextField(loc("chat.message.placeholder"), text: $messageText, axis: .vertical)
+                    .lineLimit(1 ... 5)
+                    .focused($isFocused)
+                    .disabled(chatStore.isSendingMessage)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(Color(.secondarySystemBackground))
+                    )
+
+                sendButton
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.bar)
+    }
+
+    /// Circular send button. Disabled while an attachment is staged because the chat API
+    /// layer has no image/embed send support yet.
+    private var sendButton: some View {
+        Button {
+            let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, !hasAttachment else { return }
+            messageText = ""
+            Task { await chatStore.sendMessage(convoId: conversation.id, text: text) }
+        } label: {
+            if chatStore.isSendingMessage {
+                ProgressView()
+                    .frame(width: 34, height: 34)
+            } else {
+                let isDisabled = messageText.trimmingCharacters(in: .whitespaces).isEmpty || hasAttachment
+                Image(systemName: "arrow.up")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(
+                        Circle().fill(isDisabled ? Color(.systemGray3) : Color.skyPrimary)
+                    )
+            }
+        }
+        .disabled(messageText.trimmingCharacters(in: .whitespaces).isEmpty || hasAttachment || chatStore.isSendingMessage)
+        .accessibilityLabel(loc("chat.send"))
+    }
+
+    /// Attachment picker menu: photo library or GIF search.
+    private var attachmentMenu: some View {
+        Menu {
+            Button {
+                showPhotoPicker = true
+            } label: {
+                Label(loc("chat.attach.photo"), systemImage: "photo")
+            }
+            Button {
+                showGIFPicker = true
+            } label: {
+                Label(loc("chat.attach.gif"), systemImage: "face.smiling")
+            }
+        } label: {
+            Image(systemName: "plus.circle.fill")
+                .font(.title2)
+                .foregroundStyle(Color.skyPrimary)
+                .frame(width: 34, height: 34)
+        }
+        .accessibilityLabel(loc("chat.attach.add"))
+    }
+
+    /// Removable preview of the staged photo or GIF shown above the text field.
+    private var attachmentPreview: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                attachmentThumbnail
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(pendingGIF != nil ? loc("chat.attach.gif") : loc("chat.attach.photo"))
+                        .font(.subheadline.weight(.medium))
+                    if let gif = pendingGIF, !gif.title.isEmpty {
+                        Text(gif.title)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    clearAttachment()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(loc("chat.attach.remove"))
+            }
+
+            Text(loc("chat.attach.unsupported"))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color(.secondarySystemBackground))
+        )
+    }
+
+    /// Small square preview of the staged attachment.
+    @ViewBuilder
+    private var attachmentThumbnail: some View {
+        if let image = pendingPhoto {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        } else if let gif = pendingGIF {
+            AsyncImage(url: URL(string: gif.previewURL)) { phase in
+                switch phase {
+                case let .success(image):
+                    image.resizable().scaledToFill()
+                default:
+                    Image(systemName: "photo")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.quaternary)
+                }
+            }
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+
+    /// Clears any staged attachment.
+    private func clearAttachment() {
+        pendingPhoto = nil
+        pendingGIF = nil
+        photoPickerItem = nil
+    }
+
+    /// Loads, downsamples, and stages the picked photo.
+    private func loadPhoto(from item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = UIImage(data: data) else { return }
+        pendingPhoto = downsampleImage(image, maxDimension: 1600)
+        pendingGIF = nil
+    }
+
+    /// Downsamples an image so its longest side stays within `maxDimension` points.
+    private func downsampleImage(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
+        let longest = max(image.size.width, image.size.height)
+        guard longest > maxDimension, longest > 0 else { return image }
+        let scale = maxDimension / longest
+        let targetSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: targetSize))
+        }
+    }
+
+    /// Formats the expiry of a timed mute for the menu caption.
+    private func mutedUntilText(_ date: Date) -> String {
+        date.formatted(
+            .dateTime.month(.abbreviated).day().hour().minute()
+                .locale(Locale(identifier: localizationManager.currentLanguage))
+        )
     }
 
     /// Async avatar image with person.circle.fill fallback.

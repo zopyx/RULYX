@@ -47,7 +47,8 @@ struct TimelinePostRow: View {
             PostRowView(
                 entry: entry,
                 style: .full,
-                callbacks: callbacks
+                callbacks: callbacks,
+                dense: true
             )
             .contextMenu { contextMenuContent }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -65,6 +66,23 @@ struct TimelinePostRow: View {
                     Image(systemName: "arrowshape.turn.up.left")
                 }
                 .tint(.blue)
+                .accessibilityLabel(loc("actions.reply"))
+
+                if let onMuteWord = context.onMuteWord {
+                    Button(action: onMuteWord) {
+                        Label {
+                            Text(loc("timeline.swipe.mute_word"))
+                        } icon: {
+                            Image(systemName: "textformat.subscript")
+                        }
+                    }
+                    .tint(.orange)
+                    .accessibilityLabel(
+                        (context.muteWordLabel.map { word in
+                            loc("timeline.mute_word").replacingOccurrences(of: "{word}", with: word)
+                        }) ?? loc("timeline.swipe.mute_word")
+                    )
+                }
             }
 
             if let scores = aiClassifications[entry.post.uri], !scores.isEmpty {

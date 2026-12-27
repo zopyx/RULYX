@@ -27,6 +27,28 @@ enum RelationshipMode: String, CaseIterable {
     }
 }
 
+// MARK: - RelationshipFilter
+
+/// Client-side filter chips that narrow the visible relationship rows. Combined with the
+/// search query; "Blocked me" is only offered when at least one loaded actor blocks the viewer.
+private enum RelationshipFilter: String, CaseIterable, Hashable {
+    case all
+    case followsYou
+    case notFollowing
+    case blockedMe
+    case newAccounts
+
+    var locKey: String {
+        switch self {
+        case .all: "rel.filter.all"
+        case .followsYou: "rel.filter.follows_you"
+        case .notFollowing: "rel.filter.not_following"
+        case .blockedMe: "rel.filter.blocked_me"
+        case .newAccounts: "rel.filter.new"
+        }
+    }
+}
+
 // MARK: - RelationshipsView
 
 /// Displays a list of actors for a given relationship (followers, following,
@@ -76,6 +98,23 @@ struct RelationshipsView: View {
     @State private var importedJSONTargets: [PendingLikerTarget] = []
     @State private var isChoosingJSONImportList = false
     @State private var jsonImportError: String?
+
+    // MARK: - Multi-Select, Filter, and Cached-Data State
+
+    /// True while the multi-select mode is active (bottom action bar shown, row taps toggle).
+    @State private var isSelecting = false
+    /// DIDs of the currently selected actors while in multi-select mode.
+    @State private var selectedDIDs: Set<String> = []
+    /// Active relationship filter chip.
+    @State private var activeFilter: RelationshipFilter = .all
+    @State private var showBulkBlockConfirm = false
+    @State private var showBulkUnblockConfirm = false
+    @State private var showBulkAddToListDialog = false
+    @State private var isBulkProcessing = false
+    @State private var bulkProcessedCount = 0
+    @State private var bulkTotalCount = 0
+    /// True while actors come from the on-disk cache and the fresh fetch has not completed yet.
+    @State private var isShowingCachedData = false
 
     /// DID → block record URI for unblocking (Blocking mode). Only populated when mode == .blocking.
     @State private var blockRecordURIs: [String: String] = [:]
@@ -135,7 +174,36 @@ struct RelationshipsView: View {
                 return stats.posts == 0
             }
         }
+        if activeFilter != .all {
+            result = result.filter { matchesFilter($0, filter: activeFilter) }
+        }
         return result
+    }
+
+    /// Whether an actor matches the given filter chip.
+    private func matchesFilter(_ actor: BlueskyActor, filter: RelationshipFilter) -> Bool {
+        switch filter {
+        case .all:
+            return true
+        case .followsYou:
+            return actor.viewerState?.followsYou == true
+        case .notFollowing:
+            return actor.viewerState?.isFollowing != true
+        case .blockedMe:
+            return actor.viewerState?.blockedBy == true
+        case .newAccounts:
+            guard let createdAt = actor.createdAt else { return false }
+            return createdAt >= Date().addingTimeInterval(-7 * 86400)
+        }
+    }
+
+    /// Filter chips offered for the current mode: "Blocked me" only appears where it can
+    /// actually match (viewer-blocked actors outside the blocked-by view).
+    private var availableFilters: [RelationshipFilter] {
+        RelationshipFilter.allCases.filter { filter in
+            guard filter == .blockedMe else { return true }
+            return mode != .blockedBy && actors.contains { $0.viewerState?.blockedBy == true }
+        }
     }
 
     /// Localized title for the current mode, optionally including a profile handle.
@@ -188,22 +256,37 @@ struct RelationshipsView: View {
                         }
                     } else {
                         ForEach(Array(filteredActors.enumerated()), id: \.element.id) { index, actor in
-                            actorRowLabel(actor: actor, index: index)
-                                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                                .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
-                                .contentShape(Rectangle())
-                                .onTapGesture(count: 2) {
-                                    Task { await toggleFollow(actor: actor) }
+                            HStack(spacing: 10) {
+                                if isSelecting {
+                                    Image(systemName: selectedDIDs.contains(actor.did) ? "checkmark.circle.fill" : "circle")
+                                        .font(.title3)
+                                        .foregroundStyle(selectedDIDs.contains(actor.did) ? Color.skyPrimary : Color.secondary.opacity(0.45))
+                                        .accessibilityHidden(true)
                                 }
-                                .onTapGesture(count: 1) {
+                                actorRowLabel(actor: actor, index: index)
+                            }
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) {
+                                guard !isSelecting else { return }
+                                Task { await toggleFollow(actor: actor) }
+                            }
+                            .onTapGesture(count: 1) {
+                                if isSelecting {
+                                    toggleSelection(actor)
+                                } else {
                                     selectedActor = actor
                                 }
-                                // Identifier inside the scroll transition — see ListRowView: the
-                                // other order crashed in SwiftUI's modifier copy.
-                                .accessibilityIdentifier("relationship-row-\(actor.did)")
-                                .appScrollTransition()
-                                .appHoverLift()
-                                .contextMenu {
+                            }
+                            .accessibilityAddTraits(isSelecting && selectedDIDs.contains(actor.did) ? .isSelected : [])
+                            // Identifier inside the scroll transition — see ListRowView: the
+                            // other order crashed in SwiftUI's modifier copy.
+                            .accessibilityIdentifier("relationship-row-\(actor.did)")
+                            .appScrollTransition()
+                            .appHoverLift()
+                            .contextMenu {
+                                if !isSelecting {
                                     if mode == .followers || mode == .following {
                                         Button {
                                             Task { await toggleFollow(actor: actor) }
@@ -236,7 +319,9 @@ struct RelationshipsView: View {
                                     }
                                     .accessibilityHint(loc: "rel.add_to_list.hint")
                                 }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if !isSelecting {
                                     if mode == .blocking {
                                         Button {
                                             performUnblock(actor)
@@ -259,7 +344,9 @@ struct RelationshipsView: View {
                                         .accessibilityHint(loc: "rel.block_swipe.hint")
                                     }
                                 }
-                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            }
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                if !isSelecting {
                                     if mode == .followers {
                                         Button {
                                             performForceUnfollow(actor)
@@ -278,6 +365,7 @@ struct RelationshipsView: View {
                                         .accessibilityHint(loc: "rel.unfollow.hint")
                                     }
                                 }
+                            }
                         }
                         .onDelete { indexSet in
                             if let idx = indexSet.first, idx < filteredActors.count {
@@ -300,30 +388,33 @@ struct RelationshipsView: View {
                 // Keeps the scroll position across the refetches that follow block/unblock, so a
                 // long block list does not jump back to the top after an action.
                 .scrollPosition(id: $scrollPositionID)
-                .safeAreaInset(edge: .top) {
-                    if let statusMessage {
-                        HStack(spacing: 8) {
-                            Text(statusMessage)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                            Spacer(minLength: 0)
-                            Button {
-                                self.statusMessage = nil
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .accessibilityLabel(loc("actions.close"))
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        relationshipFilterBar
+                        if isShowingCachedData {
+                            cachedDataCaption
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 6)
-                        .background(.bar)
-                        .overlay(alignment: .bottom) { Divider() }
+                        if let statusMessage {
+                            statusBanner(statusMessage)
+                        }
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if isSelecting {
+                        selectionActionBar
                     }
                 }
                 .environment(\.showActorDescriptions, showActorDescriptions)
+                .overlay(alignment: .trailing) {
+                    if !isSelecting, filteredActors.count >= 80 {
+                        alphabetIndexBar
+                    }
+                }
+                .onChange(of: activeFilter) { _, _ in
+                    if isSelecting {
+                        selectedDIDs = selectedDIDs.intersection(Set(filteredActors.map(\.did)))
+                    }
+                }
                 .overlay(alignment: .bottom) {
                     if actionsVM?.isBlockingBack ?? false, (actionsVM?.blockBackTotal ?? 0) > 0 {
                         VStack(spacing: 6) {
@@ -582,6 +673,388 @@ struct RelationshipsView: View {
         .task {
             wireActionsVM()
         }
+        .confirmationDialog(
+            String.localized("rel.bulk.block_confirm_title", replacements: ["count": "\(selectedActors.count)"]),
+            isPresented: $showBulkBlockConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(String.localized("rel.block"), role: .destructive) {
+                Task { await performBulkBlock() }
+            }
+            Button(loc("actions.cancel"), role: .cancel) {}
+        } message: {
+            Text(loc("rel.bulk.block_confirm_message"))
+        }
+        .confirmationDialog(
+            String.localized("rel.bulk.unblock_confirm_title", replacements: ["count": "\(selectedActors.count)"]),
+            isPresented: $showBulkUnblockConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(loc("rel.unblock")) {
+                Task { await performBulkUnblock() }
+            }
+            Button(loc("actions.cancel"), role: .cancel) {}
+        } message: {
+            Text(loc("rel.bulk.unblock_confirm_message"))
+        }
+        .confirmationDialog(
+            String.localized("rel.bulk.add_to_list_title", replacements: ["count": "\(selectedActors.count)"]),
+            isPresented: $showBulkAddToListDialog,
+            titleVisibility: .visible
+        ) {
+            ForEach(availableTargetLists) { list in
+                Button {
+                    addSelectedActors(to: list)
+                } label: {
+                    Label(list.name, systemImage: list.kind.symbolName)
+                }
+            }
+            Button(loc("actions.cancel"), role: .cancel) {}
+        } message: {
+            Text(availableTargetLists.isEmpty ? loc("rel.no_lists_desc") : loc("rel.bulk.add_to_list_message"))
+        }
+    }
+
+    // MARK: - Filter Bar, Cached Caption, Alphabet Index
+
+    /// Horizontal filter-chip strip under the navigation bar (same chip style as ManagePosts).
+    private var relationshipFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(availableFilters, id: \.self) { filter in
+                    RulyxFilterChip(title: loc(filter.locKey), isActive: activeFilter == filter) {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            activeFilter = activeFilter == filter ? .all : filter
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+        }
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// Small unobtrusive note shown while cached relationship data is displayed before the
+    /// fresh fetch finishes.
+    private var cachedDataCaption: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.caption2)
+            Text(loc("rel.showing_cached"))
+                .font(.caption2)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 5)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+        .transition(.opacity)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Dismissible status banner (loaded-count mismatch, bulk action results).
+    private func statusBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            Button {
+                statusMessage = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityLabel(loc("actions.close"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// First actor per letter, for the thin A–Z jump index.
+    private var alphabetIndexEntries: [(letter: String, actorID: String)] {
+        var seen: Set<String> = []
+        var entries: [(letter: String, actorID: String)] = []
+        for actor in filteredActors {
+            let letter = alphabetLetter(for: actor)
+            if seen.insert(letter).inserted {
+                entries.append((letter: letter, actorID: actor.id))
+            }
+        }
+        return entries.sorted { $0.letter < $1.letter }
+    }
+
+    private func alphabetLetter(for actor: BlueskyActor) -> String {
+        let first = actor.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            .first.map { String($0).uppercased() } ?? "#"
+        return first.range(of: "^[A-Z]$", options: .regularExpression) != nil ? first : "#"
+    }
+
+    /// Lightweight thin alphabet overlay on the trailing edge; tapping a letter scrolls to that
+    /// section's first actor. Only shown for very large lists (>= 80 rows).
+    private var alphabetIndexBar: some View {
+        let entries = alphabetIndexEntries
+        return VStack(spacing: 0) {
+            ForEach(entries, id: \.letter) { entry in
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        scrollPositionID = entry.actorID
+                    }
+                } label: {
+                    Text(entry.letter)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color.skyPrimary)
+                        .frame(width: 16, height: 13)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(entry.letter)
+            }
+        }
+        .padding(.vertical, 4)
+        .background(.thinMaterial, in: Capsule())
+        .padding(.trailing, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(loc("rel.alphabet_index.label"))
+    }
+
+    // MARK: - Multi-Select
+
+    /// Actors currently selected (only those passing the active search/filter).
+    private var selectedActors: [BlueskyActor] {
+        filteredActors.filter { selectedDIDs.contains($0.did) }
+    }
+
+    private var allVisibleSelected: Bool {
+        let visible = filteredActors
+        return !visible.isEmpty && visible.allSatisfy { selectedDIDs.contains($0.did) }
+    }
+
+    private func toggleSelection(_ actor: BlueskyActor) {
+        if selectedDIDs.contains(actor.did) {
+            selectedDIDs.remove(actor.did)
+        } else {
+            selectedDIDs.insert(actor.did)
+        }
+    }
+
+    private func toggleSelectAllVisible() {
+        let visibleIDs = Set(filteredActors.map(\.did))
+        if visibleIDs.isSubset(of: selectedDIDs) {
+            selectedDIDs.subtract(visibleIDs)
+        } else {
+            selectedDIDs.formUnion(visibleIDs)
+        }
+    }
+
+    private func enterSelectionMode() {
+        withAnimation(.snappy(duration: 0.2)) {
+            isSelecting = true
+            selectedDIDs.removeAll()
+        }
+    }
+
+    private func exitSelectionMode() {
+        withAnimation(.snappy(duration: 0.2)) {
+            isSelecting = false
+            selectedDIDs.removeAll()
+        }
+    }
+
+    /// Bottom bar shown in selection mode: count, select/deselect all, contextual actions, close.
+    private var selectionActionBar: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Text(
+                    String.localized("list.members.selected_count", replacements: ["count": "\(selectedDIDs.count)"])
+                )
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Color.skyPrimary.opacity(0.16)))
+                .foregroundStyle(Color.skyPrimary)
+                .accessibilityHidden(true)
+
+                Spacer(minLength: 0)
+
+                Button {
+                    toggleSelectAllVisible()
+                } label: {
+                    Text(allVisibleSelected ? loc("rel.deselect_all") : loc("rel.select_all"))
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.skyPrimary)
+                .disabled(filteredActors.isEmpty)
+
+                Button {
+                    exitSelectionMode()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(loc("actions.close"))
+            }
+
+            HStack(spacing: 10) {
+                if mode == .blocking {
+                    Button {
+                        showBulkUnblockConfirm = true
+                    } label: {
+                        Label(loc("list.members.unblock_selected"), systemImage: "lock.open.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .disabled(selectedDIDs.isEmpty || isBulkProcessing)
+                } else {
+                    Button(role: .destructive) {
+                        showBulkBlockConfirm = true
+                    } label: {
+                        Label(loc("list.members.block_selected"), systemImage: "hand.raised.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.errorRed)
+                    .disabled(selectedDIDs.isEmpty || isBulkProcessing)
+                }
+
+                Button {
+                    showBulkAddToListDialog = true
+                } label: {
+                    Label(loc("rel.add_to_list"), systemImage: "list.bullet")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(selectedDIDs.isEmpty || isBulkProcessing)
+            }
+
+            if isBulkProcessing {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                    Text(
+                        loc("rel.bulk.progress")
+                            .replacingOccurrences(of: "{completed}", with: "\(bulkProcessedCount)")
+                            .replacingOccurrences(of: "{total}", with: "\(bulkTotalCount)")
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    /// Blocks every selected actor sequentially, removing successes from the visible list.
+    private func performBulkBlock() async {
+        let targets = selectedActors
+        guard !targets.isEmpty,
+              let account = accountStore.activeAccount,
+              let appPassword = accountStore.appPassword(for: account)
+        else { return }
+        isBulkProcessing = true
+        bulkTotalCount = targets.count
+        bulkProcessedCount = 0
+        var succeeded = 0
+        var failed = 0
+        for actor in targets {
+            do {
+                try await container.social.blockActor(did: actor.did, account: account, appPassword: appPassword)
+                actors.removeAll { $0.did == actor.did }
+                selectedDIDs.remove(actor.did)
+                succeeded += 1
+            } catch {
+                failed += 1
+            }
+            bulkProcessedCount += 1
+        }
+        isBulkProcessing = false
+        statusMessage = bulkResultMessage(success: succeeded, failed: failed)
+        if failed == 0 {
+            exitSelectionMode()
+        }
+    }
+
+    /// Unblocks every selected actor in Blocking mode using the cached block record URIs.
+    private func performBulkUnblock() async {
+        let targets = selectedActors
+        guard !targets.isEmpty,
+              let account = accountStore.activeAccount,
+              let appPassword = accountStore.appPassword(for: account)
+        else { return }
+        isBulkProcessing = true
+        bulkTotalCount = targets.count
+        bulkProcessedCount = 0
+        var succeeded = 0
+        var failed = 0
+        for actor in targets {
+            guard let recordURI = blockRecordURIs[actor.did] else {
+                failed += 1
+                bulkProcessedCount += 1
+                continue
+            }
+            do {
+                try await container.social.unblockActor(recordURI: recordURI, account: account, appPassword: appPassword)
+                actors.removeAll { $0.did == actor.did }
+                blockRecordURIs.removeValue(forKey: actor.did)
+                selectedDIDs.remove(actor.did)
+                succeeded += 1
+            } catch {
+                failed += 1
+            }
+            bulkProcessedCount += 1
+        }
+        isBulkProcessing = false
+        statusMessage = bulkResultMessage(success: succeeded, failed: failed)
+        if failed == 0 {
+            exitSelectionMode()
+        }
+    }
+
+    private func bulkResultMessage(success: Int, failed: Int) -> String {
+        String.localized("rel.bulk.result", replacements: ["success": "\(success)", "failed": "\(failed)"])
+    }
+
+    /// Adds every selected actor to the chosen destination list. Internal lists get direct member
+    /// additions; Bluesky lists go through the existing batch progress UI.
+    private func addSelectedActors(to list: BlueskyList) {
+        let targets = selectedActors
+        guard !targets.isEmpty else { return }
+        if list.kind == .internal {
+            for actor in targets {
+                internalListStore.addMember(
+                    did: actor.did,
+                    handle: actor.handle,
+                    displayName: actor.displayName,
+                    avatarURL: actor.avatarURL?.absoluteString,
+                    to: internalListStore.listID(from: list.id)
+                )
+            }
+            statusMessage = String.localized("rel.bulk.added_to_list", replacements: ["count": "\(targets.count)", "name": list.name])
+            exitSelectionMode()
+        } else {
+            guard let account = accountStore.activeAccount,
+                  let appPassword = accountStore.appPassword(for: account) else { return }
+            batchOperationConfig = BatchOperationConfig(
+                targets: targets.map { PendingLikerTarget(did: $0.did, handle: $0.handle) },
+                mode: .addToList(list: list, account: account, appPassword: appPassword)
+            )
+            exitSelectionMode()
+        }
     }
 
     // MARK: - Helpers
@@ -605,6 +1078,23 @@ struct RelationshipsView: View {
     /// the export submenu — one modern `ellipsis` control instead of two separate menu icons.
     private var relationshipsMenu: some View {
         Menu {
+            if !actors.isEmpty {
+                if isSelecting {
+                    Button {
+                        exitSelectionMode()
+                    } label: {
+                        Label { Text(loc("actions.done")) } icon: { Image(systemName: "checkmark.circle.fill") }
+                    }
+                } else {
+                    Button {
+                        enterSelectionMode()
+                    } label: {
+                        Label { Text(loc("rel.select")) } icon: { Image(systemName: "checkmark.circle") }
+                    }
+                }
+                Divider()
+            }
+
             if mode == .following {
                 Toggle(isOn: $filterNoPosts) {
                     Label {
@@ -1257,6 +1747,8 @@ struct RelationshipsView: View {
         sourceTotal = nil
         statusMessage = nil
         errorMessage = nil
+        isShowingCachedData = false
+        exitSelectionMode()
 
         let cached: [BlueskyActor] = if let key = cacheKey {
             await RelationshipCache.loadAsync(forKey: key)
@@ -1267,8 +1759,10 @@ struct RelationshipsView: View {
         if !cached.isEmpty {
             actors = sortedActors(cached)
             isLoading = false
+            isShowingCachedData = true
         } else {
             isLoading = true
+            isShowingCachedData = false
         }
 
         await fetchFromAPI(account: account, appPassword: appPassword)
@@ -1331,6 +1825,7 @@ struct RelationshipsView: View {
                 onCountUpdate?(mode, r.totalCount)
             }
             actors = sortedActors(result)
+            isShowingCachedData = false
 
             // Fetch block record URIs for unblocking in Blocking mode
             if mode == .blocking, let uris = try? await container.social.fetchExistingBlockRecordURIs(account: account, appPassword: appPassword) {

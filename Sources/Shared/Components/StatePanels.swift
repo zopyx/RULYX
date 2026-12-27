@@ -55,38 +55,53 @@ struct ListedOnProgressIndicator: View {
 
 // MARK: - EmptyStatePanel
 
-/// A centered empty-state placeholder with a tray icon, title, and optional message.
-/// Used when a list or section has no content.
+/// A centered empty-state placeholder with a tray icon, title, optional message and
+/// optional call-to-action buttons. Wraps `EmptyStateActionView` so every empty state
+/// in the app shares the same glyph, spacing, Dynamic Type and VoiceOver behaviour.
 struct EmptyStatePanel: View {
     /// The primary title text.
     let title: String
     /// An optional descriptive message shown below the title.
     let message: String
+    /// SF Symbol shown inside the glyph tile.
+    let systemImage: String
+    /// Tint of the glyph tile.
+    let tint: Color
+    /// Prominent primary action (e.g. "Add Account", "Search").
+    let primaryAction: EmptyStateActionView.Action?
+    /// Secondary, bordered action.
+    let secondaryAction: EmptyStateActionView.Action?
 
     // MARK: - Init
 
-    init(title: String, message: String = "") {
+    init(
+        title: String,
+        message: String = "",
+        systemImage: String = "tray",
+        tint: Color = .skyPrimary,
+        primaryAction: EmptyStateActionView.Action? = nil,
+        secondaryAction: EmptyStateActionView.Action? = nil
+    ) {
         self.title = title
         self.message = message
+        self.systemImage = systemImage
+        self.tint = tint
+        self.primaryAction = primaryAction
+        self.secondaryAction = secondaryAction
     }
 
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 10) {
-            RulyxIconTile(systemImage: "tray", tint: .skyPrimary, size: 52)
-            Text(title)
-                .appFont(.heading)
-            if !message.isEmpty {
-                Text(message)
-                    .appFont(.label)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-        }
+        EmptyStateActionView(
+            title: title,
+            message: message,
+            systemImage: systemImage,
+            tint: tint,
+            primaryAction: primaryAction,
+            secondaryAction: secondaryAction
+        )
         .frame(maxWidth: .infinity, minHeight: 120)
-        .padding()
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -128,11 +143,18 @@ struct ErrorRetryBanner: View {
                     .accessibilityHidden(true)
                 Text(message)
                     .appFont(.label)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
             }
+            // Only the message row is combined — the buttons below stay separate
+            // focusable elements so VoiceOver can activate them.
+            .accessibilityElement(children: .combine)
 
             HStack(spacing: 8) {
-                Button(action: retry) {
+                Button {
+                    AppHaptics.impact(.light)
+                    retry()
+                } label: {
                     Label(loc("actions.retry"), systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(.bordered)
@@ -141,6 +163,7 @@ struct ErrorRetryBanner: View {
 
                 if shouldOfferReauthentication {
                     Button {
+                        AppHaptics.impact(.light)
                         reauthenticationState.presentReauthentication()
                     } label: {
                         Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
@@ -153,7 +176,6 @@ struct ErrorRetryBanner: View {
         .padding()
         .appCardStyle(cornerRadius: 12, style: .subtle)
         .padding(.horizontal)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -193,23 +215,41 @@ struct BatchProgressCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).appFont(.subheading)
-                Spacer()
-                Text("\(completedCount)/\(totalCount)").appFont(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(title).appFont(.subheading)
+                    Spacer()
+                    Text("\(completedCount)/\(totalCount)")
+                        .appFont(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                ProgressView(value: Double(completedCount), total: Double(totalCount))
+                if let currentHandle {
+                    Text(currentHandle)
+                        .appFont(.captionSmall)
+                        .monospaced()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
-            ProgressView(value: Double(completedCount), total: Double(totalCount))
-            if let currentHandle {
-                Text(currentHandle).appFont(.captionSmall).monospaced().foregroundStyle(.secondary)
-            }
+            // Combine only the progress summary; the cancel button below stays its own element.
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(loc("common.progress.hint"))
+
             if let onCancel {
                 HStack {
                     Spacer()
-                    Button(role: .destructive, action: onCancel) {
+                    Button(role: .destructive) {
+                        AppHaptics.impact(.medium)
+                        onCancel()
+                    } label: {
                         Label(loc("actions.cancel"), systemImage: "xmark.circle")
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .controlSize(.regular)
+                    .frame(minHeight: 44)
                     .accessibilityLabel(loc("actions.cancel"))
                 }
             }
@@ -217,8 +257,6 @@ struct BatchProgressCard: View {
         .padding()
         .appCardStyle(cornerRadius: 12, style: .subtle)
         .padding(.horizontal)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(loc("common.progress.hint"))
     }
 }
 
@@ -313,6 +351,7 @@ struct OnboardingRow: View {
                 .foregroundStyle(color)
                 .frame(width: 36, height: 36)
                 .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).appFont(.subheading)
                 Text(description).appFont(.caption).foregroundStyle(.secondary)
@@ -342,6 +381,8 @@ struct HelpInfoButton: View {
                 .font(.body)
                 .foregroundStyle(Color.skyPrimary)
                 .symbolRenderingMode(.hierarchical)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
@@ -372,6 +413,8 @@ struct ToolbarCloseButton: View {
             Image(systemName: "xmark.circle.fill")
                 .foregroundStyle(.secondary)
                 .font(.title3)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(loc("actions.dismiss"))
@@ -481,13 +524,15 @@ struct SimplifiedReportSheet: View {
                         ZStack(alignment: .topLeading) {
                             if evidenceText.isEmpty {
                                 Text(loc("profile.report.evidence_placeholder"))
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(.secondary)
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 8)
+                                    .accessibilityHidden(true)
                             }
                             TextEditor(text: boundedEvidence)
                                 .frame(minHeight: 100)
                                 .foregroundStyle(.primary)
+                                .accessibilityLabel(loc("profile.report.evidence_placeholder"))
                         }
 
                         HStack {
@@ -526,6 +571,7 @@ struct SimplifiedReportSheet: View {
                                 if isSubmitting {
                                     ProgressView()
                                         .tint(.white)
+                                        .accessibilityLabel(loc("report.submitting"))
                                 } else {
                                     Text(loc: "profile.report.submit")
                                         .fontWeight(.semibold)
@@ -554,15 +600,18 @@ struct SimplifiedReportSheet: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 8))
                                         .overlay(alignment: .topTrailing) {
                                             Button {
+                                                AppHaptics.selection()
                                                 supportImages.remove(at: index)
                                             } label: {
                                                 Image(systemName: "xmark.circle.fill")
                                                     .font(.caption)
                                                     .foregroundStyle(Color.errorRed)
                                                     .background(Circle().fill(.white.opacity(0.9)))
+                                                    .frame(width: 44, height: 44, alignment: .topTrailing)
+                                                    .contentShape(Rectangle())
                                             }
                                             .buttonStyle(.plain)
-                                            .padding(2)
+                                            .accessibilityLabel(loc("report.support.attachment.remove"))
                                         }
                                 }
                             }

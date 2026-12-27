@@ -137,9 +137,15 @@ struct RulyxIconTile: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    /// Grows the tile with Dynamic Type; capped at 1.4× so tiles never crowd their labels.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    private var scaledSize: CGFloat {
+        size * min(max(scale, 1), 1.4)
+    }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: scaledSize * 0.30, style: .continuous)
         let isDark = colorScheme == .dark
         ZStack {
             if reduceTransparency {
@@ -158,11 +164,11 @@ struct RulyxIconTile: View {
                 shape.strokeBorder(tint.opacity(isDark ? 0.32 : 0.22), lineWidth: 0.5)
             }
             Image(systemName: systemImage)
-                .font(.system(size: max(12, size * 0.46), weight: .medium))
+                .font(.system(size: max(12, scaledSize * 0.46), weight: .medium))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
         }
-        .frame(width: size, height: size)
+        .frame(width: scaledSize, height: scaledSize)
         .accessibilityHidden(true)
     }
 }
@@ -269,10 +275,13 @@ struct RulyxSectionHeader<Trailing: View>: View {
                 Button(action: helpAction) {
                     Image(systemName: "info.circle.fill")
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
+                .accessibilityHint(loc("common.info.hint"))
             }
             if let count {
                 Text("\(count)")
@@ -282,6 +291,8 @@ struct RulyxSectionHeader<Trailing: View>: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(Color.skyPrimary.opacity(0.12), in: Capsule())
+                    .lineLimit(1)
+                    .fixedSize()
             }
             Spacer(minLength: 0)
             trailing()
@@ -306,14 +317,21 @@ struct RulyxMetricCell: View {
     var showBottomDivider: Bool = false
     var showTrailingDivider: Bool = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var isAccessibilitySize: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Text(label)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(isAccessibilitySize ? 2 : 1)
                     .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.bold))
@@ -325,6 +343,7 @@ struct RulyxMetricCell: View {
                 ProgressView()
                     .controlSize(.small)
                     .frame(height: 30)
+                    .accessibilityLabel(loc("state.loading"))
             } else {
                 Text(value ?? "–")
                     .font(.title3.weight(.bold))
@@ -332,6 +351,7 @@ struct RulyxMetricCell: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .accessibilityLabel("\(label): \(value ?? "–")")
             }
         }
         .padding(.horizontal, 14)

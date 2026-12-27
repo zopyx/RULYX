@@ -33,8 +33,18 @@ struct RootView: View {
     /// has been shown. Suppresses the onboarding sheet on subsequent launches.
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
 
+    /// UserDefaults key `"hasSeenUXOnboarding"`: whether the 3-step UX explainer
+    /// (active account vs preferred search account vs internal lists) was shown.
+    @AppStorage("hasSeenUXOnboarding") private var hasSeenUXOnboarding = false
+
     /// Controls the account switcher sheet from the tab bar.
     @State private var showAccountSwitcher = false
+
+    /// Controls the UX explainer overlay (shown once after the main onboarding).
+    @State private var showUXOnboarding = false
+
+    /// Controls the global search sheet.
+    @State private var showGlobalSearch = false
 
     /// Account currently being switched to; drives the switching overlay animation.
     @State private var switchingAccount: AppAccount?
@@ -285,13 +295,33 @@ struct RootView: View {
         .preferredColorScheme(preferredScheme)
         .environment(\.locale, localizationManager.locale)
         .environment(\.layoutDirection, localizationManager.layoutDirection)
+        // Stackable transient banners (errors with optional Retry, confirmations).
+        .noticeBanners()
+        // App-wide undo snackbar, lifted above the floating tab bar.
+        .overlay(alignment: .bottom) {
+            UndoBarHost()
+                .padding(.bottom, 72)
+        }
         .sheet(isPresented: $showAccountSwitcher) {
             AccountSwitcherTabSheet(
                 accountStore: accountStore,
                 workspaceStore: workspaceStore,
                 blueskyClient: container.liveClient,
-                onSwitch: { account in switchAccount(account) }
+                onSwitch: { account in switchAccount(account) },
+                onSearch: {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(300))
+                        showGlobalSearch = true
+                    }
+                }
             )
+        }
+        .sheet(isPresented: $showGlobalSearch) {
+            GlobalSearchView()
+                .environmentObject(accountStore)
+                .environmentObject(container)
+                .environmentObject(workspaceStore)
+                .environmentObject(localizationManager)
         }
         // Full-screen, not a `.sheet`: on iPad (iPhone-compatibility mode) a form sheet renders
         // its presenting content as an empty black area, so the first launch looked like a black
@@ -310,8 +340,37 @@ struct RootView: View {
                 switchingOverlay(for: account)
             }
         }
+        .overlay {
+            if showUXOnboarding {
+                UXOnboardingView {
+                    finishUXOnboarding()
+                }
+                .transition(.opacity)
+            }
+        }
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: switchingAccount)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: showUXOnboarding)
+        // Presents the 3-step UX explainer once, after the main onboarding has been seen.
+        .task(id: hasSeenOnboarding) {
+            await presentUXOnboardingIfNeeded()
+        }
         .highPriorityGesture(threeFingerGesture)
+    }
+
+    // MARK: - UX Onboarding
+
+    /// Waits for the splash/onboarding transition, then shows the UX explainer once.
+    private func presentUXOnboardingIfNeeded() async {
+        guard hasSeenOnboarding, !hasSeenUXOnboarding, !showUXOnboarding else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled, hasSeenOnboarding, !hasSeenUXOnboarding, !showUXOnboarding else { return }
+        showUXOnboarding = true
+    }
+
+    /// Marks the UX explainer as seen and dismisses it.
+    private func finishUXOnboarding() {
+        hasSeenUXOnboarding = true
+        showUXOnboarding = false
     }
 
     // MARK: - Floating Tab Bar
@@ -580,6 +639,7 @@ private struct AccountSwitcherTabSheet: View {
     @ObservedObject var workspaceStore: ModerationWorkspaceStore
     let blueskyClient: LiveBlueskyClient
     let onSwitch: (AppAccount) -> Void
+    let onSearch: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -595,6 +655,17 @@ private struct AccountSwitcherTabSheet: View {
                         }
                     )
                 }
+
+                Button {
+                    dismiss()
+                    onSearch()
+                } label: {
+                    Label(loc("search.global.title"), systemImage: "magnifyingglass")
+                        .foregroundStyle(.primary)
+                }
+                .accessibilityHint(loc("search.global.button_hint"))
+                .listRowSeparator(.hidden)
+                .accessibilityIdentifier("global-search-entry")
 
                 Button {
                     dismiss()

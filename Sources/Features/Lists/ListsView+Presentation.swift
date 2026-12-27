@@ -21,4 +21,41 @@ extension ListsView {
         var showDirectReplies = false // Navigation to DirectRepliesView
         var isShowingCreateInternalList = false // Internal list creation sheet
     }
+
+    /// One resolved entry of the "Recent lists" section.
+    struct RecentListEntry: Identifiable {
+        enum Target {
+            case bluesky(BlueskyList)
+            case internalList(InternalList)
+        }
+
+        let id: String
+        let target: Target
+    }
+
+    /// Recently opened lists resolved against the currently loaded Bluesky and internal lists.
+    /// Unknown or deleted IDs are skipped so the section only shows reachable lists.
+    var recentListEntries: [RecentListEntry] {
+        let ids = RecentListsStorage.decode(recentListIDsRaw)
+        guard !ids.isEmpty else { return [] }
+
+        var blueskyByID: [String: BlueskyList] = [:]
+        for list in viewModel.listsByKind.values.flatMap(\.self) {
+            blueskyByID[list.id] = list
+        }
+        var internalByID: [String: InternalList] = [:]
+        for list in internalListStore.lists {
+            internalByID["internal:\(list.id.uuidString)"] = list
+        }
+
+        return ids.compactMap { id in
+            if let list = blueskyByID[id] {
+                return RecentListEntry(id: id, target: .bluesky(list))
+            }
+            if let list = internalByID[id] {
+                return RecentListEntry(id: id, target: .internalList(list))
+            }
+            return nil
+        }
+    }
 }

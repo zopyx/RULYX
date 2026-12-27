@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Lists all chat conversations for the active account with search,
-/// swipe-to-mute/delete, batch edit (mute/unmute/delete), and navigation
-/// to conversation detail or the new-conversation sheet.
+/// local pin/archive, mark read/unread, swipe-to-mute/delete, batch edit
+/// (mute/unmute/delete), and navigation to conversation detail or the
+/// new-conversation sheet.
 struct ConversationListView: View {
     @EnvironmentObject var chatStore: ChatStore
     @EnvironmentObject var accountStore: AccountStore
@@ -12,12 +13,26 @@ struct ConversationListView: View {
     @State private var navPath: [ChatConversation] = []
     @State private var editMode: EditMode = .inactive
     @State private var selectedConvos: Set<String> = []
+    /// Whether locally archived conversations are revealed in the list.
+    @State private var showArchived = false
+
+    /// One visually grouped block of conversations in the list.
+    private struct ConversationSection: Identifiable {
+        let id: String
+        let title: String?
+        let conversations: [ChatConversation]
+    }
 
     // MARK: - Computed properties
 
+    /// Whether the user is actively searching.
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// Conversations filtered by the search text.
     /// Searches member names, group name, last message text, and any loaded message history.
-    private var filteredConvos: [ChatConversation] {
+    private var searchedConvos: [ChatConversation] {
         guard !searchText.isEmpty else { return chatStore.conversations }
         let query = searchText.lowercased()
         return chatStore.conversations.filter { convo in
@@ -58,6 +73,59 @@ struct ConversationListView: View {
             }
             return false
         }
+    }
+
+    /// Conversations visible outside the archive: everything not archived locally.
+    private var activeConvos: [ChatConversation] {
+        searchedConvos.filter { !chatStore.isArchived($0.id) }
+    }
+
+    /// Conversations archived locally.
+    private var archivedConvos: [ChatConversation] {
+        searchedConvos.filter { chatStore.isArchived($0.id) }
+    }
+
+    /// Whether a conversation counts as unread, either by the server count or the
+    /// local "mark as unread" flag.
+    private func isUnread(_ convo: ChatConversation) -> Bool {
+        convo.unreadCount > 0 || chatStore.isLocallyUnread(convo.id)
+    }
+
+    /// Sections rendered in the list. While searching the list stays flat; otherwise
+    /// pinned conversations come first, then unread ones, then the rest, and archived
+    /// conversations appear last when revealed.
+    private var sections: [ConversationSection] {
+        if isSearching {
+            let visible = showArchived ? searchedConvos : activeConvos
+            guard !visible.isEmpty else { return [] }
+            return [ConversationSection(id: "results", title: nil, conversations: visible)]
+        }
+
+        var result: [ConversationSection] = []
+        let pinned = activeConvos.filter { chatStore.isPinned($0.id) }
+        let unpinned = activeConvos.filter { !chatStore.isPinned($0.id) }
+        let unread = unpinned.filter { isUnread($0) }
+        let rest = unpinned.filter { !isUnread($0) }
+
+        if !pinned.isEmpty {
+            result.append(ConversationSection(id: "pinned", title: loc("chat.section.pinned"), conversations: pinned))
+        }
+        if !unread.isEmpty {
+            result.append(ConversationSection(id: "unread", title: loc("chat.section.unread"), conversations: unread))
+        }
+        if !rest.isEmpty {
+            result.append(ConversationSection(id: "others", title: nil, conversations: rest))
+        }
+        if showArchived, !archivedConvos.isEmpty {
+            result.append(ConversationSection(id: "archived", title: loc("chat.section.archived"), conversations: archivedConvos))
+        }
+        return result
+    }
+
+    /// Flat list of every conversation currently visible in the list. Used by batch
+    /// actions and select-all so they only touch what the user can see.
+    private var filteredConvos: [ChatConversation] {
+        sections.flatMap(\.conversations)
     }
 
     // MARK: - Body
@@ -124,49 +192,10 @@ struct ConversationListView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding()
+                } else if sections.isEmpty, !isSearching {
+                    archivedEmptyState
                 } else {
-                    List(selection: $selectedConvos) {
-                        ForEach(filteredConvos) { convo in
-                            NavigationLink(value: convo) {
-                                ConversationRowView(conversation: convo, currentAccountDID: chatStore.currentAccountDID)
-                            }
-                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                            .swipeActions(edge: .trailing) {
-                                if convo.muted {
-                                    Button {
-                                        Task { await chatStore.unmute(convoId: convo.id) }
-                                    } label: {
-                                        Label(loc("chat.unmute"), systemImage: "bell")
-                                    }
-                                    .tint(.orange)
-                                } else {
-                                    Button {
-                                        Task { await chatStore.mute(convoId: convo.id) }
-                                    } label: {
-                                        Label(loc("chat.mute"), systemImage: "bell.slash")
-                                    }
-                                    .tint(.orange)
-                                }
-                                Button(role: .destructive) {
-                                    Task { await chatStore.leave(convoId: convo.id) }
-                                } label: {
-                                    Label(loc("chat.delete"), systemImage: "trash")
-                                }
-                            }
-                        }
-
-                        if chatStore.conversations.count >= 50 {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
-                                .task { await chatStore.loadMoreConvos() }
-                        }
-                    }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
-                    .background(Color.rulyxCanvas)
-                    .environment(\.editMode, $editMode)
+                    conversationList
                 }
             }
             .searchable(text: $searchText, prompt: loc("chat.search.placeholder"))
@@ -210,6 +239,18 @@ struct ConversationListView: View {
                                 withAnimation { editMode = .active }
                             }
                             .font(.subheadline)
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if !editMode.isEditing {
+                            Menu {
+                                Toggle(isOn: $showArchived) {
+                                    Label(loc("chat.show_archived"), systemImage: "archivebox")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                            }
+                            .accessibilityLabel(loc("chat.more_actions"))
                         }
                     }
                 }
@@ -292,6 +333,7 @@ struct ConversationListView: View {
                 .environmentObject(chatStore)
             }
             .refreshable {
+                chatStore.expireTimedMutes()
                 await chatStore.loadConvos()
             }
             .task {
@@ -301,6 +343,7 @@ struct ConversationListView: View {
                 await chatStore.rebuildConversations(for: accountStore.activeAccount, appPassword: pw)
             }
             .onAppear {
+                chatStore.expireTimedMutes()
                 openPendingConversationIfNeeded()
                 chatStore.setChatViewVisible(true, token: "conversationList")
             }
@@ -312,6 +355,7 @@ struct ConversationListView: View {
                 selectedConvos = []
                 editMode = .inactive
                 searchText = ""
+                showArchived = false
             }
             .onChange(of: workspaceStore.pendingChatConversation) { _, _ in
                 openPendingConversationIfNeeded()
@@ -320,6 +364,157 @@ struct ConversationListView: View {
                 openPendingConversationIfNeeded()
             }
         }
+    }
+
+    // MARK: - List
+
+    /// Grouped conversation list: pinned, unread, rest, and archived sections.
+    private var conversationList: some View {
+        List(selection: $selectedConvos) {
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.conversations) { convo in
+                        conversationRow(convo)
+                    }
+                } header: {
+                    if let title = section.title {
+                        Text(title)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
+                    }
+                }
+            }
+
+            if chatStore.conversations.count >= 50 {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .task { await chatStore.loadMoreConvos() }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
+        .environment(\.editMode, $editMode)
+    }
+
+    /// Single conversation row with navigation, swipe actions, and a context menu.
+    private func conversationRow(_ convo: ChatConversation) -> some View {
+        NavigationLink(value: convo) {
+            ConversationRowView(
+                conversation: convo,
+                currentAccountDID: chatStore.currentAccountDID,
+                isPinned: chatStore.isPinned(convo.id),
+                isTimedMuted: chatStore.isTimedMuted(convo.id),
+                isLocallyUnread: chatStore.isLocallyUnread(convo.id)
+            )
+        }
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            conversationActions(for: convo)
+        }
+        .contextMenu {
+            conversationActions(for: convo)
+        }
+    }
+
+    /// Pin, archive, read state, mute, and delete actions shared by swipe actions and
+    /// the context menu.
+    @ViewBuilder
+    private func conversationActions(for convo: ChatConversation) -> some View {
+        let pinned = chatStore.isPinned(convo.id)
+        let archived = chatStore.isArchived(convo.id)
+        let muted = chatStore.isEffectivelyMuted(convo.id)
+
+        if isUnread(convo) {
+            Button {
+                markRead(convo)
+            } label: {
+                Label(loc("chat.mark_read"), systemImage: "envelope.open")
+            }
+            .tint(.green)
+        } else {
+            Button {
+                chatStore.markUnread(convoId: convo.id)
+            } label: {
+                Label(loc("chat.mark_unread"), systemImage: "envelope.badge")
+            }
+            .tint(.green)
+        }
+
+        Button {
+            chatStore.setPinned(convoId: convo.id, pinned: !pinned)
+        } label: {
+            Label(loc(pinned ? "chat.unpin" : "chat.pin"), systemImage: pinned ? "pin.slash" : "pin")
+        }
+        .tint(.blue)
+
+        Button {
+            chatStore.setArchived(convoId: convo.id, archived: !archived)
+        } label: {
+            Label(loc(archived ? "chat.unarchive" : "chat.archive"), systemImage: "archivebox")
+        }
+        .tint(.indigo)
+
+        if muted {
+            Button {
+                Task { await chatStore.unmute(convoId: convo.id) }
+            } label: {
+                Label(loc("chat.unmute"), systemImage: "bell")
+            }
+            .tint(.orange)
+        } else {
+            Button {
+                Task { await chatStore.mute(convoId: convo.id) }
+            } label: {
+                Label(loc("chat.mute"), systemImage: "bell.slash")
+            }
+            .tint(.orange)
+        }
+
+        Button(role: .destructive) {
+            Task { await chatStore.leave(convoId: convo.id) }
+        } label: {
+            Label(loc("chat.delete"), systemImage: "trash")
+        }
+    }
+
+    /// Shown when every remaining conversation is archived and the archive is hidden.
+    private var archivedEmptyState: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Image(systemName: "archivebox")
+                .font(.system(size: 38, weight: .medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.secondary)
+            Text(loc: "chat.empty.archived")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            Button {
+                withAnimation { showArchived = true }
+            } label: {
+                Label(loc("chat.show_archived"), systemImage: "archivebox")
+            }
+            .buttonStyle(.bordered)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+    }
+
+    /// Marks a conversation read, passing the last known message ID when available.
+    private func markRead(_ convo: ChatConversation) {
+        Task { await chatStore.markRead(convoId: convo.id, messageId: lastMessageID(of: convo)) }
+    }
+
+    /// Extracts the ID of the newest message in a conversation's last-message preview.
+    private func lastMessageID(of convo: ChatConversation) -> String? {
+        guard case let .some(.message(message)) = convo.lastMessage else { return nil }
+        return message.id
     }
 
     /// Inline, dismissible error strip shown above an existing conversation list instead of
@@ -357,6 +552,9 @@ struct ConversationListView: View {
         guard workspaceStore.selectedTab == .chat else { return }
 
         if let conversation = workspaceStore.pendingChatConversation {
+            if chatStore.isArchived(conversation.id) {
+                showArchived = true
+            }
             navPath = [conversation]
             workspaceStore.pendingChatConversation = nil
             workspaceStore.pendingChatConversationID = nil
@@ -367,6 +565,9 @@ struct ConversationListView: View {
               let conversation = chatStore.conversations.first(where: { $0.id == conversationID })
         else { return }
 
+        if chatStore.isArchived(conversation.id) {
+            showArchived = true
+        }
         navPath = [conversation]
         workspaceStore.pendingChatConversationID = nil
     }
@@ -374,6 +575,9 @@ struct ConversationListView: View {
     struct ConversationRowView: View {
         let conversation: ChatConversation
         let currentAccountDID: String?
+        var isPinned = false
+        var isTimedMuted = false
+        var isLocallyUnread = false
 
         private var partnerMembers: [ChatMemberProfile] {
             guard let did = currentAccountDID else { return conversation.members }
@@ -424,8 +628,20 @@ struct ConversationListView: View {
             return formatRelativeTime(date)
         }
 
+        /// Unread when the server reports unread messages or the conversation was
+        /// marked unread locally.
         private var isUnread: Bool {
-            conversation.unreadCount > 0
+            conversation.unreadCount > 0 || isLocallyUnread
+        }
+
+        /// Whether the conversation should show the muted bell (server mute or timed mute).
+        private var isMuted: Bool {
+            conversation.muted || isTimedMuted
+        }
+
+        /// Local "mark as unread" without a server count still needs a visible marker.
+        private var showsLocalUnreadDot: Bool {
+            isLocallyUnread && conversation.unreadCount == 0
         }
 
         var body: some View {
@@ -433,13 +649,20 @@ struct ConversationListView: View {
                 avatar
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        if isPinned {
+                            Image(systemName: "pin.fill")
+                                .font(.caption2)
+                                .foregroundStyle(Color.skyPrimary)
+                        }
+                        Text(displayName)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
 
                     Text(lastMessagePreview)
-                        .font(.caption)
+                        .font(isUnread ? .caption.weight(.medium) : .caption)
                         .foregroundStyle(isUnread ? Color(.label) : Color(.secondaryLabel))
                         .lineLimit(1)
                 }
@@ -453,13 +676,18 @@ struct ConversationListView: View {
                         .monospacedDigit()
 
                     HStack(spacing: 4) {
-                        if conversation.muted {
+                        if isMuted {
                             Image(systemName: "bell.slash.fill")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                         if conversation.unreadCount > 0 {
                             RulyxCountPill(count: conversation.unreadCount)
+                        } else if showsLocalUnreadDot {
+                            Circle()
+                                .fill(Color.skyPrimary)
+                                .frame(width: 9, height: 9)
+                                .accessibilityLabel(loc("profile.moderation.unread"))
                         }
                     }
                 }

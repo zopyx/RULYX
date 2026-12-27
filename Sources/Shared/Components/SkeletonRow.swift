@@ -4,28 +4,38 @@ import SwiftUI
 
 /// A placeholder row matching the layout of `BlueskyActorRow` — circle + two text lines.
 /// Used as a shimmer/skeleton loading state while data is being fetched.
+///
+/// Purely decorative: hidden from VoiceOver (the surrounding list/panel announces loading)
+/// and scaled with Dynamic Type so the placeholder roughly matches the real row's height.
 struct SkeletonRow: View {
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .subheadline) private var titleBarHeight: CGFloat = 14
+    @ScaledMetric(relativeTo: .caption) private var captionBarHeight: CGFloat = 10
+
     // MARK: - Body
 
     var body: some View {
         HStack(spacing: 12) {
             Circle()
                 .fill(.quaternary)
-                .frame(width: 40, height: 40)
+                .frame(width: avatarSize, height: avatarSize)
 
             VStack(alignment: .leading, spacing: 6) {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(.quaternary)
-                    .frame(width: 160, height: 14)
+                    .frame(height: titleBarHeight)
+                    .frame(maxWidth: 160, alignment: .leading)
 
                 RoundedRectangle(cornerRadius: 4)
                     .fill(.quaternary)
-                    .frame(width: 100, height: 10)
+                    .frame(height: captionBarHeight)
+                    .frame(maxWidth: 100, alignment: .leading)
             }
 
             Spacer()
         }
         .padding(.vertical, 8)
+        .accessibilityHidden(true)
     }
 }
 
@@ -33,22 +43,26 @@ struct SkeletonRow: View {
 
 /// A card-shaped skeleton placeholder with circle avatar and two text bars.
 struct SkeletonCard: View {
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 36
+    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 12
+
     // MARK: - Body
 
     var body: some View {
         HStack(spacing: 12) {
             Circle()
                 .fill(.quaternary)
-                .frame(width: 36, height: 36)
+                .frame(width: avatarSize, height: avatarSize)
 
             VStack(alignment: .leading, spacing: 4) {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(.quaternary)
-                    .frame(height: 12)
+                    .frame(height: barHeight)
 
                 RoundedRectangle(cornerRadius: 4)
                     .fill(.quaternary)
-                    .frame(width: 80, height: 12)
+                    .frame(height: barHeight)
+                    .frame(maxWidth: 80, alignment: .leading)
             }
 
             Spacer()
@@ -56,6 +70,7 @@ struct SkeletonCard: View {
         .padding(12)
         .background(Color(.systemGray6))
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityHidden(true)
     }
 }
 
@@ -71,6 +86,7 @@ struct SkeletonGrid: View {
                 SkeletonCard()
             }
         }
+        .accessibilityHidden(true)
     }
 }
 

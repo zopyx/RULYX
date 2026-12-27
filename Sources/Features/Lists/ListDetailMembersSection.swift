@@ -17,10 +17,49 @@ extension ListDetailView {
         @EnvironmentObject var accountStore: AccountStore
         @EnvironmentObject var container: BlueskyServiceContainerWrapper
         @EnvironmentObject var workspaceStore: ModerationWorkspaceStore
+        @EnvironmentObject var internalListStore: InternalListStore
         @EnvironmentObject private var localizationManager: LocalizationManager
         /// At accessibility text sizes the compact one-line row is too cramped; the section falls
         /// back to the taller layout with full badge capsules instead.
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+        // MARK: - Member Filter & Internal-List State
+
+        /// Sort/filter chip applied on top of the search query.
+        enum MemberFilter: String, CaseIterable, Hashable {
+            case newest
+            case following
+            case followsYou
+            case blocked
+
+            var locKey: String {
+                switch self {
+                case .newest: "list.members.filter.newest"
+                case .following: "list.members.filter.following"
+                case .followsYou: "list.members.filter.follows_you"
+                case .blocked: "list.members.filter.blocked"
+                }
+            }
+        }
+
+        @State private var memberFilter: MemberFilter = .newest
+        @State private var memberForInternalList: BlueskyListMember?
+        @State private var isChoosingInternalList = false
+        @State private var addToInternalMessage: String?
+
+        /// Members passing both the search query and the active sort/filter chip.
+        private var displayedMembers: [BlueskyListMember] {
+            switch memberFilter {
+            case .newest:
+                viewModel.filteredMembers
+            case .following:
+                viewModel.filteredMembers.filter { effectiveViewerState(for: $0)?.isFollowing == true }
+            case .followsYou:
+                viewModel.filteredMembers.filter { effectiveViewerState(for: $0)?.followsYou == true }
+            case .blocked:
+                viewModel.filteredMembers.filter { effectiveViewerState(for: $0)?.isBlocking == true }
+            }
+        }
 
         // MARK: - Optimistic Follow State
 
@@ -58,8 +97,29 @@ extension ListDetailView {
         // MARK: - Body
 
         var body: some View {
-            findMembersSection
-            membersSection
+            Group {
+                findMembersSection
+                membersSection
+            }
+            .confirmationDialog(
+                loc("rel.add_to_internal_list"),
+                isPresented: $isChoosingInternalList,
+                titleVisibility: .visible
+            ) {
+                ForEach(internalListStore.lists) { list in
+                    Button {
+                        if let member = memberForInternalList {
+                            addToInternalList(member, list: list)
+                        }
+                        memberForInternalList = nil
+                    } label: {
+                        Label(list.name, systemImage: "list.bullet")
+                    }
+                }
+                Button(loc("actions.cancel"), role: .cancel) {
+                    memberForInternalList = nil
+                }
+            }
         }
 
         @FocusState private var memberFilterFocused: Bool
@@ -83,6 +143,31 @@ extension ListDetailView {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                if let addToInternalMessage {
+                    Label(addToInternalMessage, systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.successGreen)
+                        .accessibilityElement(children: .combine)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(MemberFilter.allCases, id: \.self) { filter in
+                            RulyxFilterChip(
+                                title: loc(filter.locKey),
+                                isActive: memberFilter == filter
+                            ) {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    memberFilter = memberFilter == filter ? .newest : filter
+                                }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(loc("list.members.filter_accessibility"))
             } header: {
                 Text(loc("list.members.find"))
             }
@@ -104,10 +189,10 @@ extension ListDetailView {
                     }
                 } else if viewModel.members.isEmpty {
                     EmptyStatePanel(title: loc("list.members.no_members"), message: loc("list.members.no_members_desc"))
-                } else if viewModel.filteredMembers.isEmpty {
+                } else if displayedMembers.isEmpty {
                     EmptyStatePanel(title: loc("list.members.no_matches"), message: loc("list.members.no_matches_desc"))
                 } else {
-                    ForEach(viewModel.filteredMembers) { member in
+                    ForEach(displayedMembers) { member in
                         NavigationLink {
                             BlueskyProfileView(member: member, list: currentList)
                         } label: {
@@ -139,6 +224,14 @@ extension ListDetailView {
                             }
                         )
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button {
+                                addMemberToInternalList(member)
+                            } label: {
+                                Label { Text(loc("rel.add_to_internal_list")) } icon: { Image(systemName: "text.badge.plus") }
+                            }
+                            .tint(Color.skyPrimary)
+                            .accessibilityHint(loc("list.members.add_to_internal.hint"))
+
                             Button(role: .destructive) {
                                 Task {
                                     await viewModel.remove(
@@ -164,7 +257,7 @@ extension ListDetailView {
                         Button(loc("list.members.load_more_button")) {
                             Task {
                                 await viewModel.loadMoreMembersIfNeeded(
-                                    currentMember: viewModel.filteredMembers.last,
+                                    currentMember: displayedMembers.last,
                                     list: currentList, account: account,
                                     appPassword: appPassword, using: container.liveClient
                                 )
@@ -208,6 +301,45 @@ extension ListDetailView {
                 }
                 memberFollowBadges(member: member)
                     .padding(.leading, 46)
+            }
+        }
+
+        // MARK: - Add to Internal List
+
+        /// Adds the member to the only internal list directly, or asks which list to use when
+        /// several exist.
+        private func addMemberToInternalList(_ member: BlueskyListMember) {
+            let lists = internalListStore.lists
+            if lists.isEmpty {
+                showAddToInternalMessage(loc("list.members.no_internal_lists"))
+                return
+            }
+            if lists.count == 1, let only = lists.first {
+                addToInternalList(member, list: only)
+                return
+            }
+            memberForInternalList = member
+            isChoosingInternalList = true
+        }
+
+        private func addToInternalList(_ member: BlueskyListMember, list: InternalList) {
+            internalListStore.addMember(
+                did: member.actor.did,
+                handle: member.actor.handle,
+                displayName: member.actor.displayName,
+                avatarURL: member.actor.avatarURL?.absoluteString,
+                to: list.id
+            )
+            showAddToInternalMessage(
+                String.localized("list.members.added_to_internal", replacements: ["name": list.name])
+            )
+        }
+
+        private func showAddToInternalMessage(_ message: String) {
+            addToInternalMessage = message
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(3))
+                addToInternalMessage = nil
             }
         }
 

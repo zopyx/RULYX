@@ -36,6 +36,12 @@ struct FeedTimelineView: View {
     @ObservedObject private var reauthenticationState = ReauthenticationPromptState.shared
     @StateObject private var likerActions = PostLikerActionsManager()
     @State private var aiClassifications: [String: [String: Double]] = [:]
+    /// Muted posts revealed via the "Show anyway" affordance, keyed by post URI.
+    @State private var revealedMutedURIs: Set<String> = []
+    /// Whether the scroll position is at (or near) the top of the timeline.
+    @State private var isTimelineAtTop = true
+    /// Guards against re-entrant auto-refresh triggered by `newPostCount` updates.
+    @State private var isAutoRefreshing = false
 
     // MARK: - Body
 
@@ -240,8 +246,17 @@ struct FeedTimelineView: View {
                   let appPassword = accountStore.appPassword(for: account) else { return }
             await likerActions.loadAvailableTargetLists(using: container.liveClient, internalListStore: internalListStore, account: account, appPassword: appPassword)
         }
-        .task(id: viewModel.visibleEntries.count, priority: .utility) {
+        .task(id: viewModel.entries.count, priority: .utility) {
             await classifyVisiblePosts()
+        }
+        .onChange(of: viewModel.newPostCount) { _, newCount in
+            guard newCount > 0, isTimelineAtTop, !isAutoRefreshing else { return }
+            isAutoRefreshing = true
+            Task {
+                await refresh()
+                viewModel.newPostCount = 0
+                isAutoRefreshing = false
+            }
         }
         .onDisappear {
             initialLoadTask?.cancel()
@@ -271,8 +286,11 @@ struct FeedTimelineView: View {
     @AppStorage("timeline.hideReplies") private var hideReplies = false
 
     private var displayedEntries: [RichFeedEntry] {
-        guard hideReplies else { return viewModel.visibleEntries }
-        return viewModel.visibleEntries.filter { $0.reply == nil }
+        // Muted-word posts are kept and rendered dimmed (with a chip + reveal
+        // affordance) instead of disappearing silently.
+        let base = viewModel.entries
+        guard hideReplies else { return base }
+        return base.filter { $0.reply == nil }
     }
 
     // MARK: - List content
@@ -280,17 +298,29 @@ struct FeedTimelineView: View {
     private var listContent: some View {
         ScrollViewReader { proxy in
             List {
+                if !displayedEntries.isEmpty {
+                    Color.clear
+                        .frame(height: 0)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .background(
+                            GeometryReader { geometry in
+                                Color.clear.preference(
+                                    key: TimelineTopOffsetKey.self,
+                                    value: geometry.frame(in: .named("timelineList")).minY
+                                )
+                            }
+                        )
+                }
                 ForEach(displayedEntries, id: \.post.uri) { entry in
-                    postRowView(for: entry)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 14)
-                        .rulyxCard()
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    timelineRow(for: entry)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                         .id(entry.post.uri)
                 }
-                if displayedEntries.isEmpty, !viewModel.visibleEntries.isEmpty {
+                if displayedEntries.isEmpty, !viewModel.entries.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "arrowshape.turn.up.left")
                             .font(.title3)
@@ -366,6 +396,15 @@ struct FeedTimelineView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Color.rulyxCanvas)
+            .coordinateSpace(name: "timelineList")
+            .onPreferenceChange(TimelineTopOffsetKey.self) { offset in
+                // Sentinel row is offscreen (or the list is scrolled down) when
+                // the reported offset drops well below the top edge.
+                let atTop = offset > -60
+                if atTop != isTimelineAtTop {
+                    isTimelineAtTop = atTop
+                }
+            }
             .refreshable {
                 await refresh()
             }
@@ -374,7 +413,7 @@ struct FeedTimelineView: View {
                     .onChanged { _ in viewModel.userDidInteract() }
             )
             .overlay(alignment: .top) {
-                if viewModel.newPostCount > 0 {
+                if viewModel.newPostCount > 0, !isAutoRefreshing {
                     newPostsBanner {
                         withAnimation(.snappy(duration: 0.35)) {
                             proxy.scrollTo(displayedEntries.first?.post.uri, anchor: .top)
@@ -383,6 +422,62 @@ struct FeedTimelineView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Timeline row
+
+    /// Renders a timeline row as a denser card. Posts matching a muted word are
+    /// dimmed with a "Muted: <word>" chip and a "Show anyway" toggle instead of
+    /// being dropped from the timeline.
+    @ViewBuilder
+    private func timelineRow(for entry: RichFeedEntry) -> some View {
+        let word = mutedWord(for: entry)
+        let isRevealed = revealedMutedURIs.contains(entry.post.uri)
+        let isDimmed = word != nil && !isRevealed
+        VStack(alignment: .leading, spacing: 4) {
+            if let word {
+                mutedChip(word: word, uri: entry.post.uri, isRevealed: isRevealed)
+            }
+            postRowView(for: entry)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .rulyxCard()
+                .opacity(isDimmed ? 0.4 : 1)
+                .saturation(isDimmed ? 0.45 : 1)
+                .animation(.easeInOut(duration: 0.2), value: isDimmed)
+        }
+    }
+
+    /// Small capsule chip above a muted post with a reveal/hide affordance.
+    private func mutedChip(word: String, uri: String, isRevealed: Bool) -> some View {
+        HStack(spacing: 8) {
+            RulyxPill(
+                text: loc("timeline.muted_chip").replacingOccurrences(of: "{word}", with: word),
+                tone: .orange,
+                systemImage: "speaker.slash.fill"
+            )
+            Spacer(minLength: 8)
+            Button {
+                withAnimation(.snappy(duration: 0.22)) {
+                    if isRevealed {
+                        revealedMutedURIs.remove(uri)
+                    } else {
+                        revealedMutedURIs.insert(uri)
+                    }
+                }
+            } label: {
+                Text(isRevealed ? loc("timeline.muted_hide") : loc("timeline.muted_show_anyway"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .glassBackground(in: Capsule(), opaqueFallback: Color(.secondarySystemBackground))
+                    .overlay(Capsule().strokeBorder(Color.skyPrimary.opacity(0.22), lineWidth: 0.5))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 4)
     }
 
     /// Floating feed chip pinned above the list: shows the active feed and opens the picker.
@@ -491,6 +586,7 @@ struct FeedTimelineView: View {
             availableLikerTargetLists: likerActions.availableTargetLists
         )
 
+        let wordToMute = muteWord(from: entry)
         let context = TimelinePostRowContext(
             onCopyText: entry.post.safeRecord.text != nil ? { UIPasteboard.general.string = entry.post.safeRecord.text } : nil,
             onShare: { postToShare = entry },
@@ -498,8 +594,8 @@ struct FeedTimelineView: View {
             onBlockUser: entry.post.author?.handle != nil ? { Task { await blockUser(handle: entry.post.author!.handle!, did: entry.post.author?.did) } } : nil,
             onReportPost: isOwnPost(entry) ? nil : { likerActions.postToReport = entry },
             onTranslate: entry.post.safeRecord.text != nil ? { translateText(entry.post.safeRecord.text ?? "") } : nil,
-            onMuteWord: muteWord(from: entry) != nil ? { viewModel.mutedWords.add(muteWord(from: entry)!) } : nil,
-            muteWordLabel: muteWord(from: entry),
+            onMuteWord: wordToMute.map { word in { addMutedWord(word) } },
+            muteWordLabel: wordToMute,
             onToggleInlineThread: {
                 guard let account = accountStore.activeAccount,
                       let appPassword = accountStore.appPassword(for: account) else { return }
@@ -729,6 +825,25 @@ struct FeedTimelineView: View {
         return words.first
     }
 
+    /// Returns the muted word matched by the entry's text, preferring the shared
+    /// environment store so changes in Muted Words update the timeline live.
+    private func mutedWord(for entry: RichFeedEntry) -> String? {
+        let text = (entry.post.safeRecord.text ?? "").lowercased()
+        if !text.isEmpty,
+           let match = mutedWordsStore.words.first(where: { !$0.isEmpty && text.contains($0.lowercased()) })
+        {
+            return match
+        }
+        return viewModel.mutedWord(for: entry)
+    }
+
+    /// Adds a muted word to both the view model's store (drives `visibleEntries`)
+    /// and the shared environment store (drives the dimmed-row display).
+    private func addMutedWord(_ word: String) {
+        viewModel.mutedWords.add(word)
+        mutedWordsStore.add(word)
+    }
+
     private func translateText(_ text: String) {
         guard let encoded = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let url = URL(string: "https://translate.google.com/?text=\(encoded)") else { return }
@@ -816,6 +931,18 @@ private struct ShareSheet: UIViewControllerRepresentable {
     FeedTimelineView(viewModel: FeedTimelineViewModel(), navigationPath: .constant(NavigationPath()))
         .environmentObject(AccountStore(preview: true))
         .environmentObject(PreviewBlueskyClient())
+}
+
+// MARK: - TimelineTopOffsetKey
+
+/// Tracks the vertical offset of a zero-height sentinel at the top of the
+/// timeline list so the view knows whether the user is at the top.
+private struct TimelineTopOffsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = -10000
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
 }
 
 // MARK: - ShimmerSweepModifier

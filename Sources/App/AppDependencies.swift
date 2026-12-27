@@ -73,6 +73,13 @@ final class AppDependencies: ObservableObject {
             } else {
                 UserDefaults.standard.set(true, forKey: "hasSeenOnboarding")
             }
+            // Skip the post-onboarding UX explainer in UI tests unless explicitly requested,
+            // so tab identifiers stay visible in existing test flows.
+            if CommandLine.arguments.contains("-UITestFreshUXOnboarding") {
+                UserDefaults.standard.removeObject(forKey: "hasSeenUXOnboarding")
+            } else {
+                UserDefaults.standard.set(true, forKey: "hasSeenUXOnboarding")
+            }
             UserDefaults.standard.set("en", forKey: "selectedLanguage")
 
             // -showBetaFeatures enables beta feature flags for testing.

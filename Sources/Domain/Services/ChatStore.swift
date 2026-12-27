@@ -18,6 +18,16 @@ final class ChatStore: ObservableObject {
         let did: String?
     }
 
+    /// Local-only per-account conversation flags persisted in `UserDefaults`.
+    /// Pins, archives, local "mark as unread" marks and timed mutes have no server-side
+    /// counterpart, so they live on-device and are scoped per account DID.
+    private struct LocalConversationPreferences: Codable {
+        var pinnedConvoIDs: Set<String> = []
+        var archivedConvoIDs: Set<String> = []
+        var locallyUnreadConvoIDs: Set<String> = []
+        var muteUntilByConvoID: [String: Date] = [:]
+    }
+
     /// All conversations, sorted by `lastMessageAt` descending.
     @Published private(set) var conversations: [ChatConversation] = []
     /// Messages keyed by conversation ID. Newest messages are at the end of each array.
@@ -38,9 +48,20 @@ final class ChatStore: ObservableObject {
     @Published var messageError: Error?
     /// Short user-visible status shown while switching chat accounts.
     @Published var statusMessage: String?
+    /// Conversations the user pinned locally, scoped to the active account.
+    @Published private(set) var pinnedConvoIDs: Set<String> = []
+    /// Conversations the user archived locally, scoped to the active account.
+    @Published private(set) var archivedConvoIDs: Set<String> = []
+    /// Conversations marked unread locally, scoped to the active account.
+    @Published private(set) var locallyUnreadConvoIDs: Set<String> = []
+    /// Local mute expiry keyed by conversation ID. The chat API only knows an indefinite
+    /// mute, so finite mute durations are tracked on-device and cleaned up when they lapse.
+    @Published private(set) var muteUntilByConvoID: [String: Date] = [:]
 
     /// The underlying chat service (network layer).
     private let chatService: ChatServicing
+    /// UserDefaults used to persist local conversation flags.
+    private let defaults: UserDefaults
     /// Cursor for paginating the conversation list.
     private var convosCursor: String?
     /// Cursor for the chat event log (polling).
@@ -80,8 +101,9 @@ final class ChatStore: ObservableObject {
 
     // MARK: - Init
 
-    init(chatService: ChatServicing) {
+    init(chatService: ChatServicing, defaults: UserDefaults = .standard) {
         self.chatService = chatService
+        self.defaults = defaults
     }
 
     // MARK: - Account
@@ -100,8 +122,10 @@ final class ChatStore: ObservableObject {
             activeContext = account.map { ChatAccountContext(generation: UUID(), accountID: $0.id, did: $0.did) }
             stopPolling()
             resetConversationState(isLoading: account != nil)
+            loadLocalPreferences()
         } else if activeContext == nil, let account {
             activeContext = ChatAccountContext(generation: UUID(), accountID: account.id, did: account.did)
+            loadLocalPreferences()
         }
     }
 
@@ -123,6 +147,7 @@ final class ChatStore: ObservableObject {
         }
 
         resetConversationState(isLoading: account != nil)
+        loadLocalPreferences()
 
         var promptToken: UUID?
 
@@ -242,6 +267,7 @@ final class ChatStore: ObservableObject {
                 }
                 try? await chatService.updateRead(convoId: convoId, messageId: lastId, account: account, appPassword: activeAppPassword)
             }
+            clearLocalUnread(convoId: convoId)
         } catch {
             guard isCurrentContext(context) else { return }
             AppLogger.persistence.error("Failed to load messages for \(convoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
@@ -368,6 +394,7 @@ final class ChatStore: ObservableObject {
         guard let account = activeAccount, let context = activeContext else { return }
         try? await chatService.updateRead(convoId: convoId, messageId: messageId, account: account, appPassword: activeAppPassword)
         guard isCurrentContext(context) else { return }
+        clearLocalUnread(convoId: convoId)
         if let idx = conversations.firstIndex(where: { $0.id == convoId }) {
             var updated = conversations[idx]
             updated = ChatConversation(
@@ -407,9 +434,12 @@ final class ChatStore: ObservableObject {
         }
     }
 
-    /// Unmutes a conversation locally and on the server.
+    /// Unmutes a conversation locally and on the server, clearing any timed mute.
     func unmute(convoId: String) async {
         guard let account = activeAccount, let context = activeContext else { return }
+        if muteUntilByConvoID.removeValue(forKey: convoId) != nil {
+            persistLocalPreferences()
+        }
         try? await chatService.unmuteConvo(convoId: convoId, account: account, appPassword: activeAppPassword)
         guard isCurrentContext(context) else { return }
         if let idx = conversations.firstIndex(where: { $0.id == convoId }) {
@@ -436,6 +466,95 @@ final class ChatStore: ObservableObject {
         guard isCurrentContext(context) else { return }
         conversations.removeAll { $0.id == convoId }
         messages.removeValue(forKey: convoId)
+        clearLocalFlags(convoId: convoId)
+    }
+
+    // MARK: - Local Conversation Flags
+
+    /// Whether the conversation is pinned locally.
+    func isPinned(_ convoId: String) -> Bool {
+        pinnedConvoIDs.contains(convoId)
+    }
+
+    /// Whether the conversation is archived locally.
+    func isArchived(_ convoId: String) -> Bool {
+        archivedConvoIDs.contains(convoId)
+    }
+
+    /// Whether the conversation was marked unread locally.
+    func isLocallyUnread(_ convoId: String) -> Bool {
+        locallyUnreadConvoIDs.contains(convoId)
+    }
+
+    /// Whether the conversation is locally muted for a finite duration that has not lapsed yet.
+    func isTimedMuted(_ convoId: String) -> Bool {
+        guard let until = muteUntilByConvoID[convoId] else { return false }
+        return until > Date()
+    }
+
+    /// The expiry of an active local timed mute, if any.
+    func muteExpiry(convoId: String) -> Date? {
+        guard let until = muteUntilByConvoID[convoId], until > Date() else { return nil }
+        return until
+    }
+
+    /// Whether the conversation should be treated as muted: either muted on the server or
+    /// muted locally for a finite duration.
+    func isEffectivelyMuted(_ convoId: String) -> Bool {
+        let serverMuted = conversations.first(where: { $0.id == convoId })?.muted ?? false
+        return serverMuted || isTimedMuted(convoId)
+    }
+
+    /// Pins or unpins a conversation locally.
+    func setPinned(convoId: String, pinned: Bool) {
+        if pinned {
+            pinnedConvoIDs.insert(convoId)
+        } else {
+            pinnedConvoIDs.remove(convoId)
+        }
+        persistLocalPreferences()
+    }
+
+    /// Archives or unarchives a conversation locally. Archiving drops a pending pin.
+    func setArchived(convoId: String, archived: Bool) {
+        if archived {
+            archivedConvoIDs.insert(convoId)
+            pinnedConvoIDs.remove(convoId)
+        } else {
+            archivedConvoIDs.remove(convoId)
+        }
+        persistLocalPreferences()
+    }
+
+    /// Marks a conversation unread locally. The server unread count is untouched.
+    func markUnread(convoId: String) {
+        locallyUnreadConvoIDs.insert(convoId)
+        persistLocalPreferences()
+    }
+
+    /// Clears the local "mark as unread" flag.
+    func clearLocalUnread(convoId: String) {
+        guard locallyUnreadConvoIDs.remove(convoId) != nil else { return }
+        persistLocalPreferences()
+    }
+
+    /// Locally mutes a conversation until `date`. The chat API only supports an indefinite
+    /// mute, so finite durations are stored on-device and expire on their own.
+    func mute(convoId: String, until date: Date) {
+        muteUntilByConvoID[convoId] = date
+        persistLocalPreferences()
+    }
+
+    /// Removes timed mutes whose expiry has passed. Returns `true` when state changed.
+    @discardableResult
+    func expireTimedMutes(now: Date = .now) -> Bool {
+        let expired = muteUntilByConvoID.filter { $0.value <= now }.map(\.key)
+        guard !expired.isEmpty else { return false }
+        for convoId in expired {
+            muteUntilByConvoID.removeValue(forKey: convoId)
+        }
+        persistLocalPreferences()
+        return true
     }
 
     /// Removes a single message from the local cache by its ID. Used for retry of failed messages.
@@ -547,6 +666,7 @@ final class ChatStore: ObservableObject {
     /// reload only when structural changes (convo added/removed) are detected.
     private func processLog() async {
         guard let account = activeAccount, let context = activeContext else { return }
+        expireTimedMutes()
         do {
             let (events, newCursor) = try await chatService.getLog(cursor: logCursor, account: account, appPassword: activeAppPassword)
             guard isCurrentContext(context) else { return }
@@ -645,6 +765,9 @@ final class ChatStore: ObservableObject {
                 }
 
             case let .updateMuted(convoId, muted):
+                if muteUntilByConvoID.removeValue(forKey: convoId) != nil {
+                    persistLocalPreferences()
+                }
                 if let idx = conversations.firstIndex(where: { $0.id == convoId }) {
                     let existing = conversations[idx]
                     conversations[idx] = ChatConversation(
@@ -700,6 +823,56 @@ final class ChatStore: ObservableObject {
         case let .message(m): m.id
         case let .deleted(d): d.id
         case let .system(s): s.id
+        }
+    }
+
+    // MARK: - Local Preference Persistence
+
+    /// UserDefaults key for the active account's local conversation flags.
+    private var localPreferencesKey: String? {
+        currentAccountDID.map { "chat.localPreferences.\($0)" }
+    }
+
+    /// Loads local conversation flags for the active account and prunes expired timed mutes.
+    private func loadLocalPreferences() {
+        guard let key = localPreferencesKey,
+              let data = defaults.data(forKey: key),
+              let decoded = try? JSONDecoder().decode(LocalConversationPreferences.self, from: data)
+        else {
+            pinnedConvoIDs = []
+            archivedConvoIDs = []
+            locallyUnreadConvoIDs = []
+            muteUntilByConvoID = [:]
+            return
+        }
+        pinnedConvoIDs = decoded.pinnedConvoIDs
+        archivedConvoIDs = decoded.archivedConvoIDs
+        locallyUnreadConvoIDs = decoded.locallyUnreadConvoIDs
+        muteUntilByConvoID = decoded.muteUntilByConvoID
+        expireTimedMutes()
+    }
+
+    /// Persists local conversation flags for the active account.
+    private func persistLocalPreferences() {
+        guard let key = localPreferencesKey else { return }
+        let preferences = LocalConversationPreferences(
+            pinnedConvoIDs: pinnedConvoIDs,
+            archivedConvoIDs: archivedConvoIDs,
+            locallyUnreadConvoIDs: locallyUnreadConvoIDs,
+            muteUntilByConvoID: muteUntilByConvoID
+        )
+        guard let data = try? JSONEncoder().encode(preferences) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    /// Drops every local flag for a conversation that left the account.
+    private func clearLocalFlags(convoId: String) {
+        var changed = pinnedConvoIDs.remove(convoId) != nil
+        changed = archivedConvoIDs.remove(convoId) != nil || changed
+        changed = locallyUnreadConvoIDs.remove(convoId) != nil || changed
+        changed = muteUntilByConvoID.removeValue(forKey: convoId) != nil || changed
+        if changed {
+            persistLocalPreferences()
         }
     }
 
@@ -874,7 +1047,7 @@ final class ChatStore: ObservableObject {
         updatedConversations.sort { $0.lastMessageAt > $1.lastMessageAt }
         conversations = updatedConversations
 
-        if shouldIncrementUnread, !existing.muted {
+        if shouldIncrementUnread, !existing.muted, !isTimedMuted(convoId) {
             postLocalNotification(for: message, in: existing)
         }
     }

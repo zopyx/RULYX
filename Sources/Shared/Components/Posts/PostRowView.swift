@@ -9,13 +9,43 @@ struct PostRowView: View {
     let style: PostDisplayStyle
     let callbacks: PostRowCallbacks
     var avatarSize: CGFloat
+    /// Tighter header/action spacing used by timeline rows. Defaults to `false`
+    /// so thread, search and management screens keep their original rhythm.
+    var dense: Bool
     @Environment(\.colorScheme) private var colorScheme
 
-    init(entry: RichFeedEntry, style: PostDisplayStyle = .full, callbacks: PostRowCallbacks = PostRowCallbacks(), avatarSize: CGFloat? = nil) {
+    init(
+        entry: RichFeedEntry,
+        style: PostDisplayStyle = .full,
+        callbacks: PostRowCallbacks = PostRowCallbacks(),
+        avatarSize: CGFloat? = nil,
+        dense: Bool = false
+    ) {
         self.entry = entry
         self.style = style
         self.callbacks = callbacks
         self.avatarSize = avatarSize ?? style.defaultAvatarSize
+        self.dense = dense
+    }
+
+    /// Outer row spacing between avatar and content column.
+    private var rowSpacing: CGFloat {
+        dense ? 6 : 8
+    }
+
+    /// Vertical spacing between content lines (header → text → embed → actions).
+    private var columnSpacing: CGFloat {
+        dense ? 2 : 4
+    }
+
+    /// Vertical padding around embeds.
+    private var embedVerticalPadding: CGFloat {
+        dense ? 2 : 4
+    }
+
+    /// Spacing between the action bar buttons.
+    private var actionBarSpacing: CGFloat {
+        dense ? 16 : 24
     }
 
     private var post: RichPost {
@@ -39,12 +69,12 @@ struct PostRowView: View {
     /// Twitter/X-style layout: avatar on the left, content column on the right.
     /// The space below the avatar stays empty.
     private var standardContent: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: rowSpacing) {
             // Left column: avatar only
             avatarButton
 
             // Right column: display name, handle, time, and post content
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: columnSpacing) {
                 // Row 1: display name, handle, relative time
                 authorNameRow
 
@@ -70,7 +100,7 @@ struct PostRowView: View {
                         onTapImage: callbacks.onTapImage,
                         onPlayVideo: callbacks.onPlayVideo
                     )
-                    .padding(.vertical, 4)
+                    .padding(.vertical, embedVerticalPadding)
                 }
 
                 if style == .full || style == .compact || style == .threadReply {
@@ -80,7 +110,8 @@ struct PostRowView: View {
                         likeCount: post.likeCount,
                         isLiked: callbacks.isLiked,
                         isReposted: callbacks.isReposted,
-                        callbacks: callbacks
+                        callbacks: callbacks,
+                        spacing: actionBarSpacing
                     )
                 }
             }

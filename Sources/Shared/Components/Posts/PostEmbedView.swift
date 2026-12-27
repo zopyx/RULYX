@@ -8,6 +8,8 @@ struct PostEmbedView: View {
     var onPlayVideo: (() -> Void)?
     /// Leading padding applied to all embed content so it aligns with the post text.
     var contentLeadingPadding: CGFloat = 0
+    /// Unified corner radius for all post media (images, GIFs, video, link cards).
+    static let mediaCornerRadius: CGFloat = 14
     @State private var altTextToShow: String?
     /// Aspect ratio (width / height) of the loaded single image, reported by `ThumbnailImageView`.
     @State private var singleImageRatio: CGFloat?
@@ -100,24 +102,24 @@ struct PostEmbedView: View {
                 .frame(maxWidth: .infinity)
                 .background(Color.skyPrimary.opacity(0.08))
                 .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
 
             LinearGradient(
                 colors: [.clear, .black.opacity(0.55)],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
             .allowsHitTesting(false)
 
             gifBadgeRow(external: external)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: Self.mediaCornerRadius)
                 .stroke(Color.skyPrimary.opacity(0.12), lineWidth: 1)
         }
         // Pin the button's tappable region to the visible card frame.
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
     }
 
     /// GIF badge plus the embed title, overlaid on the bottom of a GIF card.
@@ -149,28 +151,28 @@ struct PostEmbedView: View {
     private func tenorEmbedCard(previewURL: URL, external: RichEmbedExternal) -> some View {
         ZStack(alignment: .bottomLeading) {
             ThumbnailImageView(url: previewURL, maxPixelSize: 600) {
-                RoundedRectangle(cornerRadius: 12).fill(Color.skyPrimary.opacity(0.08))
+                RoundedRectangle(cornerRadius: Self.mediaCornerRadius).fill(Color.skyPrimary.opacity(0.08))
             }
             .scaledToFill()
             .frame(height: 220)
             .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
 
             LinearGradient(
                 colors: [.clear, .black.opacity(0.55)],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
 
             gifBadgeRow(external: external)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: Self.mediaCornerRadius)
                 .stroke(Color.skyPrimary.opacity(0.12), lineWidth: 1)
         }
         // Pin the button's tappable region to the visible card frame.
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
     }
 
     // MARK: - Image Grid
@@ -219,10 +221,10 @@ struct PostEmbedView: View {
         .frame(height: singleImageDisplayHeight)
         .frame(maxHeight: 300)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
         // Pin the button's tappable region to the visible (clipped) frame —
         // resizable images can otherwise inflate hit-testing over the action bar.
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
         .background(
             GeometryReader { geo in
                 Color.clear
@@ -243,10 +245,10 @@ struct PostEmbedView: View {
         .aspectRatio(contentMode: .fill)
         .frame(height: 130)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
         // Pin the button's tappable region to the visible (clipped) frame —
         // resizable images can otherwise inflate hit-testing over the action bar.
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
         .overlay(alignment: .topLeading) {
             altTextOverlay(item: item)
         }
@@ -277,11 +279,11 @@ struct PostEmbedView: View {
         HStack(spacing: 12) {
             if let thumb = external.thumb, let url = URL(string: thumb) {
                 ThumbnailImageView(url: url, maxPixelSize: 512) {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.skyPrimary.opacity(0.08))
+                    RoundedRectangle(cornerRadius: Self.mediaCornerRadius).fill(Color.skyPrimary.opacity(0.08))
                 }
                 .scaledToFill()
                 .frame(width: 96, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -307,13 +309,13 @@ struct PostEmbedView: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(Color.skyPrimary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.skyPrimary.opacity(0.05), in: RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: Self.mediaCornerRadius)
                 .stroke(Color.skyPrimary.opacity(0.12), lineWidth: 1)
         }
         // Pin the button's tappable region to the visible card frame.
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
     }
 
     // MARK: - Video Embed
@@ -346,8 +348,8 @@ struct PostEmbedView: View {
         }
         .frame(height: 200)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
         // Pin the button's tappable region to the visible (clipped) frame.
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(RoundedRectangle(cornerRadius: Self.mediaCornerRadius))
     }
 }

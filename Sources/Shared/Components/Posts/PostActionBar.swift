@@ -12,6 +12,8 @@ struct PostActionBar: View {
     var isLiked: Bool
     var isReposted: Bool
     let callbacks: PostRowCallbacks
+    /// Horizontal spacing between action buttons. Timeline rows use a tighter value.
+    var spacing: CGFloat = 24
 
     /// Per-second clock driving the "Immediate edit" run-down in the gear menu.
     /// Only rows whose five-minute edit window is still open tick, and only
@@ -41,7 +43,7 @@ struct PostActionBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: spacing) {
             if let onReply = callbacks.onReply {
                 actionButton(icon: "bubble.left", count: replyCount, action: onReply)
             }

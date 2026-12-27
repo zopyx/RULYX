@@ -28,11 +28,13 @@ struct GIFPickerView: View {
                     searchBar
                     content
                 } else {
-                    ContentUnavailableView(
-                        loc("gif.missing_key_title"),
+                    EmptyStateActionView(
+                        title: loc("gif.missing_key_title"),
+                        message: loc("gif.missing_key_desc"),
                         systemImage: "key.slash",
-                        description: Text(loc: "gif.missing_key_desc")
+                        tint: .warningOrange
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .pageTitle(loc("gif.title"))
@@ -51,13 +53,16 @@ struct GIFPickerView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             TextField(loc("gif.search_placeholder"), text: $searchText)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityLabel(loc("gif.search_placeholder"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
     }
@@ -67,16 +72,18 @@ struct GIFPickerView: View {
             if let errorMessage, results.isEmpty {
                 errorState(errorMessage)
             } else if results.isEmpty, !isLoading {
-                ContentUnavailableView(
-                    loc("gif.empty_title"),
-                    systemImage: "magnifyingglass",
-                    description: Text(verbatim: query.isEmpty ? loc("gif.search_hint") : loc("gif.no_results_desc"))
+                EmptyStateActionView(
+                    title: loc("gif.empty_title"),
+                    message: query.isEmpty ? loc("gif.search_hint") : loc("gif.no_results_desc"),
+                    systemImage: "magnifyingglass"
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(results) { gif in
                             Button {
+                                AppHaptics.selection()
                                 onSelect(gif)
                                 dismiss()
                             } label: {
@@ -102,17 +109,16 @@ struct GIFPickerView: View {
     }
 
     private func errorState(_ message: String) -> some View {
-        VStack(spacing: 12) {
-            ContentUnavailableView(
-                loc("list.detail.alert_title"),
-                systemImage: "exclamationmark.bubble",
-                description: Text(message)
-            )
-            Button(loc("actions.retry")) {
+        EmptyStateActionView(
+            title: loc("list.detail.alert_title"),
+            message: message,
+            systemImage: "exclamationmark.bubble",
+            tint: .warningOrange,
+            primaryAction: .init(title: loc("actions.retry"), systemImage: "arrow.clockwise") {
                 Task { await load(query: query, debounce: false) }
             }
-            .buttonStyle(.bordered)
-        }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @MainActor
@@ -146,6 +152,8 @@ struct GIFPickerView: View {
 private struct GIFTile: View {
     let gif: GIFResult
 
+    @ScaledMetric(relativeTo: .body) private var tileHeight: CGFloat = 120
+
     var body: some View {
         AsyncImage(url: URL(string: gif.previewURL)) { phase in
             switch phase {
@@ -159,6 +167,7 @@ private struct GIFTile: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.quaternary)
+                    .accessibilityHidden(true)
             case .empty:
                 Rectangle()
                     .fill(.quaternary)
@@ -168,7 +177,7 @@ private struct GIFTile: View {
             }
         }
         .aspectRatio(1, contentMode: .fill)
-        .frame(height: 120)
+        .frame(height: min(tileHeight, 160))
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }

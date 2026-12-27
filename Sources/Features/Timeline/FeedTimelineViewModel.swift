@@ -42,6 +42,17 @@ final class FeedTimelineViewModel: TimelineViewModelProtocol {
         entries.filter { !mutedWords.contains($0.post.safeRecord.text ?? "") }
     }
 
+    /// Returns the first muted word matching the entry's post text, if any.
+    ///
+    /// Timeline views use this to render muted posts dimmed with a chip
+    /// instead of silently dropping them (see `visibleEntries` for the
+    /// filtered list kept for existing consumers).
+    func mutedWord(for entry: RichFeedEntry) -> String? {
+        let text = (entry.post.safeRecord.text ?? "").lowercased()
+        guard !text.isEmpty else { return nil }
+        return mutedWords.words.first { !$0.isEmpty && text.contains($0.lowercased()) }
+    }
+
     // MARK: - Private Properties
 
     /// Cursor for paginating through the timeline.

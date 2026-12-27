@@ -145,10 +145,12 @@ struct ProfileModerationInboxSections: View {
             Section {
                 HStack(spacing: 10) {
                     ProgressView()
+                        .accessibilityHidden(true)
                     Text(loc("profile.moderation.loading"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
             }
         } else if model.hasLoaded {
             standingSection
@@ -163,12 +165,16 @@ struct ProfileModerationInboxSections: View {
                         Text(errorMessage)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button(loc("actions.retry"), action: onRetry)
                             .font(.footnote.weight(.semibold))
                             .buttonStyle(.plain)
                             .foregroundStyle(Color.skyPrimary)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
+                    .accessibilityElement(children: .contain)
                 }
             }
         }
@@ -212,9 +218,12 @@ struct ProfileModerationInboxSections: View {
     private var notificationsSection: some View {
         Section {
             if model.notifications.isEmpty {
-                Text(loc("profile.moderation.notifications.empty"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                EmptyStateActionView(
+                    title: loc("profile.moderation.notifications.empty"),
+                    message: loc("profile.moderation.notifications.empty_desc"),
+                    systemImage: "bell"
+                )
+                .listRowInsets(EdgeInsets())
             } else {
                 ForEach(model.notifications) { notification in
                     notificationRow(notification)
@@ -284,15 +293,16 @@ struct ProfileModerationInboxSections: View {
                     if let date = SharedDateFormatters.parseISO8601(notification.createdAt) {
                         Text(date.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     if let subject = notification.target.subject {
                         Text("·")
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                         Text(subjectTitle(subject))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .lineLimit(2)
                     }
                 }
             }
@@ -359,9 +369,15 @@ struct ProfileModerationInboxSections: View {
     private var reportsSection: some View {
         Section {
             if model.reports.isEmpty {
-                Text(loc("profile.moderation.reports.empty"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                EmptyStateActionView(
+                    title: loc("profile.moderation.reports.empty"),
+                    message: loc("profile.moderation.reports.empty_desc"),
+                    systemImage: "flag",
+                    secondaryAction: .init(title: loc("actions.refresh"), systemImage: "arrow.clockwise") {
+                        onRetry()
+                    }
+                )
+                .listRowInsets(EdgeInsets())
             } else {
                 ForEach(model.reports) { report in
                     NavigationLink {
@@ -427,7 +443,7 @@ struct ProfileModerationInboxSections: View {
                     Text(subjectTitle(report.subject))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 RulyxPill(text: statusTitle(report.status), tone: statusTone(report.status))
@@ -445,14 +461,16 @@ struct ProfileModerationInboxSections: View {
                     .foregroundStyle(.secondary)
                 Text("·")
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
                 if let date = SharedDateFormatters.parseISO8601(report.updatedAt) {
                     Text(relativeTimeString(from: date))
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
                 if let scope = report.scope, !scope.isEmpty {
                     Text("·")
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                     Text(scopeTitle(scope))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -460,6 +478,7 @@ struct ProfileModerationInboxSections: View {
                 if let action = report.lastActionTaken, !action.isEmpty {
                     Text("·")
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                     Text("\(loc("profile.moderation.outcome")): \(action)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -481,9 +500,15 @@ struct ProfileModerationInboxSections: View {
     private var actionsSection: some View {
         Section {
             if model.actionedSubjects.isEmpty {
-                Text(loc("profile.moderation.actions.empty"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                EmptyStateActionView(
+                    title: loc("profile.moderation.actions.empty"),
+                    message: loc("profile.moderation.actions.empty_desc"),
+                    systemImage: "shield.lefthalf.filled",
+                    secondaryAction: .init(title: loc("actions.refresh"), systemImage: "arrow.clockwise") {
+                        onRetry()
+                    }
+                )
+                .listRowInsets(EdgeInsets())
             } else {
                 ForEach(model.actionedSubjects) { item in
                     if let identifier = subjectIdentifier(item.subject) {
@@ -554,7 +579,7 @@ struct ProfileModerationInboxSections: View {
                     Text(subjectTitle(item.subject))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 if let labels = item.enforcement.labels, !labels.isEmpty {
@@ -575,11 +600,12 @@ struct ProfileModerationInboxSections: View {
                     if let date = SharedDateFormatters.parseISO8601(action.createdAt) {
                         Text(relativeTimeString(from: date))
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     if let expiresAt = action.expiresAt, let date = SharedDateFormatters.parseISO8601(expiresAt) {
                         Text("·")
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                         Text(date.formatted(date: .abbreviated, time: .omitted))
                             .font(.caption2)
                             .foregroundStyle(.secondary)

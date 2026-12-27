@@ -70,6 +70,81 @@ struct InternalListRowView: View {
     }
 }
 
+// MARK: - RulyxFilterChip
+
+/// Capsule filter chip shared by the relationship screens and the list-member section:
+/// brand-blue gradient wash plus rim when active, quiet tertiary fill otherwise.
+struct RulyxFilterChip: View {
+    let title: String
+    let isActive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(isActive ? .semibold : .medium))
+                .foregroundStyle(isActive ? Color.white : Color.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background {
+                    if isActive {
+                        Capsule(style: .continuous).fill(
+                            LinearGradient(
+                                colors: [Color.skyPrimary, Color.skyAccent],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    } else {
+                        Capsule(style: .continuous).fill(Color(.tertiarySystemFill))
+                    }
+                }
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.08), lineWidth: 0.5)
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+}
+
+// MARK: - RecentListsStorage
+
+/// Persists the most recently opened list IDs (newest first, capped at `maxCount`) in
+/// `UserDefaults` so the main view can offer a compact "Recent lists" section.
+/// Stored as a JSON array string so `@AppStorage` can observe the same key.
+enum RecentListsStorage {
+    static let key = "recentListIDs"
+    static let maxCount = 5
+
+    static func decode(_ raw: String) -> [String] {
+        guard let data = raw.data(using: .utf8),
+              let ids = try? JSONDecoder().decode([String].self, from: data)
+        else { return [] }
+        return ids
+    }
+
+    static func encode(_ ids: [String]) -> String {
+        guard let data = try? JSONEncoder().encode(ids),
+              let raw = String(data: data, encoding: .utf8)
+        else { return "" }
+        return raw
+    }
+
+    static func record(_ id: String, in defaults: UserDefaults = .standard) {
+        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var ids = decode(defaults.string(forKey: key) ?? "").filter { $0 != trimmed }
+        ids.insert(trimmed, at: 0)
+        if ids.count > maxCount {
+            ids = Array(ids.prefix(maxCount))
+        }
+        defaults.set(encode(ids), forKey: key)
+    }
+}
+
 #Preview {
     List {
         ListRowView(
