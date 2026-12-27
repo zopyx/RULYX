@@ -24,7 +24,8 @@ struct InternalListDetailView: View {
 
     /// Filters members by search text against handle or display name.
     private var filteredMembers: [InternalListMember] {
-        let members = internalListStore.lists.first(where: { $0.id == list.id })?.members ?? list.members
+        let members = (internalListStore.lists.first(where: { $0.id == list.id })?.members ?? list.members)
+            .sorted { $0.addedAt > $1.addedAt }
         guard !searchText.isEmpty else { return members }
         return members.filter {
             $0.handle.localizedCaseInsensitiveContains(searchText) ||

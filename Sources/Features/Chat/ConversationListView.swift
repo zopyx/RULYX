@@ -70,7 +70,10 @@ struct ConversationListView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let chatError = chatStore.error, chatStore.conversations.isEmpty {
                     VStack(spacing: 12) {
-                        RulyxIconTile(systemImage: "exclamationmark.triangle.fill", tint: .warningOrange, size: 56)
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 38, weight: .medium))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(Color.warningOrange)
                         Text(loc: "chat.error.title")
                             .font(.headline)
                         Text(chatError.localizedDescription)
@@ -93,15 +96,30 @@ struct ConversationListView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding()
                 } else if chatStore.conversations.isEmpty {
-                    VStack(spacing: 12) {
+                    VStack(spacing: 14) {
                         Spacer()
-                        RulyxIconTile(systemImage: "bubble.left.and.bubble.right", tint: .skyPrimary, size: 56)
-                        Text(loc("chat.empty.title"))
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.system(size: 40, weight: .medium))
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(Color.skyPrimary)
+                        Text(loc: "chat.empty.title")
                             .font(.headline)
-                        Text(loc("chat.empty.desc"))
+                        Text(loc: "chat.empty.desc")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                        Button {
+                            showNewConvo = true
+                        } label: {
+                            Label {
+                                Text(loc: "chat.new")
+                            } icon: {
+                                Image(systemName: "square.and.pencil")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .padding(.top, 4)
                         Spacer()
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -112,9 +130,6 @@ struct ConversationListView: View {
                             NavigationLink(value: convo) {
                                 ConversationRowView(conversation: convo, currentAccountDID: chatStore.currentAccountDID)
                             }
-                            .padding(.vertical, 10)
-                            .padding(.horizontal, 14)
-                            .rulyxCard()
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
@@ -155,6 +170,11 @@ struct ConversationListView: View {
                 }
             }
             .searchable(text: $searchText, prompt: loc("chat.search.placeholder"))
+            .safeAreaInset(edge: .top) {
+                if let error = chatStore.error, !chatStore.conversations.isEmpty {
+                    inlineErrorBanner(error)
+                }
+            }
             .navigationDestination(for: ChatConversation.self) { convo in
                 ConversationDetailView(conversation: convo)
                     .environmentObject(chatStore)
@@ -243,20 +263,16 @@ struct ConversationListView: View {
                         showNewConvo = true
                     } label: {
                         Image(systemName: "square.and.pencil")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 56, height: 56)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(Color.skyPrimary)
+                            .frame(width: 52, height: 52)
                             .background(
-                                Circle().fill(
-                                    LinearGradient(
-                                        colors: [Color.skyPrimary, Color.skyPrimary.opacity(0.82)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
+                                Circle().fill(.ultraThinMaterial)
                             )
-                            .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
-                            .shadow(color: Color.skyPrimary.opacity(0.42), radius: 14, y: 8)
+                            .overlay(
+                                Circle().stroke(Color.skyPrimary.opacity(0.28), lineWidth: 0.75)
+                            )
+                            .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                     }
                     .accessibilityLabel(loc("chat.new"))
                     .padding(.trailing, 16)
@@ -274,22 +290,6 @@ struct ConversationListView: View {
                 }
                 .environmentObject(accountStore)
                 .environmentObject(chatStore)
-            }
-            .alert(loc("chat.error.title"), isPresented: Binding(
-                get: { chatStore.error != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        chatStore.error = nil
-                    }
-                }
-            )) {
-                Button(loc("actions.ok")) {
-                    chatStore.error = nil
-                }
-            } message: {
-                if let error = chatStore.error {
-                    Text(error.localizedDescription)
-                }
             }
             .refreshable {
                 await chatStore.loadConvos()
@@ -320,6 +320,37 @@ struct ConversationListView: View {
                 openPendingConversationIfNeeded()
             }
         }
+    }
+
+    /// Inline, dismissible error strip shown above an existing conversation list instead of
+    /// a blocking modal alert.
+    private func inlineErrorBanner(_ error: Error) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.warningOrange)
+            Text(error.localizedDescription)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            Button(loc("state.error.retry")) {
+                Task { await chatStore.loadConvos() }
+            }
+            .font(.caption.weight(.semibold))
+            Button {
+                chatStore.error = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityLabel(loc("actions.close"))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     private func openPendingConversationIfNeeded() {
@@ -393,59 +424,74 @@ struct ConversationListView: View {
             return formatRelativeTime(date)
         }
 
-        var body: some View {
-            HStack(spacing: 12) {
-                if let url = avatarURL {
-                    FreshAvatarImage(url: url) {
-                        Image(systemName: "person.circle.fill")
-                            .resizable()
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(width: 48, height: 48)
-                    .clipShape(Circle())
-                } else {
-                    Image(systemName: conversation.kind == .group ? "person.3.fill" : "person.circle.fill")
-                        .resizable()
-                        .frame(width: 48, height: 48)
-                        .foregroundStyle(.secondary)
-                }
+        private var isUnread: Bool {
+            conversation.unreadCount > 0
+        }
 
-                VStack(alignment: .leading, spacing: 4) {
+        var body: some View {
+            HStack(spacing: 10) {
+                avatar
+
+                VStack(alignment: .leading, spacing: 1) {
                     Text(displayName)
-                        .font(.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
 
                     Text(lastMessagePreview)
-                        .font(.subheadline)
-                        .foregroundStyle(Color(.secondaryLabel))
-                        .lineLimit(2)
+                        .font(.caption)
+                        .foregroundStyle(isUnread ? Color(.label) : Color(.secondaryLabel))
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .trailing, spacing: 3) {
                     Text(lastMessageTime)
-                        .font(.caption)
-                        .foregroundStyle(Color(.secondaryLabel))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
 
-                    if conversation.unreadCount > 0 {
-                        Text("\(conversation.unreadCount)")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.skyPrimary)
-                            .clipShape(Capsule())
-                    }
-
-                    if conversation.muted {
-                        Image(systemName: "bell.slash.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        if conversation.muted {
+                            Image(systemName: "bell.slash.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        if conversation.unreadCount > 0 {
+                            RulyxCountPill(count: conversation.unreadCount)
+                        }
                     }
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
+        }
+
+        @ViewBuilder
+        private var avatar: some View {
+            if let url = avatarURL {
+                FreshAvatarImage(url: url) {
+                    avatarPlaceholder
+                }
+                .frame(width: 42, height: 42)
+                .clipShape(Circle())
+                .overlay {
+                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 1)
+                }
+            } else {
+                avatarPlaceholder
+            }
+        }
+
+        private var avatarPlaceholder: some View {
+            Circle()
+                .fill(Color.skyPrimary.opacity(0.14))
+                .frame(width: 42, height: 42)
+                .overlay {
+                    Image(systemName: conversation.kind == .group ? "person.3.fill" : "person.fill")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.skyPrimary)
+                }
         }
 
         private func systemMessageText(_ msg: ChatSystemMessage) -> String {

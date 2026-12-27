@@ -3,6 +3,12 @@ import Foundation
 // MARK: - Member loading, search, comparison, import, export, and metadata
 
 extension ListDetailViewModel {
+    /// Members newest-first by the date they were added to the list (the relative age shown on
+    /// each row). Members without a date sink to the bottom.
+    private func sortedMembers(_ list: [BlueskyListMember]) -> [BlueskyListMember] {
+        list.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+    }
+
     /// Summary string describing the current member loading state.
     var loadedMemberSummary: String {
         if hasMoreMembers {
@@ -26,12 +32,12 @@ extension ListDetailViewModel {
         hasMoreMembers = false
 
         do {
-            members = try await membersController.loadMembers(
+            members = try await sortedMembers(membersController.loadMembers(
                 for: list,
                 account: account,
                 appPassword: appPassword,
                 using: client
-            )
+            ))
             memberCount = membersController.memberCount
             hasMoreMembers = membersController.hasMore
             onMembersChanged()
@@ -72,7 +78,7 @@ extension ListDetailViewModel {
                 appPassword: appPassword,
                 using: client
             )
-            members.append(contentsOf: newMembers)
+            members = sortedMembers(members + newMembers)
             hasMoreMembers = membersController.hasMore
             onMembersChanged()
         } catch {

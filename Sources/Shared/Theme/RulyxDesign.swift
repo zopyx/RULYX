@@ -77,23 +77,93 @@ extension View {
     }
 }
 
+// MARK: - Count Pill
+
+/// Compact tinted count pill for list rows: soft vertical gradient wash, hairline rim and a
+/// monospaced number in the brand blue. Every list row uses the same tint (moderation lists,
+/// regular lists and internal lists alike) so the badges read as one family; the surrounding
+/// row's accessibility label already announces the count, so the pill itself is hidden from
+/// accessibility.
+struct RulyxCountPill: View {
+    let count: Int
+    var tint: Color = .skyPrimary
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        Text("\(count)")
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background {
+                if reduceTransparency {
+                    Capsule(style: .continuous).fill(tint.opacity(isDark ? 0.24 : 0.14))
+                } else {
+                    Capsule(style: .continuous).fill(
+                        LinearGradient(
+                            colors: [
+                                tint.opacity(isDark ? 0.30 : 0.18),
+                                tint.opacity(isDark ? 0.12 : 0.06),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
+            }
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(tint.opacity(isDark ? 0.36 : 0.24), lineWidth: 0.5)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Icon Tile
 
-/// Rounded square tile holding a tinted SF Symbol — the shared leading element of rows and metrics.
+/// Rounded square tile holding a tinted SF Symbol — the shared leading element of rows and lists.
+/// Deliberately quiet: a soft tint wash, a hairline rim and a small hierarchical symbol. It reads
+/// as a subtle colour cue next to a label instead of competing with it; the main screen's section
+/// headers and metric labels don't use tiles at all. Falls back to a plain tint under Reduce
+/// Transparency.
 struct RulyxIconTile: View {
     let systemImage: String
     var tint: Color = .skyPrimary
-    var size: CGFloat = 34
+    var size: CGFloat = 30
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: max(13, size * 0.53), weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: size, height: size)
-            .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
-            .accessibilityHidden(true)
+        let shape = RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
+        let isDark = colorScheme == .dark
+        ZStack {
+            if reduceTransparency {
+                shape.fill(tint.opacity(isDark ? 0.24 : 0.14))
+            } else {
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            tint.opacity(isDark ? 0.26 : 0.18),
+                            tint.opacity(isDark ? 0.12 : 0.08),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                shape.strokeBorder(tint.opacity(isDark ? 0.32 : 0.22), lineWidth: 0.5)
+            }
+            Image(systemName: systemImage)
+                .font(.system(size: max(12, size * 0.46), weight: .medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(tint)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -227,10 +297,9 @@ extension RulyxSectionHeader where Trailing == EmptyView {
 
 // MARK: - Metric Cell
 
-/// One cell of the 2×2 relationship metric card.
+/// One cell of the 2×2 relationship metric card. Purely typographic — label, number, chevron —
+/// so the number is the only element that draws the eye.
 struct RulyxMetricCell: View {
-    let systemImage: String
-    let tint: Color
     let label: String
     let value: String?
     var isLoading: Bool = false
@@ -238,13 +307,13 @@ struct RulyxMetricCell: View {
     var showTrailingDivider: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                RulyxIconTile(systemImage: systemImage, tint: tint, size: 26)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
                 Text(label)
-                    .font(.footnote.weight(.semibold))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.bold))
@@ -260,7 +329,7 @@ struct RulyxMetricCell: View {
                 Text(value ?? "–")
                     .font(.title3.weight(.bold))
                     .monospacedDigit()
-                    .foregroundStyle(tint == .skyPrimary ? .primary : tint)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }

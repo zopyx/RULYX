@@ -124,6 +124,7 @@
 		4D3080D4A51C368937FB3A3A /* MockProfileService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0457C2D4340131F652E6D1 /* MockProfileService.swift */; };
 		4D3892801D29D3897A9B6F9F /* AtProtoRepoClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21626842A2387B71F9FA1FBF /* AtProtoRepoClient.swift */; };
 		4D48D7D859AAFE4387F32475 /* ListRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB7156B625C3C42F5686FD3 /* ListRowView.swift */; };
+		4DDB69D2F8E98F3A2EFD780F /* CompactActorRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C4E43BCE20E8EA679A45E2F /* CompactActorRow.swift */; };
 		4E36AAC14D9A825F97250BBD /* NotificationRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C8420E1B55282D64C74A43 /* NotificationRow.swift */; };
 		4E81B016540C892D59425D58 /* ActionQueueStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2A9EDCEB9A1DCC7D7C6EDC /* ActionQueueStore.swift */; };
 		4F060B75DD1BC5659B129BDF /* BlueskyAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A39B45AC0B961A32846F08 /* BlueskyAppDelegate.swift */; };
@@ -517,6 +518,7 @@
 		6A51D1ED23582FC6DE7F21F3 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
 		6B8CF1E13517791FA8B217E9 /* fr.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = fr.json; sourceTree = "<group>"; };
 		6C3A1037F26DBBCB58FD4674 /* BlueskyProfileActionsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlueskyProfileActionsViewModelTests.swift; sourceTree = "<group>"; };
+		6C4E43BCE20E8EA679A45E2F /* CompactActorRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompactActorRow.swift; sourceTree = "<group>"; };
 		6F06C6FC7BB816D0B1E03F9F /* AppAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAccount.swift; sourceTree = "<group>"; };
 		6F2A9EDCEB9A1DCC7D7C6EDC /* ActionQueueStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionQueueStore.swift; sourceTree = "<group>"; };
 		6F5D16EA42B34C5B2C92680D /* FeedTimelineViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedTimelineViewModelTests.swift; sourceTree = "<group>"; };
@@ -1095,6 +1097,7 @@
 				4DDA82F772411DBDF26E3BB4 /* AppStyling.swift */,
 				7E73015FFF0E908DAB113970 /* BlueskyActorRow.swift */,
 				D7BFB1D29D75F3D69ABA8FEB /* ChatStatusBanner.swift */,
+				6C4E43BCE20E8EA679A45E2F /* CompactActorRow.swift */,
 				4F9ACE422B7A3A392487CBA6 /* DirectionalSymbol.swift */,
 				CD3BA60EE6B648F9692548CB /* FloatingGlassToolbar.swift */,
 				78E74D4AA6E293D8E21DEFD3 /* FreshAvatarImage.swift */,
@@ -1663,6 +1666,7 @@
 				E9A18336F1F918BAB3ADE296 /* ChatTab.swift in Sources */,
 				9D3E4EF9ADB2BEC5CB0179B0 /* Color+RULYX.swift in Sources */,
 				114E82327B34D0033352DE6F /* CommonDTOs.swift in Sources */,
+				4DDB69D2F8E98F3A2EFD780F /* CompactActorRow.swift in Sources */,
 				22A4A150E9859AA06A459020 /* ComposeContext.swift in Sources */,
 				7DFCF1F602BA762E14337448 /* ComposePostView.swift in Sources */,
 				F1E163FD2256C427EFBB080B /* ComposePostViewModel.swift in Sources */,

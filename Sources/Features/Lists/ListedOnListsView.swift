@@ -255,7 +255,7 @@ struct ListedOnListsView: View {
             relativeFormatter.locale = Locale(identifier: LocalizationManager.shared.currentLanguage)
             return relativeFormatter.localizedString(for: date, relativeTo: Date())
         }
-        return date.formatted(date: .abbreviated, time: .omitted)
+        return date.formatted(date: .numeric, time: .omitted)
     }
 
     /// Parses an ISO 8601 string to Date, returning distantPast on failure.

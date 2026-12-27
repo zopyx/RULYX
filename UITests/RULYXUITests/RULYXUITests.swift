@@ -149,12 +149,21 @@ final class RULYXUITests: XCTestCase {
 
     // MARK: - Accounts Flow
 
-    /// Navigates to the Accounts tab and verifies preview accounts are listed.
+    /// Opens the Accounts screen via the long-press account switcher's "Manage Accounts" row
+    /// and verifies preview accounts are listed. (A short tap on the account slot switches to
+    /// the next account in place instead of opening the Accounts tab.)
     func testAccountsTabShowsAccounts() {
-        // Navigate to Accounts tab.
+        // Long press opens the switcher sheet; Manage Accounts leads to the Accounts tab.
         let accountsTab = app.buttons["tab-accounts"]
         XCTAssertTrue(accountsTab.exists, "Accounts tab button should exist")
-        accountsTab.tap()
+        accountsTab.press(forDuration: 0.8)
+
+        let manageAccounts = app.buttons["Manage Accounts"]
+        XCTAssertTrue(
+            manageAccounts.waitForExistence(timeout: 5),
+            "Long press on the account slot should show the switcher with Manage Accounts, got: \(app.debugDescription)"
+        )
+        manageAccounts.tap()
         sleep(1)
 
         // Wait for the account list to render.

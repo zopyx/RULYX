@@ -18,6 +18,9 @@ extension ListDetailView {
         @EnvironmentObject var container: BlueskyServiceContainerWrapper
         @EnvironmentObject var workspaceStore: ModerationWorkspaceStore
         @EnvironmentObject private var localizationManager: LocalizationManager
+        /// At accessibility text sizes the compact one-line row is too cramped; the section falls
+        /// back to the taller layout with full badge capsules instead.
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         // MARK: - Optimistic Follow State
 
@@ -108,20 +111,16 @@ extension ListDetailView {
                         NavigationLink {
                             BlueskyProfileView(member: member, list: currentList)
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(alignment: .center, spacing: 8) {
-                                    BlueskyActorRow(actor: member.actor)
-                                    Spacer(minLength: 0)
-                                    if let createdAt = member.createdAt {
-                                        Text(relativeTimeString(from: createdAt))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                                memberFollowBadges(member: member)
-                                    .padding(.leading, 46)
+                            if dynamicTypeSize.isAccessibilitySize {
+                                accessibleMemberRow(member)
+                            } else {
+                                compactMemberRow(member)
                             }
                         }
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        // Start the separator at the text edge (inset + avatar + gap) instead of
+                        // running under the avatar.
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 54 }
                         .accessibilityIdentifier("member-row-\(member.id)")
                         .appHoverLift()
                         .simultaneousGesture(
@@ -177,6 +176,38 @@ extension ListDetailView {
                 }
             } header: {
                 Text(loc("list.members.title"))
+            }
+        }
+
+        // MARK: - Member Rows
+
+        /// Compact member row (~44 pt): 28 pt avatar, two-line identity (name + @handle in
+        /// caption), follow state as tiny inline glyphs on the handle line and the "added" time
+        /// as a tertiary caption on the trailing edge — no second badge line, no capsules.
+        private func compactMemberRow(_ member: BlueskyListMember) -> some View {
+            CompactActorRow(
+                actor: member.actor,
+                viewerState: effectiveViewerState(for: member),
+                avatarSize: 28,
+                trailingText: member.createdAt.map { relativeTimeString(from: $0) }
+            )
+        }
+
+        /// Pre-compact row kept for accessibility text sizes: larger actor row with a separate
+        /// line of full "Following" / "Follows you" badges.
+        private func accessibleMemberRow(_ member: BlueskyListMember) -> some View {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .center, spacing: 8) {
+                    BlueskyActorRow(actor: member.actor)
+                    Spacer(minLength: 0)
+                    if let createdAt = member.createdAt {
+                        Text(relativeTimeString(from: createdAt))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                memberFollowBadges(member: member)
+                    .padding(.leading, 46)
             }
         }
 

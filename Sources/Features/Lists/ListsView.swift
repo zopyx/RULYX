@@ -82,6 +82,7 @@ struct ListsView: View {
                                         ListRowView(list: list)
                                             .accessibilityLabel(String.localized("list.row.label", replacements: ["name": list.name, "count": "\(list.memberCount ?? 0)"]))
                                     }
+                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                                     .buttonStyle(.plain)
                                 }
                             } else {
@@ -89,9 +90,9 @@ struct ListsView: View {
                                     presentationState.createListKind = .moderation
                                     presentationState.isShowingCreateList = true
                                 } label: {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: "plus.circle.fill")
-                                            .font(.title3)
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "plus.circle")
+                                            .font(.body)
                                             .foregroundStyle(.secondary)
                                         Text(loc: "lists.create_first_mod")
                                             .font(.subheadline)
@@ -102,7 +103,7 @@ struct ListsView: View {
                                 }
                             }
                         } header: {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Text(loc: "lists.moderation_lists")
                                 HelpInfoButton(
                                     action: { showModerationListsHelp = true },
@@ -132,6 +133,7 @@ struct ListsView: View {
                                         ListRowView(list: list)
                                             .accessibilityLabel(String.localized("list.row.label", replacements: ["name": list.name, "count": "\(list.memberCount ?? 0)"]))
                                     }
+                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                                     .buttonStyle(.plain)
                                 }
                             } else {
@@ -139,9 +141,9 @@ struct ListsView: View {
                                     presentationState.createListKind = .regular
                                     presentationState.isShowingCreateList = true
                                 } label: {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: "plus.circle.fill")
-                                            .font(.title3)
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "plus.circle")
+                                            .font(.body)
                                             .foregroundStyle(.secondary)
                                         Text(loc: "lists.create_first")
                                             .font(.subheadline)
@@ -152,7 +154,7 @@ struct ListsView: View {
                                 }
                             }
                         } header: {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Text(loc: "lists.lists")
                                 HelpInfoButton(
                                     action: { showListsHelp = true },
@@ -171,31 +173,19 @@ struct ListsView: View {
 
                         Section {
                             if !internalListStore.lists.isEmpty {
-                                ForEach(internalListStore.lists) { list in
+                                ForEach(internalListStore.lists.sorted { $0.createdAt > $1.createdAt }) { list in
                                     NavigationLink {
                                         InternalListDetailView(list: list)
                                             .environmentObject(internalListStore)
                                     } label: {
-                                        HStack(spacing: 10) {
-                                            Circle()
-                                                .fill(list.color.colorValue)
-                                                .frame(width: 10, height: 10)
-                                            Text(list.name)
-                                                .font(.subheadline.weight(.semibold))
-                                            Spacer()
-                                            if list.memberCount > 0 {
-                                                Text("\(list.memberCount)")
-                                                    .font(.subheadline.weight(.semibold))
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        .padding(.vertical, 4)
+                                        InternalListRowView(list: list)
                                     }
+                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                                 }
                             }
                         } header: {
-                            HStack(spacing: 4) {
-                                Text(loc("internal.lists.section"))
+                            HStack(spacing: 8) {
+                                Text(loc: "internal.lists.section")
                                 HelpInfoButton(
                                     action: { showInternalListsHelp = true },
                                     accessibilityLabel: loc("internal.lists.section")
@@ -214,47 +204,47 @@ struct ListsView: View {
                             Button {
                                 presentationState.showMentionsSearch = true
                             } label: {
-                                HStack {
-                                    Image(systemName: "at")
+                                HStack(spacing: 12) {
                                     Text(loc: "lists.advanced.mentions_button")
+                                        .font(.subheadline)
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                         .flipsForRightToLeftLayoutDirection(true)
-                                        .font(.subheadline)
+                                        .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 3)
                             }
                             Button {
                                 presentationState.showCustomSearch = true
                             } label: {
-                                HStack {
-                                    Image(systemName: "magnifyingglass")
+                                HStack(spacing: 12) {
                                     Text(loc: "lists.advanced.customsearch_button")
+                                        .font(.subheadline)
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                         .flipsForRightToLeftLayoutDirection(true)
-                                        .font(.subheadline)
+                                        .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 3)
                             }
                             Button {
                                 presentationState.showDirectReplies = true
                             } label: {
-                                HStack {
-                                    Image(systemName: "arrowshape.turn.up.left")
+                                HStack(spacing: 12) {
                                     Text(loc: "lists.advanced.directreplies_button")
+                                        .font(.subheadline)
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                         .flipsForRightToLeftLayoutDirection(true)
-                                        .font(.subheadline)
+                                        .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 3)
                             }
                         } header: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 8) {
                                 Text(loc: "lists.advanced")
                                 HelpInfoButton(
                                     action: { showAdvancedHelp = true },
@@ -532,8 +522,6 @@ struct ListsView: View {
         let blockedByLoading = viewModel.blockedByCount == nil && (viewModel.isLoading || viewModel.isRefreshing)
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
             metricButton(
-                systemImage: "person.2",
-                tint: .skyPrimary,
                 label: loc("lists.followers"),
                 count: viewModel.activeProfile?.followersCount,
                 showBottomDivider: true,
@@ -541,16 +529,12 @@ struct ListsView: View {
             ) { presentationState.showFollowers = true }
 
             metricButton(
-                systemImage: "person.2",
-                tint: .skyPrimary,
                 label: loc("lists.following"),
                 count: viewModel.followingCount ?? viewModel.activeProfile?.followsCount,
                 showBottomDivider: true
             ) { presentationState.showFollowing = true }
 
             metricButton(
-                systemImage: "hand.raised",
-                tint: .errorRed,
                 label: loc("lists.blocking"),
                 count: viewModel.blockingCount,
                 isLoading: blockingLoading,
@@ -558,8 +542,6 @@ struct ListsView: View {
             ) { presentationState.showBlocking = true }
 
             metricButton(
-                systemImage: "shield",
-                tint: .warningOrange,
                 label: loc("lists.blocked_by"),
                 count: viewModel.blockedByCount,
                 isLoading: blockedByLoading
@@ -575,8 +557,6 @@ struct ListsView: View {
     }
 
     private func metricButton(
-        systemImage: String,
-        tint: Color,
         label: String,
         count: Int?,
         isLoading: Bool = false,
@@ -586,8 +566,6 @@ struct ListsView: View {
     ) -> some View {
         Button(action: action) {
             RulyxMetricCell(
-                systemImage: systemImage,
-                tint: tint,
                 label: label,
                 value: count.map { "\($0)" },
                 isLoading: isLoading,

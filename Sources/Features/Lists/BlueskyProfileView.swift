@@ -81,6 +81,20 @@ struct BlueskyProfileView: View {
 
     // MARK: - Body
 
+    /// Pre-formatted media stats suffix ("2 images · 1 video"), nil when nothing was scanned or
+    /// no media exists. Extracted from `body` so the compiler stays well under its type-check
+    /// budget for this large view.
+    private var mediaStatsSummary: String? {
+        var parts: [String] = []
+        if viewModel.mediaImageCount > 0 {
+            parts.append("\(viewModel.mediaImageCount) image\(viewModel.mediaImageCount != 1 ? "s" : "")")
+        }
+        if viewModel.mediaVideoCount > 0 {
+            parts.append("\(viewModel.mediaVideoCount) video\(viewModel.mediaVideoCount != 1 ? "s" : "")")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         Group {
             if let account = accountStore.activeAccount,
@@ -700,14 +714,9 @@ struct BlueskyProfileView: View {
                             if viewModel.isScanningMedia {
                                 ProgressView()
                                     .scaleEffect(0.6)
-                            } else if viewModel.mediaImageCount > 0 || viewModel.mediaVideoCount > 0 {
-                                Text(
-                                    [
-                                        viewModel.mediaImageCount > 0 ? "\(viewModel.mediaImageCount) image\(viewModel.mediaImageCount != 1 ? "s" : "")" : nil,
-                                        viewModel.mediaVideoCount > 0 ? "\(viewModel.mediaVideoCount) video\(viewModel.mediaVideoCount != 1 ? "s" : "")" : nil,
-                                    ].compactMap(\.self).joined(separator: " · ")
-                                )
-                                .foregroundStyle(.secondary)
+                            } else if let mediaSummary = mediaStatsSummary {
+                                Text(mediaSummary)
+                                    .foregroundStyle(.secondary)
                                 Image(systemName: "chevron.right")
                                     .flipsForRightToLeftLayoutDirection(true)
                                     .appFont(.subheading)
@@ -1134,8 +1143,7 @@ struct BlueskyProfileView: View {
 
                         let isBlockingThem = profile.viewerState?.isBlocking == true || (profile.viewerState?.blockingByListName.isEmpty == false)
                         let isBlockedByThem = profile.viewerState?.blockedBy == true
-                        let isMutualFollow = profile.viewerState?.isFollowing == true && profile.viewerState?.followsYou == true
-                        let shouldDisableDM = isBlockingThem || isBlockedByThem || isMutualFollow
+                        let shouldDisableDM = isBlockingThem || isBlockedByThem
                         Button {
                             Task {
                                 chatStore.setAccount(account, appPassword: appPassword)
@@ -1146,28 +1154,19 @@ struct BlueskyProfileView: View {
                                 }
                             }
                         } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "bubble.left.and.bubble.right")
+                            Label {
                                 Text(loc: "profile.direct_message")
-                                Text(loc: "profile.beta")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(.orange))
+                            } icon: {
+                                Image(systemName: "bubble.left.and.bubble.right")
                             }
                         }
                         .disabled(shouldDisableDM)
                         if isBlockingThem {
-                            Text(loc("profile.dm_blocked_notice"))
+                            Text(loc: "profile.dm_blocked_notice")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else if isBlockedByThem {
-                            Text(loc("profile.dm_blocked_by_notice"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        } else if isMutualFollow {
-                            Text(loc("profile.dm_mutual_notice"))
+                            Text(loc: "profile.dm_blocked_by_notice")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1894,7 +1893,7 @@ struct BlueskyProfileView: View {
             relativeFormatter.locale = Locale(identifier: LocalizationManager.shared.currentLanguage)
             return relativeFormatter.localizedString(for: dateString, relativeTo: Date())
         }
-        return dateString.formatted(date: .abbreviated, time: .omitted)
+        return dateString.formatted(date: .numeric, time: .omitted)
     }
 
     private func helpSheet(title: String, text: String) -> some View {

@@ -156,6 +156,17 @@ struct RelationshipsView: View {
         }
     }
 
+    /// Short, correctly capitalised search prompt per mode. Never derived from the lowercased
+    /// list title — German nouns ("Follower", "Gefolgte") must keep their capitals.
+    private var searchPlaceholder: String {
+        switch mode {
+        case .followers: loc("rel.search_placeholder.followers")
+        case .following: loc("rel.search_placeholder.following")
+        case .blocking: loc("rel.search_placeholder.blocking")
+        case .blockedBy: loc("rel.search_placeholder.blocked_by")
+        }
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -169,30 +180,6 @@ struct RelationshipsView: View {
                 }
             } else {
                 List {
-                    if !actors.isEmpty {
-                        Section {
-                            TextField(String.localized("rel.search_placeholder", replacements: ["mode": modeLocalized.lowercased()]), text: $searchQuery)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            if mode == .following {
-                                Toggle(isOn: $filterNoPosts) {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "text.badge.minus")
-                                            .foregroundStyle(.secondary)
-                                        Text(loc: "rel.filter_no_posts")
-                                    }
-                                }
-                                .disabled(isLoadingStats || profileStats.isEmpty)
-                                .toggleStyle(.switch)
-                            }
-                            if let statusMessage {
-                                Text(statusMessage)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-
                     if filteredActors.isEmpty, !isLoading {
                         ContentUnavailableView {
                             Label(modeLocalized, systemImage: "person.3")
@@ -202,6 +189,8 @@ struct RelationshipsView: View {
                     } else {
                         ForEach(Array(filteredActors.enumerated()), id: \.element.id) { index, actor in
                             actorRowLabel(actor: actor, index: index)
+                                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
                                 .contentShape(Rectangle())
                                 .onTapGesture(count: 2) {
                                     Task { await toggleFollow(actor: actor) }
@@ -215,6 +204,18 @@ struct RelationshipsView: View {
                                 .appScrollTransition()
                                 .appHoverLift()
                                 .contextMenu {
+                                    if mode == .followers || mode == .following {
+                                        Button {
+                                            Task { await toggleFollow(actor: actor) }
+                                        } label: {
+                                            if effectiveViewerState(for: actor)?.isFollowing == true {
+                                                Label(loc("rel.unfollow"), systemImage: "person.fill.xmark")
+                                            } else {
+                                                Label(loc("rel.follow"), systemImage: "person.fill.badge.plus")
+                                            }
+                                        }
+                                    }
+
                                     Button(role: .destructive) {
                                         actorToBlock = actor
                                         if confirmBlocks {
@@ -292,9 +293,36 @@ struct RelationshipsView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .searchable(
+                    text: $searchQuery,
+                    prompt: Text(searchPlaceholder)
+                )
                 // Keeps the scroll position across the refetches that follow block/unblock, so a
                 // long block list does not jump back to the top after an action.
                 .scrollPosition(id: $scrollPositionID)
+                .safeAreaInset(edge: .top) {
+                    if let statusMessage {
+                        HStack(spacing: 8) {
+                            Text(statusMessage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                            Spacer(minLength: 0)
+                            Button {
+                                self.statusMessage = nil
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityLabel(loc("actions.close"))
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .background(.bar)
+                        .overlay(alignment: .bottom) { Divider() }
+                    }
+                }
                 .environment(\.showActorDescriptions, showActorDescriptions)
                 .overlay(alignment: .bottom) {
                     if actionsVM?.isBlockingBack ?? false, (actionsVM?.blockBackTotal ?? 0) > 0 {
@@ -401,101 +429,7 @@ struct RelationshipsView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 16) {
-                    if !actors.isEmpty, mode == .blockedBy {
-                        bulkAddToListsMenu
-                    }
-                    Menu {
-                        Toggle(isOn: $showActorDescriptions) {
-                            Label {
-                                Text(loc("rel.show_descriptions"))
-                            } icon: {
-                                Image(systemName: "text.alignleft")
-                            }
-                        }
-
-                        if mode == .following {
-                            Toggle(isOn: $showActorStats) {
-                                Label {
-                                    Text(loc("rel.show_stats"))
-                                } icon: {
-                                    Image(systemName: "chart.bar")
-                                }
-                            }
-                        }
-
-                        Divider()
-
-                        if mode == .following {
-                            Button {
-                                isShowingJSONImportPicker = true
-                            } label: {
-                                Label { Text(loc("rel.import_json")) } icon: { Image(systemName: "square.and.arrow.down") }
-                            }
-
-                            Button(role: .destructive) {
-                                let count = actors.filter { actor in
-                                    guard let stats = profileStats[actor.did] else { return false }
-                                    return stats.posts == 0
-                                }.count
-                                blockNoPostsCount = count
-                                showBlockNoPostsConfirm = true
-                            } label: {
-                                Label { Text(loc("rel.block_no_posts")) } icon: { Image(systemName: "hand.raised.slash") }
-                            }
-                            .disabled(isLoadingStats || profileStats.isEmpty)
-                        }
-
-                        Button {
-                            isExporting = true
-                            Task { await exportAll(format: .csv) }
-                        } label: {
-                            Label { Text(loc: "list.search.export_csv_all") } icon: { Image(systemName: "arrow.down.doc") }
-                        }
-
-                        Button {
-                            isExporting = true
-                            Task { await exportAll(format: .json) }
-                        } label: {
-                            Label { Text(loc: "list.search.export_json_all") } icon: { Image(systemName: "arrow.down.doc") }
-                        }
-
-                        Button {
-                            isExporting = true
-                            Task { await exportAll(format: .xlsx) }
-                        } label: {
-                            Label { Text(loc: "list.export.excel") } icon: { Image(systemName: "arrow.down.doc") }
-                        }
-
-                        Button {
-                            isExporting = true
-                            Task { await exportAll(format: .ods) }
-                        } label: {
-                            Label { Text(loc: "list.export.ods") } icon: { Image(systemName: "arrow.down.doc") }
-                        }
-                    } label: {
-                        if isExporting {
-                            HStack(spacing: 6) {
-                                if let fraction = exportProgressFraction {
-                                    ProgressView(value: fraction)
-                                        .frame(width: 40)
-                                        .scaleEffect(x: 1, y: 0.6)
-                                } else {
-                                    ProgressView()
-                                        .scaleEffect(0.8)
-                                }
-                                if let msg = exportProgressMessage {
-                                    Text(msg)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        } else {
-                            Image(systemName: "arrow.down.doc")
-                        }
-                    }
-                    .disabled(isExporting)
-                }
+                relationshipsMenu
             }
         }
         .refreshable {
@@ -667,77 +601,187 @@ struct RelationshipsView: View {
         availableTargetLists.filter { $0.kind == .regular }
     }
 
-    /// Menu button to add all blocked-by actors to a moderation/curation/internal list.
-    private var bulkAddToListsMenu: some View {
+    /// Top-right overflow menu: view toggles, blocked-by bulk actions, import/block helpers and
+    /// the export submenu — one modern `ellipsis` control instead of two separate menu icons.
+    private var relationshipsMenu: some View {
         Menu {
-            if !moderationTargetLists.isEmpty {
-                Menu {
-                    ForEach(moderationTargetLists) { list in
-                        Button {
-                            handleAddAllBlockers(to: list)
-                        } label: {
-                            Label(list.name, systemImage: list.kind.symbolName)
-                        }
+            if mode == .following {
+                Toggle(isOn: $filterNoPosts) {
+                    Label {
+                        Text(loc("rel.filter_no_posts"))
+                    } icon: {
+                        Image(systemName: "text.badge.minus")
                     }
-                } label: {
-                    Text(loc: "rel.add_to_moderation_list")
                 }
-            }
-            if !internalTargetLists.isEmpty {
-                Menu {
-                    ForEach(internalTargetLists) { list in
-                        Button {
-                            handleAddAllBlockers(to: list)
-                        } label: {
-                            Label(list.name, systemImage: list.kind.symbolName)
-                        }
-                    }
-                } label: {
-                    Text(loc: "rel.add_to_internal_list")
-                }
-            }
-            if !regularTargetLists.isEmpty {
-                Menu {
-                    ForEach(regularTargetLists) { list in
-                        Button {
-                            handleAddAllBlockers(to: list)
-                        } label: {
-                            Label(list.name, systemImage: list.kind.symbolName)
-                        }
-                    }
-                } label: {
-                    Text(loc: "rel.add_to_curation_list")
-                }
-            }
-            if !moderationTargetLists.isEmpty || !internalTargetLists.isEmpty || !regularTargetLists.isEmpty {
+                .disabled(isLoadingStats || profileStats.isEmpty)
+
                 Divider()
             }
-            Button {
-                Task { await handleBlockAllBack() }
-            } label: {
-                Label(loc("rel.block_all_back"), systemImage: "hand.raised.slash.fill")
-            }
-            .disabled(actionsVM?.isBlockingBack ?? false)
-            if availableTargetLists.isEmpty {
-                if listsLoaded {
-                    Button {} label: {
-                        Label(loc("rel.no_lists_available"), systemImage: "tray")
-                    }
-                    .disabled(true)
-                } else {
-                    Button {
-                        Task { await loadAvailableTargetLists() }
-                    } label: {
-                        Label(loc("rel.loading_lists"), systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(true)
+
+            Toggle(isOn: $showActorDescriptions) {
+                Label {
+                    Text(loc("rel.show_descriptions"))
+                } icon: {
+                    Image(systemName: "text.alignleft")
                 }
             }
+
+            if mode == .following {
+                Toggle(isOn: $showActorStats) {
+                    Label {
+                        Text(loc("rel.show_stats"))
+                    } icon: {
+                        Image(systemName: "chart.bar")
+                    }
+                }
+            }
+
+            Divider()
+
+            if !actors.isEmpty, mode == .blockedBy {
+                bulkAddToListMenuItems
+                Divider()
+            }
+
+            if mode == .following {
+                Button {
+                    isShowingJSONImportPicker = true
+                } label: {
+                    Label { Text(loc("rel.import_json")) } icon: { Image(systemName: "square.and.arrow.down") }
+                }
+
+                Button(role: .destructive) {
+                    let count = actors.filter { actor in
+                        guard let stats = profileStats[actor.did] else { return false }
+                        return stats.posts == 0
+                    }.count
+                    blockNoPostsCount = count
+                    showBlockNoPostsConfirm = true
+                } label: {
+                    Label { Text(loc("rel.block_no_posts")) } icon: { Image(systemName: "hand.raised.slash") }
+                }
+                .disabled(isLoadingStats || profileStats.isEmpty)
+
+                Divider()
+            }
+
+            Menu {
+                Button {
+                    isExporting = true
+                    Task { await exportAll(format: .csv) }
+                } label: {
+                    Label { Text(loc("list.search.export_csv_all")) } icon: { Image(systemName: "tablecells") }
+                }
+
+                Button {
+                    isExporting = true
+                    Task { await exportAll(format: .json) }
+                } label: {
+                    Label { Text(loc("list.search.export_json_all")) } icon: { Image(systemName: "curlybraces") }
+                }
+
+                Button {
+                    isExporting = true
+                    Task { await exportAll(format: .xlsx) }
+                } label: {
+                    Label { Text(loc("list.export.excel")) } icon: { Image(systemName: "square.grid.3x3") }
+                }
+
+                Button {
+                    isExporting = true
+                    Task { await exportAll(format: .ods) }
+                } label: {
+                    Label { Text(loc("list.export.ods")) } icon: { Image(systemName: "square.grid.3x3.fill") }
+                }
+            } label: {
+                Label { Text(loc("lists.export.title")) } icon: { Image(systemName: "square.and.arrow.up") }
+            }
+            .disabled(isExporting)
         } label: {
-            Image(systemName: "ellipsis.circle")
+            if isExporting {
+                if let fraction = exportProgressFraction {
+                    ProgressView(value: fraction)
+                        .frame(width: 22)
+                        .scaleEffect(x: 1, y: 0.6)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            } else {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+            }
         }
-        .accessibilityLabel(loc("rel.add_all_to_list"))
-        .accessibilityHint(loc("rel.add_all_to_list.hint"))
+        .disabled(isExporting)
+        .accessibilityLabel(exportProgressMessage ?? loc("rel.more_actions"))
+    }
+
+    /// Bulk "add all blocked-by accounts" submenus plus block-all-back action.
+    @ViewBuilder
+    private var bulkAddToListMenuItems: some View {
+        if !moderationTargetLists.isEmpty {
+            Menu {
+                ForEach(moderationTargetLists) { list in
+                    Button {
+                        handleAddAllBlockers(to: list)
+                    } label: {
+                        Label(list.name, systemImage: list.kind.symbolName)
+                    }
+                }
+            } label: {
+                Text(loc: "rel.add_to_moderation_list")
+            }
+        }
+        if !internalTargetLists.isEmpty {
+            Menu {
+                ForEach(internalTargetLists) { list in
+                    Button {
+                        handleAddAllBlockers(to: list)
+                    } label: {
+                        Label(list.name, systemImage: list.kind.symbolName)
+                    }
+                }
+            } label: {
+                Text(loc: "rel.add_to_internal_list")
+            }
+        }
+        if !regularTargetLists.isEmpty {
+            Menu {
+                ForEach(regularTargetLists) { list in
+                    Button {
+                        handleAddAllBlockers(to: list)
+                    } label: {
+                        Label(list.name, systemImage: list.kind.symbolName)
+                    }
+                }
+            } label: {
+                Text(loc: "rel.add_to_curation_list")
+            }
+        }
+        if !moderationTargetLists.isEmpty || !internalTargetLists.isEmpty || !regularTargetLists.isEmpty {
+            Divider()
+        }
+        Button {
+            Task { await handleBlockAllBack() }
+        } label: {
+            Label(loc("rel.block_all_back"), systemImage: "hand.raised.slash.fill")
+        }
+        .disabled(actionsVM?.isBlockingBack ?? false)
+        if availableTargetLists.isEmpty {
+            if listsLoaded {
+                Button {} label: {
+                    Label(loc("rel.no_lists_available"), systemImage: "tray")
+                }
+                .disabled(true)
+            } else {
+                Button {
+                    Task { await loadAvailableTargetLists() }
+                } label: {
+                    Label(loc("rel.loading_lists"), systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(true)
+            }
+        }
     }
 
     /// Handles adding all currently loaded actors to the selected list.
@@ -970,13 +1014,17 @@ struct RelationshipsView: View {
         listsLoaded = true
     }
 
-    /// Formats a blocked date as relative (< 30 days) or abbreviated.
-    private func blockedDateDisplay(_ date: Date) -> String {
-        let days = Calendar.current.dateComponents([.day], from: date, to: .now).day ?? 0
-        if days < 30 {
-            return date.formatted(.relative(presentation: .named))
+    /// Relative age of a record ("5 days ago", "2 years ago"), always relative and localised to
+    /// the app language rather than the device locale.
+    private func relativeAge(from date: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        formatter.locale = Locale(identifier: localizationManager.currentLanguage)
+        let interval = abs(date.timeIntervalSinceNow)
+        if interval < 86400 {
+            formatter.dateTimeStyle = .named
         }
-        return date.formatted(date: .abbreviated, time: .omitted)
+        return formatter.localizedString(for: date, relativeTo: Date())
     }
 
     /// Exports all actors in the requested format with profile stats.
@@ -1080,67 +1128,30 @@ struct RelationshipsView: View {
         return (try? JSONSerialization.data(withJSONObject: objects, options: [.prettyPrinted, .sortedKeys])) ?? Data()
     }
 
-    /// Row label for the actor list, extracted for type-check performance.
-    private func actorRowLabel(actor: BlueskyActor, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                BlueskyActorRow(actor: actor) {
-                    if actor.isNew {
-                        Text(loc("rel.new_badge"))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color.warningOrange)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.orange.opacity(0.12), in: Capsule())
-                    }
-                    Spacer(minLength: 0)
-                    if let blockedDate = actor.blockedDate {
-                        Text(blockedDateDisplay(blockedDate))
-                            .font(.caption2.weight(.regular))
-                            .foregroundStyle(.primary)
-                    }
-                }
-                if debugMode {
-                    Text("\(index + 1)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // Follow-relationship badges below the handle
-            MemberFollowBadgesView(viewerState: effectiveViewerState(for: actor))
-                .padding(.leading, 46) // indent below text column (avatar 36 + spacing 10)
-
-            if mode == .following, showActorStats, let stats = profileStats[actor.did] {
-                HStack(spacing: 4) {
-                    Image(systemName: "text.bubble")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                    Text("\(stats.posts)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text("·")
-                        .foregroundStyle(.tertiary)
-                    Image(systemName: "person.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                    Text("\(stats.followers)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text("·")
-                        .foregroundStyle(.tertiary)
-                    Image(systemName: "person.2.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                    Text("\(stats.following)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.leading, 46) // align with text below avatar
-                .padding(.bottom, 4)
-            }
+    /// Row label for the actor list, extracted for type-check performance. Compact single-block
+    /// row: avatar, name + @handle, inline follow-state glyphs and a trailing caption (blocked
+    /// date, debug index); follower stats (opt-in) ride as a tiny subtitle line.
+    private func actorRowLabel(actor: BlueskyActor, index _: Int) -> some View {
+        // Relative age of the record: the block date when present, otherwise the profile's
+        // creation date (account age) — shown for every row.
+        let ageDate = actor.blockedDate ?? actor.createdAt
+        var subtitle: String?
+        if mode == .following, showActorStats, let stats = profileStats[actor.did] {
+            subtitle = [
+                "\(stats.posts) \(loc("profile.stats.posts"))",
+                "\(stats.followers) \(loc("profile.stats.followers"))",
+                "\(stats.following) \(loc("profile.stats.following"))",
+            ].joined(separator: " · ")
         }
+        return CompactActorRow(
+            actor: actor,
+            viewerState: effectiveViewerState(for: actor),
+            avatarSize: 30,
+            trailingText: ageDate.map { relativeAge(from: $0) },
+            subtitle: subtitle,
+            showsNewBadge: actor.isNew,
+            descriptionText: actor.description ?? profileStats[actor.did]?.description
+        )
     }
 
     // MARK: - Follow / Unfollow via Double-Tap
@@ -1244,6 +1255,7 @@ struct RelationshipsView: View {
         actors = []
         profileStats = [:]
         sourceTotal = nil
+        statusMessage = nil
         errorMessage = nil
 
         let cached: [BlueskyActor] = if let key = cacheKey {
@@ -1253,7 +1265,7 @@ struct RelationshipsView: View {
         }
 
         if !cached.isEmpty {
-            actors = cached
+            actors = sortedActors(cached)
             isLoading = false
         } else {
             isLoading = true
@@ -1266,11 +1278,22 @@ struct RelationshipsView: View {
     private func refresh() async {
         guard let account = accountStore.activeAccount else { return }
         let appPassword = accountStore.appPassword(for: account)
-        // Clear count so title shows loading state
+        // Clear count and the old "X of Y loaded" banner so the refresh starts clean
         sourceTotal = nil
+        statusMessage = nil
         isRefreshing = true
         await fetchFromAPI(account: account, appPassword: appPassword)
         isRefreshing = false
+    }
+
+    /// Orders actors newest-first: block records by their block date, followers/following by
+    /// the account creation date (the age shown on each row). Undated entries sink to the bottom.
+    private func sortedActors(_ list: [BlueskyActor]) -> [BlueskyActor] {
+        if mode == .blocking || mode == .blockedBy {
+            list.sorted { ($0.blockedDate ?? .distantPast) > ($1.blockedDate ?? .distantPast) }
+        } else {
+            list.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+        }
     }
 
     /// Fetches actors from the Bluesky/CloudSky API based on mode, then caches the result.
@@ -1307,16 +1330,16 @@ struct RelationshipsView: View {
                 sourceTotal = r.totalCount
                 onCountUpdate?(mode, r.totalCount)
             }
-            if mode == .blocking || mode == .blockedBy {
-                actors = result.sorted { ($0.blockedDate ?? .distantPast) > ($1.blockedDate ?? .distantPast) }
-            } else {
-                actors = result
-            }
+            actors = sortedActors(result)
 
             // Fetch block record URIs for unblocking in Blocking mode
             if mode == .blocking, let uris = try? await container.social.fetchExistingBlockRecordURIs(account: account, appPassword: appPassword) {
                 blockRecordURIs = uris
             }
+
+            // A successful (re)load resets the previous "X of Y loaded" notice; the mismatch
+            // check below re-adds it only when the list is still short.
+            statusMessage = nil
 
             // Show status if loaded count differs from expected total. "Blocked by" is no
             // longer excluded: a profile batch that stays unresolved after its retry leaves

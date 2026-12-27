@@ -75,6 +75,11 @@ struct SettingsView: View {
         )
     }
 
+    /// The interval currently selected in the auto-block-back preference, clamped to a valid case.
+    private var currentAutoBlockBackInterval: AutoBlockBackService.Interval {
+        AutoBlockBackService.Interval(rawValue: sanitizedIntervalBinding.wrappedValue) ?? .twentyMinutes
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -125,14 +130,49 @@ struct SettingsView: View {
                     .accessibilityHint(loc("settings.autoblock.hint"))
 
                     if autoBlockBackEnabled {
-                        Picker(selection: sanitizedIntervalBinding) {
+                        // Single-row menu picker: label on the left, compact selected value and
+                        // chevron on the right. A native `Picker` with this long label wrapped the
+                        // value onto a second line, so the row is built by hand.
+                        Menu {
                             ForEach(AutoBlockBackService.Interval.allCases) { interval in
-                                Text(loc(interval.labelKey))
-                                    .tag(interval.rawValue)
+                                Button {
+                                    autoBlockBackInterval = interval.rawValue
+                                } label: {
+                                    if interval == currentAutoBlockBackInterval {
+                                        Label {
+                                            Text(loc(interval.labelKey))
+                                        } icon: {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    } else {
+                                        Text(loc(interval.labelKey))
+                                    }
+                                }
                             }
                         } label: {
-                            settingLabel(loc("settings.autoblock.interval"), icon: "clock.arrow.circlepath", tint: .warningOrange)
+                            HStack(spacing: 8) {
+                                settingLabel(loc("settings.autoblock.interval"), icon: "clock.arrow.circlepath", tint: .warningOrange)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                Spacer(minLength: 8)
+                                HStack(spacing: 4) {
+                                    Text(loc(currentAutoBlockBackInterval.labelKey))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .layoutPriority(1)
+                            }
+                            .contentShape(Rectangle())
+                            .foregroundStyle(.primary)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(loc("settings.autoblock.interval"))
+                        .accessibilityValue(loc(currentAutoBlockBackInterval.labelKey))
                     }
 
                     Toggle(isOn: $confirmBlocks) {

@@ -233,6 +233,66 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertNotEqual(store.activeAccount?.handle, "unknown.bsky.social")
     }
 
+    // MARK: - Quick Switch (Tab Bar Cycle)
+
+    func testNextSwitchableAccountCyclesAndWraps() async {
+        let (store, _) = makeStore()
+        let client = MockAuthenticatingClient()
+        await addTestAccount(store: store, client: client, handle: "alpha.bsky.social")
+        await addTestAccount(store: store, client: client, handle: "beta.bsky.social")
+        await addTestAccount(store: store, client: client, handle: "gamma.bsky.social")
+        let alpha = store.accounts[0]
+        let beta = store.accounts[1]
+        let gamma = store.accounts[2]
+
+        store.setActiveAccount(alpha)
+        XCTAssertEqual(store.nextSwitchableAccount()?.id, beta.id)
+        store.setActiveAccount(beta)
+        XCTAssertEqual(store.nextSwitchableAccount()?.id, gamma.id)
+        store.setActiveAccount(gamma)
+        XCTAssertEqual(store.nextSwitchableAccount()?.id, alpha.id, "Quick switch must wrap around")
+    }
+
+    func testNextSwitchableAccountSkipsDeactivatedAccounts() async {
+        let (store, _) = makeStore()
+        let client = MockAuthenticatingClient()
+        await addTestAccount(store: store, client: client, handle: "alpha.bsky.social")
+        await addTestAccount(store: store, client: client, handle: "beta.bsky.social")
+        await addTestAccount(store: store, client: client, handle: "gamma.bsky.social")
+        let alpha = store.accounts[0]
+        let beta = store.accounts[1]
+        let gamma = store.accounts[2]
+
+        store.deactivatedAccountIDs.insert(beta.id)
+        store.setActiveAccount(alpha)
+
+        XCTAssertEqual(store.nextSwitchableAccount()?.id, gamma.id)
+    }
+
+    func testNextSwitchableAccountNilWithoutOtherAccounts() async {
+        let (emptyStore, _) = makeStore(functionName: #function + "-empty")
+        XCTAssertNil(emptyStore.nextSwitchableAccount())
+
+        let (store, _) = makeStore(functionName: #function + "-single")
+        let client = MockAuthenticatingClient()
+        await addTestAccount(store: store, client: client, handle: "alpha.bsky.social")
+        XCTAssertNil(store.nextSwitchableAccount())
+    }
+
+    func testNextSwitchableAccountNilWhenAllOthersDeactivated() async {
+        let (store, _) = makeStore()
+        let client = MockAuthenticatingClient()
+        await addTestAccount(store: store, client: client, handle: "alpha.bsky.social")
+        await addTestAccount(store: store, client: client, handle: "beta.bsky.social")
+        let alpha = store.accounts[0]
+        let beta = store.accounts[1]
+
+        store.deactivatedAccountIDs.insert(beta.id)
+        store.setActiveAccount(alpha)
+
+        XCTAssertNil(store.nextSwitchableAccount())
+    }
+
     // MARK: - Switch Account (Cache Reset)
 
     func testSwitchAccountClearsThreadCacheAndTracksPrevious() async {

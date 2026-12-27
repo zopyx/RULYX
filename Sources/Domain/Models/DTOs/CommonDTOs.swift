@@ -230,7 +230,9 @@ func relativeTimeString(from date: Date) -> String {
         return loc(key).replacingOccurrences(of: "{n}", with: "\(days)")
     }
 
-    return date.formatted(date: .abbreviated, time: .omitted)
+    // Beyond the relative window, fall back to the official locale date format from the
+    // device's iOS settings (e.g. DD.MM.YYYY in Germany, M/d/yyyy in the US).
+    return date.formatted(date: .numeric, time: .omitted)
 }
 
 /// Maps the API's `ProfileViewerState` to the app's domain model `BlueskyViewerState`.

@@ -13,6 +13,9 @@ struct ChatMessageBubble: View {
     var onReact: ((String) -> Void)?
     /// Whether this bubble's reaction picker popup is currently shown.
     var isReactionPickerPresented = false
+    /// Consecutive messages from the same sender hide the timestamp except on the last bubble
+    /// of the group, keeping the stack calm.
+    var showsTimestamp = true
     /// Long-press handler asking the parent to show/hide this bubble's picker.
     var onToggleReactionPicker: (() -> Void)?
     /// Dismisses the picker after an action (react/copy) was taken.
@@ -48,10 +51,10 @@ struct ChatMessageBubble: View {
     var body: some View {
         HStack {
             if isOutgoing {
-                Spacer(minLength: 60)
+                Spacer(minLength: 44)
             }
 
-            VStack(alignment: isOutgoing ? .trailing : .leading, spacing: 4) {
+            VStack(alignment: isOutgoing ? .trailing : .leading, spacing: 2) {
                 Text(mentionAttributedString(from: message.text, isOutgoing: isOutgoing))
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
@@ -63,51 +66,55 @@ struct ChatMessageBubble: View {
                         return .systemAction
                     })
 
-                HStack(spacing: 4) {
-                    if isPending {
-                        Image(systemName: "clock")
-                            .font(.caption2)
-                            .foregroundStyle(isOutgoing ? .white.opacity(0.9) : Color(.secondaryLabel))
-                    }
-
-                    if hasFailed {
-                        Button {
-                            onRetry?()
-                        } label: {
-                            Image(systemName: "exclamationmark.circle.fill")
+                if showsTimestamp || isPending || hasFailed || !message.reactions.isEmpty {
+                    HStack(spacing: 4) {
+                        if isPending {
+                            Image(systemName: "clock")
                                 .font(.caption2)
-                                .foregroundStyle(Color.errorRed)
+                                .foregroundStyle(isOutgoing ? .white.opacity(0.9) : Color(.secondaryLabel))
                         }
-                    }
 
-                    if !message.reactions.isEmpty {
-                        let grouped = Dictionary(grouping: message.reactions, by: { $0.value })
-                        ForEach(Array(grouped.keys.sorted()), id: \.self) { emoji in
-                            HStack(spacing: 2) {
-                                Text(emoji)
+                        if hasFailed {
+                            Button {
+                                onRetry?()
+                            } label: {
+                                Image(systemName: "exclamationmark.circle.fill")
                                     .font(.caption2)
-                                if grouped[emoji]!.count > 1 {
-                                    Text("\(grouped[emoji]!.count)")
-                                        .font(.caption2.weight(.semibold))
-                                }
+                                    .foregroundStyle(Color.errorRed)
                             }
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(.ultraThinMaterial))
+                        }
+
+                        if !message.reactions.isEmpty {
+                            let grouped = Dictionary(grouping: message.reactions, by: { $0.value })
+                            ForEach(Array(grouped.keys.sorted()), id: \.self) { emoji in
+                                HStack(spacing: 2) {
+                                    Text(emoji)
+                                        .font(.caption2)
+                                    if grouped[emoji]!.count > 1 {
+                                        Text("\(grouped[emoji]!.count)")
+                                            .font(.caption2.weight(.semibold))
+                                    }
+                                }
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(.ultraThinMaterial))
+                            }
+                        }
+
+                        if showsTimestamp {
+                            Text(timeString)
+                                .font(.caption2)
+                                .foregroundStyle(isOutgoing ? .white.opacity(0.9) : Color(.secondaryLabel))
                         }
                     }
-
-                    Text(timeString)
-                        .font(.caption2)
-                        .foregroundStyle(isOutgoing ? .white.opacity(0.9) : Color(.secondaryLabel))
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.vertical, 7)
             .background(isOutgoing ? Color.chatBubbleOutgoing : Color(.systemGray5))
             .opacity(isPending ? 0.6 : 1.0)
-            .clipShape(BubbleShape(isOutgoing: isOutgoing))
-            .contentShape(BubbleShape(isOutgoing: isOutgoing))
+            .clipShape(bubbleShape)
+            .contentShape(bubbleShape)
             .onLongPressGesture(minimumDuration: 0.4) {
                 guard !isPending, !hasFailed, onReact != nil else { return }
                 Haptics.impact(.light)
@@ -115,17 +122,28 @@ struct ChatMessageBubble: View {
             }
 
             if !isOutgoing {
-                Spacer(minLength: 60)
+                Spacer(minLength: 44)
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 2)
+        .padding(.vertical, 1)
         .overlay {
             if isReactionPickerPresented {
                 reactionPickerPopup
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
         }
+    }
+
+    /// Modern iMessage-style bubble: generously rounded with a small corner on the sender's side.
+    private var bubbleShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: 18,
+            bottomLeadingRadius: isOutgoing ? 18 : 6,
+            bottomTrailingRadius: isOutgoing ? 6 : 18,
+            topTrailingRadius: 18,
+            style: .continuous
+        )
     }
 
     /// Compact two-row popup: quick-pick emoji row plus a copy row.

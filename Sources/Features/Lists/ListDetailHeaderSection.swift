@@ -28,13 +28,13 @@ extension ListDetailView {
 
         var body: some View {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
                     headerRow
 
                     if let owner = ownerDisplay {
                         Divider()
                             .overlay(Color.rulyxSeparator)
-                        ownerSection(owner)
+                        ownerRow(owner)
                     }
                 }
                 .padding(14)
@@ -47,6 +47,7 @@ extension ListDetailView {
 
         // MARK: - Header Row
 
+        /// List identity: avatar, title (with member count) and description.
         private var headerRow: some View {
             HStack(alignment: .top, spacing: 14) {
                 if let avatarURL = currentList.avatarURL {
@@ -66,7 +67,7 @@ extension ListDetailView {
                     .buttonStyle(.plain)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .appFont(.title)
                         .lineLimit(3)
@@ -74,57 +75,51 @@ extension ListDetailView {
                         Text(currentList.description)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
             }
         }
 
-        // MARK: - Owner Section
+        // MARK: - Owner Row
 
-        /// Owner caption + tappable row linking to the owner's profile.
-        private func ownerSection(_ owner: BlueskyActor) -> some View {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(loc("list.detail.owner"))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                NavigationLink {
-                    BlueskyProfileView(
-                        member: BlueskyListMember(
-                            recordURI: "owner:\(owner.did)",
-                            actor: owner
-                        ),
-                        list: nil
-                    )
-                } label: {
-                    HStack(spacing: 10) {
-                        ownerAvatar(owner)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(ownerTitle(owner))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text(owner.handle.hasPrefix("did:") ? String(owner.handle.prefix(24)) : "@\(owner.handle)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .flipsForRightToLeftLayoutDirection(true)
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+        /// Inline owner footer inside the same card — small avatar, name and @handle, tappable
+        /// to open the owner's profile. No nested card and no separate "Owner" caption.
+        private func ownerRow(_ owner: BlueskyActor) -> some View {
+            NavigationLink {
+                BlueskyProfileView(
+                    member: BlueskyListMember(
+                        recordURI: "owner:\(owner.did)",
+                        actor: owner
+                    ),
+                    list: nil
+                )
+            } label: {
+                HStack(spacing: 10) {
+                    ownerAvatar(owner)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(ownerTitle(owner))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text(ownerSubtitle(owner))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
-                    .padding(10)
-                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Spacer(minLength: 8)
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(loc("list.detail.owner"))
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(loc("list.detail.owner"))
+        }
+
+        private func ownerSubtitle(_ owner: BlueskyActor) -> String {
+            owner.handle.hasPrefix("did:") ? String(owner.handle.prefix(24)) : "@\(owner.handle)"
         }
 
         private func ownerTitle(_ owner: BlueskyActor) -> String {
@@ -140,7 +135,7 @@ extension ListDetailView {
                 ThumbnailImageView(url: avatarURL, maxPixelSize: 56) {
                     ownerAvatarPlaceholder(owner)
                 }
-                .frame(width: 32, height: 32)
+                .frame(width: 28, height: 28)
                 .clipShape(Circle())
             } else {
                 ownerAvatarPlaceholder(owner)
@@ -150,7 +145,7 @@ extension ListDetailView {
         private func ownerAvatarPlaceholder(_ owner: BlueskyActor) -> some View {
             Circle()
                 .fill(Color.skyPrimary.opacity(0.16))
-                .frame(width: 32, height: 32)
+                .frame(width: 28, height: 28)
                 .overlay {
                     Text(ownerTitle(owner).prefix(1).uppercased())
                         .font(.caption.weight(.bold))

@@ -290,28 +290,19 @@ struct ListDetailView: View {
 
     // MARK: - Toolbar
 
+    /// Single overflow menu in the top-right corner: the modern iOS pattern of one `ellipsis`
+    /// control that groups edit, AI screening, exports, refresh and delete, instead of a row of
+    /// five separate toolbar icons.
     @ToolbarContentBuilder
     private func toolbarContent() -> some ToolbarContent {
-        if !viewModel.members.isEmpty {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showAIScreen = true } label: {
-                    Image(systemName: "brain")
-                        .accessibilityLabel(loc("ai.screen.title"))
-                }
-            }
+        ToolbarItem(placement: .topBarTrailing) {
+            listActionsMenu
         }
+    }
 
-        if isOwnedList {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(role: .destructive) {
-                    isShowingDeleteConfirmation = true
-                } label: {
-                    Label { Text(loc: "list.detail.delete") } icon: { Image(systemName: "trash") }
-                }
-                .accessibilityHint(loc("list.detail.delete_list.hint"))
-            }
-
-            ToolbarItem(placement: .topBarTrailing) {
+    private var listActionsMenu: some View {
+        Menu {
+            if isOwnedList {
                 Button {
                     importState.isShowingEditSheet = true
                 } label: {
@@ -319,72 +310,87 @@ struct ListDetailView: View {
                 }
                 .accessibilityHint(loc("list.detail.edit_list.hint"))
             }
-        }
 
-        ToolbarItem(placement: .topBarTrailing) {
-            HStack(spacing: 16) {
-                Menu {
-                    Button {
-                        isExporting = true
-                        Task { await exportList(format: .csv) }
-                    } label: {
-                        Label { Text(loc: "list.search.export_csv_all") } icon: { Image(systemName: "arrow.down.doc") }
-                    }
-
-                    Button {
-                        isExporting = true
-                        Task { await exportList(format: .json) }
-                    } label: {
-                        Label { Text(loc: "list.search.export_json_all") } icon: { Image(systemName: "arrow.down.doc") }
-                    }
-
-                    Button {
-                        isExporting = true
-                        Task { await exportList(format: .xlsx) }
-                    } label: {
-                        Label { Text(loc: "list.export.excel") } icon: { Image(systemName: "arrow.down.doc") }
-                    }
-
-                    Button {
-                        isExporting = true
-                        Task { await exportList(format: .ods) }
-                    } label: {
-                        Label { Text(loc: "list.export.ods") } icon: { Image(systemName: "arrow.down.doc") }
-                    }
-                } label: {
-                    if isExporting {
-                        HStack(spacing: 6) {
-                            if let fraction = exportProgressFraction {
-                                ProgressView(value: fraction)
-                                    .frame(width: 40)
-                                    .scaleEffect(x: 1, y: 0.6)
-                            } else {
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                            }
-                            if let msg = exportProgressMessage {
-                                Text(msg)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } else {
-                        Image(systemName: "arrow.down.doc")
-                    }
+            if !viewModel.members.isEmpty {
+                Button { showAIScreen = true } label: {
+                    Label { Text(loc: "ai.screen.title") } icon: { Image(systemName: "brain") }
                 }
-                .disabled(isExporting)
+            }
+
+            Menu {
+                Button {
+                    isExporting = true
+                    Task { await exportList(format: .csv) }
+                } label: {
+                    Label { Text(loc("list.search.export_csv_all")) } icon: { Image(systemName: "tablecells") }
+                }
 
                 Button {
-                    Task {
-                        guard let account = accountStore.activeAccount,
-                              let appPassword = accountStore.appPassword(for: account) else { return }
-                        await reloadListContext(account: account, appPassword: appPassword)
-                    }
+                    isExporting = true
+                    Task { await exportList(format: .json) }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
+                    Label { Text(loc("list.search.export_json_all")) } icon: { Image(systemName: "curlybraces") }
                 }
-                .disabled(isExporting || accountStore.activeAccount == nil)
+
+                Button {
+                    isExporting = true
+                    Task { await exportList(format: .xlsx) }
+                } label: {
+                    Label { Text(loc("list.export.excel")) } icon: { Image(systemName: "square.grid.3x3") }
+                }
+
+                Button {
+                    isExporting = true
+                    Task { await exportList(format: .ods) }
+                } label: {
+                    Label { Text(loc("list.export.ods")) } icon: { Image(systemName: "square.grid.3x3.fill") }
+                }
+            } label: {
+                Label { Text(loc("lists.export.title")) } icon: { Image(systemName: "square.and.arrow.up") }
             }
+            .disabled(isExporting)
+
+            Button {
+                Task {
+                    guard let account = accountStore.activeAccount,
+                          let appPassword = accountStore.appPassword(for: account) else { return }
+                    await reloadListContext(account: account, appPassword: appPassword)
+                }
+            } label: {
+                Label { Text(loc("list.detail.refresh")) } icon: { Image(systemName: "arrow.clockwise") }
+            }
+            .disabled(isExporting || accountStore.activeAccount == nil)
+
+            if isOwnedList {
+                Divider()
+                Button(role: .destructive) {
+                    isShowingDeleteConfirmation = true
+                } label: {
+                    Label { Text(loc("list.detail.delete")) } icon: { Image(systemName: "trash") }
+                }
+                .accessibilityHint(loc("list.detail.delete_list.hint"))
+            }
+        } label: {
+            menuLabel
+        }
+        .accessibilityLabel(exportProgressMessage ?? loc("list.detail.more_actions"))
+        .disabled(isExporting)
+    }
+
+    /// The overflow button shows a small progress indicator while an export is running.
+    @ViewBuilder private var menuLabel: some View {
+        if isExporting {
+            if let fraction = exportProgressFraction {
+                ProgressView(value: fraction)
+                    .frame(width: 22)
+                    .scaleEffect(x: 1, y: 0.6)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        } else {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
         }
     }
 

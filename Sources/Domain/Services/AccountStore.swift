@@ -450,6 +450,21 @@ final class AccountStore: ObservableObject, AccountStoreProtocol {
         deactivatedAccountIDs.contains(account.id)
     }
 
+    /// Returns the account the tab-bar quick switch cycles to next: the following account in
+    /// saved order, wrapping around and skipping deactivated accounts (they cannot
+    /// authenticate without fresh credentials). Defaults to the active account as the origin.
+    /// Returns `nil` when there is no other switchable account.
+    func nextSwitchableAccount(after accountID: UUID? = nil) -> AppAccount? {
+        let accounts = accounts
+        guard accounts.count > 1,
+              let currentID = accountID ?? activeAccountID,
+              let currentIndex = accounts.firstIndex(where: { $0.id == currentID })
+        else { return nil }
+        return (1 ..< accounts.count)
+            .map { accounts[(currentIndex + $0) % accounts.count] }
+            .first { !isDeactivated($0) }
+    }
+
     /// Sets or clears a user-defined label for an account.
     func setLabel(for account: AppAccount, label: String?) {
         guard let index = accounts.firstIndex(of: account) else { return }

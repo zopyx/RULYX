@@ -138,7 +138,8 @@ struct ConversationDetailView: View {
                         Label(loc("chat.delete"), systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.semibold))
                 }
             }
         }
@@ -236,13 +237,18 @@ struct ConversationDetailView: View {
                         }
                     }
 
-                    let withIds = convoMessages.enumerated().map { index, kind in
-                        (id: "msg-\(idFor(kind))-\(index)", kind: kind)
-                    }
-
-                    ForEach(withIds, id: \.id) { item in
-                        messageView(for: item.kind)
-                            .id(item.id)
+                    ForEach(renderItems) { item in
+                        VStack(spacing: 0) {
+                            if let dayLabel = item.dayLabel {
+                                daySeparatorView(dayLabel)
+                            }
+                            if item.isBeforeUnreadDivider {
+                                unreadDividerView
+                            }
+                            messageView(for: item.kind, showsTimestamp: item.showsTimestamp)
+                                .padding(.top, item.isFirstInGroup ? 6 : 2)
+                        }
+                        .id(item.id)
                     }
 
                     Color.clear
@@ -283,13 +289,20 @@ struct ConversationDetailView: View {
         }
     }
 
-    /// Bottom input bar with text field and send button.
+    /// Bottom input bar: growing multi-line field in a rounded surface plus a circular send
+    /// button that turns brand-blue only when there is something to send.
     private var sendBar: some View {
-        HStack(spacing: 8) {
-            TextField(loc("chat.message.placeholder"), text: $messageText)
-                .textFieldStyle(.roundedBorder)
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField(loc("chat.message.placeholder"), text: $messageText, axis: .vertical)
+                .lineLimit(1 ... 5)
                 .focused($isFocused)
                 .disabled(chatStore.isSendingMessage)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color(.secondarySystemBackground))
+                )
 
             Button {
                 let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -299,18 +312,23 @@ struct ConversationDetailView: View {
             } label: {
                 if chatStore.isSendingMessage {
                     ProgressView()
-                        .frame(width: 32, height: 32)
+                        .frame(width: 34, height: 34)
                 } else {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(messageText.trimmingCharacters(in: .whitespaces).isEmpty ? Color(.secondaryLabel) : Color.skyPrimary)
+                    let isEmpty = messageText.trimmingCharacters(in: .whitespaces).isEmpty
+                    Image(systemName: "arrow.up")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle().fill(isEmpty ? Color(.systemGray3) : Color.skyPrimary)
+                        )
                 }
             }
             .disabled(messageText.trimmingCharacters(in: .whitespaces).isEmpty || chatStore.isSendingMessage)
+            .accessibilityLabel(loc("chat.send"))
         }
-        .padding(.horizontal)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .frame(minHeight: 44)
         .background(.bar)
     }
 
@@ -337,9 +355,104 @@ struct ConversationDetailView: View {
         }
     }
 
+    // MARK: - Timeline Grouping
+
+    /// One rendered row in the message timeline: carries day separator and grouping hints so
+    /// consecutive messages from the same sender collapse visually.
+    private struct ChatRenderItem: Identifiable {
+        let id: String
+        let kind: ChatMessageKind
+        let dayLabel: String?
+        let showsTimestamp: Bool
+        let isFirstInGroup: Bool
+        let isBeforeUnreadDivider: Bool
+    }
+
+    private func itemInfo(_ kind: ChatMessageKind) -> (date: Date, sender: String?) {
+        switch kind {
+        case let .message(m): (m.sentAt, m.senderDID)
+        case let .deleted(d): (d.sentAt, nil)
+        case let .system(s): (s.sentAt, nil)
+        }
+    }
+
+    private var renderItems: [ChatRenderItem] {
+        let msgs = convoMessages
+        let calendar = Calendar.current
+        let unread = conversation.unreadCount
+        let unreadStart = unread > 0 && unread < msgs.count ? msgs.count - unread : nil
+        return msgs.enumerated().map { index, kind in
+            let current = itemInfo(kind)
+            let previous = index > 0 ? itemInfo(msgs[index - 1]) : nil
+            let next = index + 1 < msgs.count ? itemInfo(msgs[index + 1]) : nil
+
+            func sameSender(_ other: (date: Date, sender: String?)?) -> Bool {
+                guard let other, let sender = current.sender, other.sender == sender else { return false }
+                return calendar.isDate(other.date, inSameDayAs: current.date)
+                    && abs(other.date.timeIntervalSince(current.date)) < 300
+            }
+
+            let newDay = previous.map { !calendar.isDate($0.date, inSameDayAs: current.date) } ?? true
+            return ChatRenderItem(
+                id: "msg-\(idFor(kind))-\(index)",
+                kind: kind,
+                dayLabel: newDay ? dayLabel(for: current.date) : nil,
+                showsTimestamp: !sameSender(next),
+                isFirstInGroup: !sameSender(previous),
+                isBeforeUnreadDivider: unreadStart == index
+            )
+        }
+    }
+
+    private func dayLabel(for date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) {
+            return loc("profile.manage_posts.relative.today")
+        }
+        if calendar.isDateInYesterday(date) {
+            return loc("chat.day.yesterday")
+        }
+        return date.formatted(
+            .dateTime.day().month(.abbreviated).year()
+                .locale(Locale(identifier: localizationManager.currentLanguage))
+        )
+    }
+
+    /// Small capsule chip separating messages by calendar day.
+    private func daySeparatorView(_ label: String) -> some View {
+        HStack {
+            Spacer()
+            Text(label)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Color(.tertiarySystemFill)))
+            Spacer()
+        }
+        .padding(.vertical, 8)
+    }
+
+    /// Thin divider marking where the unread messages start.
+    private var unreadDividerView: some View {
+        HStack(spacing: 8) {
+            Rectangle()
+                .fill(Color.skyPrimary.opacity(0.35))
+                .frame(height: 1)
+            Text(loc: "profile.moderation.unread")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Color.skyPrimary)
+            Rectangle()
+                .fill(Color.skyPrimary.opacity(0.35))
+                .frame(height: 1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
     /// Renders a message bubble, deleted placeholder, or system message.
     @ViewBuilder
-    private func messageView(for kind: ChatMessageKind) -> some View {
+    private func messageView(for kind: ChatMessageKind, showsTimestamp: Bool = true) -> some View {
         switch kind {
         case let .message(msg):
             ChatMessageBubble(
@@ -352,6 +465,7 @@ struct ConversationDetailView: View {
                     Task { await chatStore.toggleReaction(convoId: conversation.id, messageId: msg.id, value: emoji) }
                 },
                 isReactionPickerPresented: reactionPickerMessageID == msg.id,
+                showsTimestamp: showsTimestamp,
                 onToggleReactionPicker: {
                     withAnimation {
                         reactionPickerMessageID = reactionPickerMessageID == msg.id ? nil : msg.id

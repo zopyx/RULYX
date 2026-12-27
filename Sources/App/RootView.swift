@@ -102,22 +102,38 @@ struct RootView: View {
             .foregroundStyle(isSelected ? tint : Color(uiColor: .secondaryLabel))
         }
 
+        /// Filled variant of the symbol when SF Symbols ships one — the selected tab shows the
+        /// solid glyph, unselected tabs stay outlined, so the active destination reads at a
+        /// glance.
+        private static func glyph(for name: String, filled: Bool) -> String {
+            guard filled else { return name }
+            let candidate = name + ".fill"
+            return UIImage(systemName: candidate) != nil ? candidate : name
+        }
+
         private var icon: some View {
-            Image(systemName: item.icon)
+            Image(systemName: Self.glyph(for: item.icon, filled: isSelected))
                 .font(.system(size: 20, weight: isSelected ? .semibold : .regular))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(iconStyle)
                 .scaledToFit()
+        }
+
+        /// Selected tabs show the filled glyph in the brand tint; unselected tabs keep the neutral
+        /// label colour inherited from the enclosing Group (no gradient — the bar stays calm).
+        private var iconStyle: AnyShapeStyle {
+            guard isSelected else { return AnyShapeStyle(Color(uiColor: .secondaryLabel)) }
+            return AnyShapeStyle(tint)
         }
     }
 
     /// The account switcher button in the bottom tab bar.
     ///
-    /// The slot doubles as the Accounts tab: a tap selects the Accounts screen, and a further tap
-    /// while that screen is already visible cycles to the next account. Long press opens the
-    /// account switcher sheet from anywhere.
-    ///
-    /// Selecting the tab comes first because the Accounts screen must stay reachable on a fresh
-    /// install: with zero (or one) accounts there is nothing to cycle to, and no other control in
-    /// the app leads to the Add Account form.
+    /// A short tap switches straight to the next account (wrapping around) without opening the
+    /// Accounts tab — the quick switch. The Accounts screen stays reachable through the
+    /// long-press switcher sheet's "Manage Accounts" row, and a tap falls back to opening that
+    /// tab when there is nothing to switch to (zero or one account, e.g. a fresh install).
+    /// Long press opens the account switcher sheet from anywhere.
     private var accountSwitcherButton: some View {
         let buttonTint: Color = .skyPrimary
         let isSelected = workspaceStore.selectedTab == .account
@@ -150,27 +166,23 @@ struct RootView: View {
         )
     }
 
-    /// Opens the Accounts tab; once that tab is the visible one, a tap cycles to the next account.
+    /// Short tap: switch straight to the next account in place (no Accounts tab in between).
+    /// With fewer than two accounts there is nothing to switch to, so the tap opens the
+    /// Accounts tab — the only route to the Add Account form on a fresh install.
     private func handleAccountSlotTap() {
-        guard workspaceStore.selectedTab == .account, accountStore.accounts.count > 1 else {
+        guard accountStore.accounts.count > 1 else {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
                 workspaceStore.selectedTab = .account
             }
             return
         }
-        // Cycling from inside the Accounts screen stays there: yanking the user back to the
-        // moderation root on a tap they aimed at the tab they are already on reads as a glitch.
         cycleToNextAccount(keepingCurrentTab: true)
     }
 
-    /// Cycles to the next account in the saved accounts list, wrapping around.
+    /// Cycles to the next account in the saved accounts list, wrapping around and skipping
+    /// deactivated accounts (they cannot authenticate without fresh credentials).
     private func cycleToNextAccount(keepingCurrentTab: Bool = false) {
-        guard accountStore.accounts.count > 1,
-              let activeID = accountStore.activeAccountID,
-              let currentIndex = accountStore.accounts.firstIndex(where: { $0.id == activeID })
-        else { return }
-        let nextIndex = (currentIndex + 1) % accountStore.accounts.count
-        let nextAccount = accountStore.accounts[nextIndex]
+        guard let nextAccount = accountStore.nextSwitchableAccount() else { return }
         Haptics.selection()
         switchAccount(nextAccount, keepingCurrentTab: keepingCurrentTab)
     }
@@ -334,7 +346,11 @@ struct RootView: View {
                 // `app.buttons["tab-accounts"]`.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(loc("account.switcher.label"))
-                .accessibilityHint(loc("account.switcher.toolbar_hint"))
+                .accessibilityHint(loc(
+                    accountStore.accounts.count > 1
+                        ? "account.switcher.toolbar_hint_cycle"
+                        : "account.switcher.toolbar_hint"
+                ))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("tab-accounts")
                 .id(WorkspaceTab.account.rawValue)
