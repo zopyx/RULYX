@@ -26,7 +26,7 @@ struct ManagePostsView: View {
                     LoadingPanel(message: loc("profile.posts.loading"))
                 } else if let error = viewModel.errorMessage, viewModel.posts.isEmpty {
                     ContentUnavailableView(
-                        loc("list.detail.alert_title"),
+                        loc("profile.manage_posts.error_title"),
                         systemImage: "exclamationmark.bubble",
                         description: Text(error)
                     )
@@ -58,15 +58,34 @@ struct ManagePostsView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if viewModel.isSelecting {
-                        Button(loc("actions.cancel")) {
-                            viewModel.exitSelectMode()
+                    Menu {
+                        if viewModel.isSelecting {
+                            Button {
+                                viewModel.exitSelectMode()
+                            } label: {
+                                Label { Text(loc("actions.cancel")) } icon: { Image(systemName: "xmark") }
+                            }
+                        } else {
+                            Button {
+                                viewModel.isSelecting = true
+                            } label: {
+                                Label { Text(loc("profile.manage_posts.select")) } icon: { Image(systemName: "checkmark.circle") }
+                            }
                         }
-                    } else {
-                        Button(loc("profile.manage_posts.select")) {
-                            viewModel.isSelecting = true
+
+                        Divider()
+
+                        Button(role: .destructive) {
+                            viewModel.nuclearDeleteLevel = 1
+                        } label: {
+                            Label { Text(loc("profile.manage_posts.delete_all")) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                         }
+                        .disabled(viewModel.posts.isEmpty)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.body.weight(.semibold))
                     }
+                    .accessibilityLabel(loc("rel.more_actions"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ToolbarCloseButton()
@@ -200,33 +219,7 @@ struct ManagePostsView: View {
     /// Main list with search, date filter, bulk/nuclear delete, and posts.
     private var listContent: some View {
         List {
-            searchSection
             dateFilterSection
-
-            if viewModel.isSelecting, !viewModel.selectedURIs.isEmpty {
-                Section {
-                    Button(role: .destructive) {
-                        viewModel.showBulkConfirm = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "trash")
-                            Text(
-                                loc("profile.manage_posts.delete_selected")
-                                    .replacingOccurrences(of: "{n}", with: "\(viewModel.selectedURIs.count)")
-                            )
-                        }
-                    }
-                    Button(role: .destructive) {
-                        viewModel.nuclearDeleteLevel = 1
-                    } label: {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                            Text(loc("profile.manage_posts.delete_all"))
-                                .foregroundStyle(Color.errorRed)
-                        }
-                    }
-                }
-            }
 
             ForEach(viewModel.sortedFilteredPosts, id: \.post.uri) { entry in
                 postRow(for: entry)
@@ -246,7 +239,12 @@ struct ManagePostsView: View {
                             }
                         }
                     }
-                    .opacity(viewModel.isSelecting && !viewModel.selectedURIs.contains(entry.post.uri) ? 0.6 : 1)
+                    .listRowBackground(
+                        viewModel.isSelecting && viewModel.selectedURIs.contains(entry.post.uri)
+                            ? Color.skyPrimary.opacity(0.10)
+                            : Color.clear
+                    )
+                    .opacity(viewModel.isSelecting && !viewModel.selectedURIs.contains(entry.post.uri) ? 0.65 : 1)
             }
             .postInfiniteScroll(
                 entry: viewModel.sortedFilteredPosts.last ?? viewModel.posts.first!,
@@ -279,6 +277,12 @@ struct ManagePostsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .searchable(text: $viewModel.searchText, prompt: Text(loc("profile.manage_posts.search")))
+        .safeAreaInset(edge: .bottom) {
+            if viewModel.isSelecting {
+                selectionBar
+            }
+        }
         .refreshable {
             guard let account = accountStore.activeAccount,
                   let password = accountStore.appPassword(for: account) else { return }
@@ -287,77 +291,129 @@ struct ManagePostsView: View {
         .environment(\.editMode, .constant(viewModel.isSelecting ? .active : .inactive))
     }
 
-    /// Search text field with clear button.
-    private var searchSection: some View {
-        Section {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .font(.subheadline)
-                TextField(loc("profile.manage_posts.search"), text: $viewModel.searchText)
-                    .textFieldStyle(.plain)
-                    .font(.subheadline)
-                if !viewModel.searchText.isEmpty {
-                    Button {
-                        viewModel.searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(loc("actions.clear_search"))
-                }
-            }
-            .padding(.vertical, 4)
-        }
+    // MARK: - Date Filter
+
+    /// True while a custom from/to range is active (no preset chip selected).
+    private var isCustomRangeActive: Bool {
+        viewModel.relativeDateFilter == nil && (viewModel.fromDate != nil || viewModel.toDate != nil)
     }
 
-    /// Preset date range filter chips and custom date pickers.
+    /// Shiny preset date chips plus a custom-range chip; date pickers appear below when active.
     private var dateFilterSection: some View {
         Section {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(ManagePostsViewModel.RelativeDateOption.allCases, id: \.self) { option in
-                        Button {
-                            if viewModel.relativeDateFilter == option {
-                                viewModel.relativeDateFilter = nil
+                        filterChip(
+                            title: loc(option.label),
+                            isActive: viewModel.relativeDateFilter == option
+                        ) {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                if viewModel.relativeDateFilter == option {
+                                    viewModel.relativeDateFilter = nil
+                                    viewModel.fromDate = nil
+                                    viewModel.toDate = nil
+                                } else {
+                                    viewModel.relativeDateFilter = option
+                                    viewModel.fromDate = option.dateFrom
+                                    viewModel.toDate = option == .allTime ? nil : Date()
+                                }
+                            }
+                        }
+                    }
+
+                    filterChip(
+                        title: loc("profile.manage_posts.custom_range"),
+                        isActive: isCustomRangeActive
+                    ) {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            if isCustomRangeActive {
                                 viewModel.fromDate = nil
                                 viewModel.toDate = nil
                             } else {
-                                viewModel.relativeDateFilter = option
-                                viewModel.fromDate = option.dateFrom
-                                viewModel.toDate = option == .allTime ? nil : Date()
+                                viewModel.relativeDateFilter = nil
+                                viewModel.fromDate = Calendar.current.date(byAdding: .month, value: -1, to: Date())
+                                viewModel.toDate = Date()
                             }
-                        } label: {
-                            Text(loc(option.label))
-                                .font(.caption)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(viewModel.relativeDateFilter == option ? Color.accentColor : Color(.systemGray6))
-                                .foregroundStyle(viewModel.relativeDateFilter == option ? Color.white : Color.primary)
-                                .clipShape(Capsule())
                         }
                     }
                 }
                 .padding(.vertical, 4)
+                .padding(.horizontal, 2)
             }
 
             if viewModel.fromDate != nil || viewModel.toDate != nil {
                 dateFilterPickers
-            }
-
-            if viewModel.fromDate == nil, viewModel.toDate == nil {
-                Button {
-                    viewModel.fromDate = Calendar.current.date(byAdding: .month, value: -1, to: Date())
-                    viewModel.toDate = Date()
-                } label: {
-                    HStack {
-                        Image(systemName: "calendar")
-                        Text(loc("profile.manage_posts.custom_range"))
-                    }
-                }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+    }
+
+    /// Capsule chip: brand-blue gradient wash + rim when active, quiet fill otherwise.
+    private func filterChip(title: String, isActive: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(isActive ? .semibold : .medium))
+                .foregroundStyle(isActive ? Color.white : Color.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background {
+                    if isActive {
+                        Capsule(style: .continuous).fill(
+                            LinearGradient(
+                                colors: [Color.skyPrimary, Color.skyAccent],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    } else {
+                        Capsule(style: .continuous).fill(Color(.tertiarySystemFill))
+                    }
+                }
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.08), lineWidth: 0.5)
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    /// Bottom action bar shown while selecting: selection count plus the destructive bulk-delete
+    /// action. The "delete all" option lives in the top-right menu.
+    private var selectionBar: some View {
+        HStack(spacing: 12) {
+            Text("\(viewModel.selectedURIs.count)")
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Color.skyPrimary.opacity(0.16)))
+                .foregroundStyle(Color.skyPrimary)
+                .accessibilityHidden(true)
+
+            Button(role: .destructive) {
+                viewModel.showBulkConfirm = true
+            } label: {
+                Label {
+                    Text(
+                        loc("profile.manage_posts.delete_selected")
+                            .replacingOccurrences(of: "{n}", with: "\(viewModel.selectedURIs.count)")
+                    )
+                } icon: {
+                    Image(systemName: "trash")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.errorRed)
+            .disabled(viewModel.selectedURIs.isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
     /// From/to date pickers for custom date range filtering.
@@ -402,40 +458,28 @@ struct ManagePostsView: View {
                 .datePickerStyle(.compact)
             }
         }
-        .padding(.bottom, 6)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.bottom, 2)
     }
 
     /// A single post row with optional selection checkbox.
     private func postRow(for entry: RichFeedEntry) -> some View {
-        HStack(spacing: 12) {
+        let isSelected = viewModel.selectedURIs.contains(entry.post.uri)
+        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        return HStack(spacing: 12) {
             if viewModel.isSelecting {
-                _ = Image(
-                    systemName: viewModel.selectedURIs.contains(entry.post.uri)
-                        ? "checkmark.circle.fill"
-                        : "circle"
-                )
-                .foregroundStyle(
-                    viewModel.selectedURIs.contains(entry.post.uri)
-                        ? AnyShapeStyle(Color.accentColor)
-                        : AnyShapeStyle(.tertiary)
-                )
-                .font(.title3)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(
-                    viewModel.selectedURIs.contains(entry.post.uri)
-                        ? loc("a11y.selected")
-                        : loc("a11y.not_selected")
-                )
-                .onTapGesture {
-                    if viewModel.selectedURIs.contains(entry.post.uri) {
-                        viewModel.selectedURIs.remove(entry.post.uri)
-                    } else {
-                        viewModel.selectedURIs.insert(entry.post.uri)
-                    }
-                }
+                // Pure visual marker — the row-level tap gesture toggles the selection so a tap
+                // anywhere in the row (including on the marker) toggles exactly once.
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color.skyPrimary : Color(.tertiaryLabel))
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
             }
-            let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
-            return PostRowView(
+
+            PostRowView(
                 entry: entry,
                 style: .compact,
                 callbacks: PostRowCallbacks(
@@ -452,25 +496,44 @@ struct ManagePostsView: View {
     /// Modal overlay showing deletion progress with a progress bar.
     private func deleteProgressOverlay(progress: (current: Int, total: Int)) -> some View {
         ZStack {
-            Color.black.opacity(0.3)
+            Color.black.opacity(0.35)
                 .ignoresSafeArea()
-            VStack(spacing: 16) {
-                ProgressView()
-                    .scaleEffect(1.5)
+            VStack(spacing: 14) {
+                Image(systemName: "trash.fill")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color.errorRed)
+                    .padding(10)
+                    .background(Circle().fill(Color.errorRed.opacity(0.14)))
+
                 Text(
                     loc("profile.manage_posts.deleting")
                         .replacingOccurrences(of: "{n}", with: "\(progress.current)")
                         .replacingOccurrences(of: "{total}", with: "\(progress.total)")
                 )
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+
                 if progress.total > 0 {
-                    ProgressView(value: Double(progress.current), total: Double(progress.total))
-                        .padding(.horizontal)
+                    let fraction = Double(progress.current) / Double(max(progress.total, 1))
+                    ProgressView(value: fraction)
+                        .progressViewStyle(.linear)
+                        .tint(Color.errorRed)
+                        .frame(width: 200)
+                    Text("\(Int((fraction * 100).rounded())) %")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                } else {
+                    ProgressView()
                 }
             }
-            .padding(24)
-            .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .padding(22)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+            }
+            .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
         }
     }
 }

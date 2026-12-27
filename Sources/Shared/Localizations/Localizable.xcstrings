@@ -34784,6 +34784,309 @@
         }
       }
     },
+    "directreplies.error.search_blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your search account has blocked this profile, so Bluesky rejects the request. Unblock the profile or choose another search account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr Suchkonto hat dieses Profil blockiert, daher lehnt Bluesky die Anfrage ab. Entsperren Sie das Profil oder wählen Sie ein anderes Suchkonto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre compte de recherche a bloqué ce profil, Bluesky rejette donc la requête. Débloquez le profil ou choisissez un autre compte de recherche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo account di ricerca ha bloccato questo profilo, quindi Bluesky rifiuta la richiesta. Sblocca il profilo o scegli un altro account di ricerca."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索アカウントがこのプロフィールをブロックしているため、Bluesky がリクエストを拒否しています。ブロックを解除するか、別の検索アカウントを選択してください。"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的搜索账号已屏蔽此账号，因此 Bluesky 拒绝了请求。请取消屏蔽或选择其他搜索账号。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuenta de búsqueda ha bloqueado este perfil, por lo que Bluesky rechaza la solicitud. Desbloquea el perfil o elige otra cuenta de búsqueda."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua conta de busca bloqueou este perfil, por isso o Bluesky rejeita a solicitação. Desbloqueie o perfil ou escolha outra conta de busca."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색 계정이 이 프로필을 차단했기 때문에 Bluesky가 요청을 거부했습니다. 차단을 해제하거나 다른 검색 계정을 선택하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш поисковый аккаунт заблокировал этот профиль, поэтому Bluesky отклоняет запрос. Разблокируйте профиль или выберите другой поисковый аккаунт."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لقد حظر حساب البحث الخاص بك هذا الملف الشخصي، لذا يرفض Bluesky الطلب. أزل الحظر أو اختر حساب بحث آخر."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je zoekaccount heeft dit profiel geblokkeerd, daarom weigert Bluesky het verzoek. Deblokkeer het profiel of kies een ander zoekaccount."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje konto wyszukiwania zablokowało ten profil, dlatego Bluesky odrzuca żądanie. Odblokuj profil lub wybierz inne konto wyszukiwania."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arama hesabınız bu profili engelledi, bu yüzden Bluesky isteği reddediyor. Profilin engelini kaldırın veya başka bir arama hesabı seçin."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บัญชีค้นหาของคุณบล็อกโปรไฟล์นี้แล้ว Bluesky จึงปฏิเสธคำขอ ยกเลิกการบล็อกหรือเลือกบัญชีค้นหาอื่น"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tài khoản tìm kiếm của bạn đã chặn hồ sơ này nên Bluesky từ chối yêu cầu. Hãy bỏ chặn hoặc chọn tài khoản tìm kiếm khác."
+          }
+        }
+      }
+    },
+    "directreplies.error_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load replies"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten konnten nicht geladen werden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger les réponses"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare le risposte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返信を読み込めませんでした"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载回复"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las respuestas"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível carregar as respostas"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답장을 불러오지 못했습니다"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить ответы"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تحميل الردود"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon reacties niet laden"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać odpowiedzi"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıtlar yüklenemedi"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถโหลดการตอบกลับได้"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể tải câu trả lời"
+          }
+        }
+      }
+    },
+    "directreplies.fallback_active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loaded with your active account — the search account has blocked this profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Ihrem aktiven Konto geladen — das Suchkonto hat dieses Profil blockiert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargé avec votre compte actif — le compte de recherche a bloqué ce profil."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caricato con il tuo account attivo — l'account di ricerca ha bloccato questo profilo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクティブアカウントで読み込みました — 検索アカウントはこのプロフィールをブロックしています。"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已使用当前活动账号加载 — 搜索账号已屏蔽此账号。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargado con tu cuenta activa — la cuenta de búsqueda ha bloqueado este perfil."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carregado com sua conta ativa — a conta de busca bloqueou este perfil."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "활성 계정으로 불러왔습니다 — 검색 계정이 이 프로필을 차단했습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружено с активного аккаунта — поисковый аккаунт заблокировал этот профиль."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التحميل باستخدام حسابك النشط — حساب البحث حظر هذا الملف الشخصي."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geladen met je actieve account — het zoekaccount heeft dit profiel geblokkeerd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wczytano z aktywnym kontem — konto wyszukiwania zablokowało ten profil."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktif hesabınızla yüklendi — arama hesabı bu profili engelledi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โหลดด้วยบัญชีที่ใช้งานอยู่แล้ว — บัญชีค้นหาได้บล็อกโปรไฟล์นี้"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tải bằng tài khoản đang hoạt động — tài khoản tìm kiếm đã chặn hồ sơ này."
+          }
+        }
+      }
+    },
     "directreplies.fetching_page": {
       "extractionState": "manual",
       "localizations": {
@@ -106506,6 +106809,107 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bài đăng của bạn sẽ hiển thị ở đây."
+          }
+        }
+      }
+    },
+    "profile.manage_posts.error_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge konnten nicht geladen werden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger les posts"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare i post"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "投稿を読み込めませんでした"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载帖子"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las publicaciones"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível carregar as publicações"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게시물을 불러오지 못했습니다"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить публикации"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تحميل المنشورات"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon posts niet laden"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać postów"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderiler yüklenemedi"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถโหลดโพสต์ได้"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể tải bài viết"
           }
         }
       }

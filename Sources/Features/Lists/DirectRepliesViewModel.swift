@@ -18,6 +18,10 @@ final class DirectRepliesViewModel {
     private(set) var hasMore = true
     /// User-facing error message.
     var errorMessage: String?
+    /// True when the last failure was caused by the search account having blocked the inspected
+    /// profile ("Requester has blocked actor") — the view uses this to fall back to the active
+    /// account or to explain the situation.
+    private(set) var requesterBlockedError = false
     /// Localized progress label shown during scanning.
     private(set) var progressLabel: String?
 
@@ -44,6 +48,7 @@ final class DirectRepliesViewModel {
         feedCursor = nil
         hasMore = true
         errorMessage = nil
+        requesterBlockedError = false
     }
 
     /// Loads replies by scanning the user's author feed and overlapping thread
@@ -52,6 +57,7 @@ final class DirectRepliesViewModel {
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
+        requesterBlockedError = false
         progressLabel = loc("directreplies.scanning_posts")
         defer {
             isLoading = false
@@ -74,7 +80,7 @@ final class DirectRepliesViewModel {
             guard !AppError.isCancellation(error) else { return }
             feedCursor = nil
             hasMore = false
-            errorMessage = AppError.userMessage(from: error)
+            recordFailure(error)
             AppLogger.moderation.error("Failed to load direct replies: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -83,6 +89,7 @@ final class DirectRepliesViewModel {
     func loadMore(account: AppAccount, appPassword: String, using client: LiveBlueskyClient) async {
         guard !isLoadingMore, feedCursor != nil else { return }
         isLoadingMore = true
+        requesterBlockedError = false
         progressLabel = loc("directreplies.scanning_posts")
         defer {
             isLoadingMore = false
@@ -102,7 +109,7 @@ final class DirectRepliesViewModel {
             hasMore = !morePosts.isEmpty
         } catch {
             guard !AppError.isCancellation(error) else { return }
-            errorMessage = AppError.userMessage(from: error)
+            recordFailure(error)
             AppLogger.moderation.error("Failed to load more direct replies: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -112,6 +119,7 @@ final class DirectRepliesViewModel {
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
+        requesterBlockedError = false
         let oldCursor = feedCursor
         feedCursor = nil
         hasMore = true
@@ -134,12 +142,24 @@ final class DirectRepliesViewModel {
         } catch {
             guard !AppError.isCancellation(error) else { return }
             feedCursor = oldCursor
-            errorMessage = AppError.userMessage(from: error)
+            recordFailure(error)
             AppLogger.moderation.error("Failed to refresh direct replies: \(error.localizedDescription, privacy: .public)")
         }
     }
 
     // MARK: - Private Helpers
+
+    /// Maps a failure to the user-facing message. When the AppView rejects the request because
+    /// the search account has blocked the inspected profile ("Requester has blocked actor"),
+    /// show an actionable hint instead of the raw XRPC text and flag it for the view so it can
+    /// fall back to the active account.
+    private func recordFailure(_ error: Error) {
+        let raw = AppError.userMessage(from: error)
+        let blocked = raw.localizedCaseInsensitiveContains("Requester has blocked actor")
+            || error.localizedDescription.localizedCaseInsensitiveContains("Requester has blocked actor")
+        requesterBlockedError = blocked
+        errorMessage = blocked ? loc("directreplies.error.search_blocked") : raw
+    }
 
     /// Removes duplicate URIs and sorts newest-first by post creation date.
     private func deduplicateAndSort(_ entries: [RichFeedEntry]) -> [RichFeedEntry] {

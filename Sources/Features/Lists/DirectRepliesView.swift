@@ -20,6 +20,9 @@ struct DirectRepliesView: View {
     @State private var loadMoreTask: Task<Void, Never>?
     @State private var showProfileFor: BlueskyActor?
     @State private var searchAccount: AppAccount?
+    /// Shown under the "Searching as" card when the preferred search account could not read
+    /// this profile (it has blocked it) and the view fell back to the active account.
+    @State private var searchFallbackNotice: String?
     @State private var hasAppeared = false
     @StateObject private var likerActions = PostLikerActionsManager()
     @State private var availableTargetLists: [BlueskyList] = []
@@ -70,7 +73,7 @@ struct DirectRepliesView: View {
                 HStack {
                     Spacer()
                     ContentUnavailableView(
-                        loc("list.detail.alert_title"),
+                        loc("directreplies.error_title"),
                         systemImage: "exclamationmark.bubble",
                         description: Text(error)
                     )
@@ -269,6 +272,13 @@ struct DirectRepliesView: View {
         Group {
             if let searchAccount {
                 searchAccountRow(searchAccount)
+            }
+            if let searchFallbackNotice {
+                Text(searchFallbackNotice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 4)
             }
         }
         .listRowInsets(EdgeInsets(top: -4, leading: 0, bottom: 0, trailing: 0))
@@ -477,6 +487,21 @@ struct DirectRepliesView: View {
         guard let account = searchAccount,
               let appPassword = accountStore.appPassword(for: account) else { return }
         await viewModel.load(account: account, appPassword: appPassword, using: container.liveClient)
+        await fallBackToActiveAccountIfBlocked(attempt: account)
+    }
+
+    /// The preferred search account blocks the profile being scanned: Bluesky rejects every
+    /// request ("Requester has blocked actor"). Since this view always scans the active
+    /// account's own posts, retry with the active account instead of showing an error.
+    private func fallBackToActiveAccountIfBlocked(attempt: AppAccount) async {
+        guard viewModel.requesterBlockedError,
+              let active = accountStore.activeAccount,
+              active.id != attempt.id,
+              let activePassword = accountStore.appPassword(for: active)
+        else { return }
+        searchAccount = active
+        searchFallbackNotice = loc("directreplies.fallback_active")
+        await viewModel.load(account: active, appPassword: activePassword, using: container.liveClient)
     }
 
     private func loadMore() async {
@@ -495,5 +520,6 @@ struct DirectRepliesView: View {
         guard let account = searchAccount,
               let appPassword = accountStore.appPassword(for: account) else { return }
         await viewModel.refresh(account: account, appPassword: appPassword, using: container.liveClient)
+        await fallBackToActiveAccountIfBlocked(attempt: account)
     }
 }
