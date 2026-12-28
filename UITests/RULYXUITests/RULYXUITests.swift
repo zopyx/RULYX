@@ -100,7 +100,11 @@ final class RULYXUITests: XCTestCase {
         sleep(1)
 
         // Verify we're on Settings — look for the Appearance picker.
-        let appearancePicker = app.buttons["Appearance"]
+        // With `.searchable` on the List, the Picker row exposes its combined label
+        // ("Appearance, System"), so match on the prefix instead of the exact title.
+        let appearancePicker = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH[c] %@", "Appearance")
+        ).firstMatch
         XCTAssertTrue(
             appearancePicker.waitForExistence(timeout: 5),
             "Appearance picker should be visible on Settings screen"
@@ -119,9 +123,11 @@ final class RULYXUITests: XCTestCase {
             return
         }
 
-        // Read current state and toggle it.
+        // Read current state and toggle it. SwiftUI's Toggle row reports one wide
+        // Switch accessibility element; tapping its centre hits the label, so tap
+        // the trailing control area instead.
         let wasOn = (autoBlockSwitch.value as? String) == "1"
-        autoBlockSwitch.tap()
+        autoBlockSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         sleep(1)
         let isNowOn = (autoBlockSwitch.value as? String) == "1"
         XCTAssertNotEqual(
@@ -131,7 +137,7 @@ final class RULYXUITests: XCTestCase {
         )
 
         // Toggle back to restore original state.
-        autoBlockSwitch.tap()
+        autoBlockSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         sleep(1)
         let restored = (autoBlockSwitch.value as? String) == "1"
         XCTAssertEqual(
