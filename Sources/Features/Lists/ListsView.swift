@@ -31,8 +31,6 @@ struct ListsView: View {
     @State private var showInternalListsHelp = false
     @State private var internalListName = ""
     @State private var internalListColor = InternalListColor.blue
-    /// JSON-encoded list IDs of the last opened lists, kept in sync by `RecentListsStorage`.
-    @AppStorage(RecentListsStorage.key) var recentListIDsRaw = ""
 
     // MARK: - Body
 
@@ -59,23 +57,6 @@ struct ListsView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
-                                .contextMenu {
-                                    Button {
-                                        presentationState.isShowingAccountPicker = true
-                                    } label: {
-                                        Label(loc("account.switch"), systemImage: "arrow.left.arrow.right")
-                                    }
-                                    Button {
-                                        presentationState.isShowingAccountManagement = true
-                                    } label: {
-                                        Label(loc("account.switcher.manage"), systemImage: "person.2")
-                                    }
-                                }
-                                .overlay(alignment: .bottomTrailing) {
-                                    accountOptionsMenu
-                                        .padding(.trailing, 12)
-                                        .padding(.bottom, 10)
-                                }
                                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                                 .listRowBackground(Color.clear)
                             }
@@ -87,10 +68,6 @@ struct ListsView: View {
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listSectionSeparator(.hidden)
-
-                        if !recentListEntries.isEmpty {
-                            recentListsSection
-                        }
 
                         Section {
                             if let lists = viewModel.listsByKind[.moderation], !lists.isEmpty {
@@ -309,11 +286,6 @@ struct ListsView: View {
             }
             .navigationTitle("")
             .toolbarTitleDisplayMode(.inline)
-            .sheet(isPresented: $presentationState.isShowingAccountPicker) {
-                AccountSwitcherSheet(isPresented: $presentationState.isShowingAccountPicker)
-                    .environmentObject(accountStore)
-            }
-
             .sheet(isPresented: $presentationState.isShowingBulkLookup) {
                 NavigationStack {
                     BulkProfileLookupView()
@@ -389,12 +361,6 @@ struct ListsView: View {
             }
             .sheet(isPresented: $isShowingListPicker) {
                 exportListPickerSheet
-            }
-            .sheet(isPresented: $presentationState.isShowingAccountManagement) {
-                NavigationStack {
-                    AccountSwitcherSheet(isPresented: $presentationState.isShowingAccountManagement)
-                        .environmentObject(accountStore)
-                }
             }
             .sheet(isPresented: $showModerationListsHelp) {
                 helpSheet(
@@ -626,77 +592,6 @@ struct ListsView: View {
                 avatarURL: viewModel.activeProfile?.avatarURL
             )
         )
-    }
-
-    private func openAccountManagement() {
-        presentationState.isShowingAccountManagement = true
-    }
-
-    // MARK: - Account Options & Recent Lists
-
-    /// Small glass menu chevron overlaid on the account summary card: makes account switching
-    /// and management discoverable without changing the card's tap-to-open-profile behaviour.
-    private var accountOptionsMenu: some View {
-        Menu {
-            Button {
-                presentationState.isShowingAccountPicker = true
-            } label: {
-                Label(loc("account.switch"), systemImage: "arrow.left.arrow.right")
-            }
-            Button {
-                presentationState.isShowingAccountManagement = true
-            } label: {
-                Label(loc("account.switcher.manage"), systemImage: "person.2")
-            }
-        } label: {
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(Color.skyPrimary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(.thinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.skyPrimary.opacity(0.25), lineWidth: 0.5))
-                .contentShape(Capsule())
-        }
-        .accessibilityLabel(loc("account.switcher.label"))
-    }
-
-    /// Compact rows for the last 3–5 opened lists, resolved against the current lists and
-    /// silently dropping IDs that no longer exist.
-    private var recentListsSection: some View {
-        Section {
-            ForEach(recentListEntries) { entry in
-                switch entry.target {
-                case let .bluesky(list):
-                    NavigationLink {
-                        ListDetailView(list: list, onListUpdated: { updatedList in
-                            viewModel.updateList(updatedList)
-                        }, onListDeleted: { deletedList in
-                            viewModel.removeList(deletedList)
-                        })
-                    } label: {
-                        ListRowView(list: list)
-                    }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                    .buttonStyle(.plain)
-
-                case let .internalList(list):
-                    NavigationLink {
-                        InternalListDetailView(list: list)
-                            .environmentObject(internalListStore)
-                    } label: {
-                        InternalListRowView(list: list)
-                    }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                    .buttonStyle(.plain)
-                }
-            }
-        } header: {
-            HStack(spacing: 8) {
-                Text(loc: "lists.recent.title")
-                Spacer()
-            }
-        }
     }
 }
 

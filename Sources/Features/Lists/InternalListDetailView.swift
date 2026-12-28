@@ -119,9 +119,6 @@ struct InternalListDetailView: View {
         }
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: loc("list.search.placeholder"))
         .navigationTitle("")
-        .onAppear {
-            RecentListsStorage.record("internal:\(list.id.uuidString)")
-        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

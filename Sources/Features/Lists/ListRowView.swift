@@ -110,41 +110,6 @@ struct RulyxFilterChip: View {
     }
 }
 
-// MARK: - RecentListsStorage
-
-/// Persists the most recently opened list IDs (newest first, capped at `maxCount`) in
-/// `UserDefaults` so the main view can offer a compact "Recent lists" section.
-/// Stored as a JSON array string so `@AppStorage` can observe the same key.
-enum RecentListsStorage {
-    static let key = "recentListIDs"
-    static let maxCount = 5
-
-    static func decode(_ raw: String) -> [String] {
-        guard let data = raw.data(using: .utf8),
-              let ids = try? JSONDecoder().decode([String].self, from: data)
-        else { return [] }
-        return ids
-    }
-
-    static func encode(_ ids: [String]) -> String {
-        guard let data = try? JSONEncoder().encode(ids),
-              let raw = String(data: data, encoding: .utf8)
-        else { return "" }
-        return raw
-    }
-
-    static func record(_ id: String, in defaults: UserDefaults = .standard) {
-        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        var ids = decode(defaults.string(forKey: key) ?? "").filter { $0 != trimmed }
-        ids.insert(trimmed, at: 0)
-        if ids.count > maxCount {
-            ids = Array(ids.prefix(maxCount))
-        }
-        defaults.set(encode(ids), forKey: key)
-    }
-}
-
 #Preview {
     List {
         ListRowView(

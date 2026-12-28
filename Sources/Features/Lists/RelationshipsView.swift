@@ -405,11 +405,6 @@ struct RelationshipsView: View {
                     }
                 }
                 .environment(\.showActorDescriptions, showActorDescriptions)
-                .overlay(alignment: .trailing) {
-                    if !isSelecting, filteredActors.count >= 80 {
-                        alphabetIndexBar
-                    }
-                }
                 .onChange(of: activeFilter) { _, _ in
                     if isSelecting {
                         selectedDIDs = selectedDIDs.intersection(Set(filteredActors.map(\.did)))
@@ -776,53 +771,6 @@ struct RelationshipsView: View {
         .padding(.vertical, 6)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
-    }
-
-    /// First actor per letter, for the thin A–Z jump index.
-    private var alphabetIndexEntries: [(letter: String, actorID: String)] {
-        var seen: Set<String> = []
-        var entries: [(letter: String, actorID: String)] = []
-        for actor in filteredActors {
-            let letter = alphabetLetter(for: actor)
-            if seen.insert(letter).inserted {
-                entries.append((letter: letter, actorID: actor.id))
-            }
-        }
-        return entries.sorted { $0.letter < $1.letter }
-    }
-
-    private func alphabetLetter(for actor: BlueskyActor) -> String {
-        let first = actor.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            .first.map { String($0).uppercased() } ?? "#"
-        return first.range(of: "^[A-Z]$", options: .regularExpression) != nil ? first : "#"
-    }
-
-    /// Lightweight thin alphabet overlay on the trailing edge; tapping a letter scrolls to that
-    /// section's first actor. Only shown for very large lists (>= 80 rows).
-    private var alphabetIndexBar: some View {
-        let entries = alphabetIndexEntries
-        return VStack(spacing: 0) {
-            ForEach(entries, id: \.letter) { entry in
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) {
-                        scrollPositionID = entry.actorID
-                    }
-                } label: {
-                    Text(entry.letter)
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Color.skyPrimary)
-                        .frame(width: 16, height: 13)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(entry.letter)
-            }
-        }
-        .padding(.vertical, 4)
-        .background(.thinMaterial, in: Capsule())
-        .padding(.trailing, 2)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(loc("rel.alphabet_index.label"))
     }
 
     // MARK: - Multi-Select

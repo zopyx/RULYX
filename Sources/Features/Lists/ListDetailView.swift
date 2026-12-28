@@ -74,9 +74,6 @@ struct ListDetailView: View {
         rootContent
             .navigationTitle("")
             .toolbar(content: toolbarContent)
-            .onAppear {
-                RecentListsStorage.record(currentList.id)
-            }
             .sheet(isPresented: $showAIScreen) {
                 let actors = viewModel.members.map { member in
                     ScreenableActor(
