@@ -29,6 +29,10 @@ struct RootView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// On regular-width iPad windows the app uses a sidebar split layout instead of the
+    /// bottom floating tab bar; compact widths (iPhone, iPad Slide Over) keep the tab bar.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     /// UserDefaults key `"hasSeenOnboarding"`: whether the first-launch onboarding
     /// has been shown. Suppresses the onboarding sheet on subsequent launches.
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
@@ -271,36 +275,22 @@ struct RootView: View {
     }
 
     private var mainBody: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                switch workspaceStore.selectedTab {
-                case .moderation: ModerationSplitView()
-                case .timeline: TimelineTab()
-                case .notifications: NotificationTab()
-                case .chat: ChatTab()
-                case .info: InfoView()
-                case .settings: SettingsView()
-                case .account: AccountTabView()
-                }
+        Group {
+            if horizontalSizeClass == .regular {
+                splitLayout
+            } else {
+                compactLayout
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.bottom, 8)
-        }
-        .safeAreaInset(edge: .top) {
-            ChatStatusBannerHost()
-        }
-        .safeAreaInset(edge: .bottom) {
-            floatingTabBar
         }
         .preferredColorScheme(preferredScheme)
         .environment(\.locale, localizationManager.locale)
         .environment(\.layoutDirection, localizationManager.layoutDirection)
         // Stackable transient banners (errors with optional Retry, confirmations).
         .noticeBanners()
-        // App-wide undo snackbar, lifted above the floating tab bar.
+        // App-wide undo snackbar, lifted above the floating tab bar (compact) or inset (iPad).
         .overlay(alignment: .bottom) {
             UndoBarHost()
-                .padding(.bottom, 72)
+                .padding(.bottom, horizontalSizeClass == .regular ? 24 : 72)
         }
         .sheet(isPresented: $showAccountSwitcher) {
             AccountSwitcherTabSheet(
@@ -355,6 +345,139 @@ struct RootView: View {
             await presentUXOnboardingIfNeeded()
         }
         .highPriorityGesture(threeFingerGesture)
+    }
+
+    // MARK: - Layouts
+
+    /// Compact layout (iPhone, iPad Slide Over/Split View narrow): content above the floating
+    /// glass tab bar.
+    private var compactLayout: some View {
+        VStack(spacing: 0) {
+            tabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, 8)
+        }
+        .safeAreaInset(edge: .top) {
+            ChatStatusBannerHost()
+        }
+        .safeAreaInset(edge: .bottom) {
+            floatingTabBar
+        }
+    }
+
+    /// Regular-width iPad layout: persistent sidebar with the app destinations and the active
+    /// account, detail column showing the selected destination.
+    private var splitLayout: some View {
+        NavigationSplitView {
+            sidebarContent
+                .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 340)
+        } detail: {
+            tabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top) {
+                    ChatStatusBannerHost()
+                }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    /// The selected tab's root view.
+    @ViewBuilder
+    private var tabContent: some View {
+        switch workspaceStore.selectedTab {
+        case .moderation: ModerationSplitView()
+        case .timeline: TimelineTab()
+        case .notifications: NotificationTab()
+        case .chat: ChatTab()
+        case .info: InfoView()
+        case .settings: SettingsView()
+        case .account: AccountTabView()
+        }
+    }
+
+    // MARK: - iPad Sidebar
+
+    /// Sidebar destination selection backed by the persisted workspace tab.
+    private var sidebarSelection: Binding<WorkspaceTab?> {
+        Binding(
+            get: { workspaceStore.selectedTab },
+            set: { newValue in
+                guard let newValue else { return }
+                if newValue == workspaceStore.selectedTab, newValue == .moderation {
+                    workspaceStore.returnToModerationRoot()
+                } else {
+                    workspaceStore.selectedTab = newValue
+                }
+            }
+        )
+    }
+
+    private var sidebarContent: some View {
+        List(selection: sidebarSelection) {
+            Section {
+                ForEach(tabBarItems) { item in
+                    sidebarRow(titleKey: item.label, icon: item.icon)
+                        .tag(item.tab)
+                        .accessibilityIdentifier("tab-\(item.tab.rawValue)")
+                }
+            }
+            Section {
+                sidebarRow(titleKey: "tab.accounts", icon: "person.2")
+                    .tag(WorkspaceTab.account)
+                    .accessibilityIdentifier("tab-accounts")
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("RULYX")
+        .toolbarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            sidebarAccountFooter
+        }
+    }
+
+    private func sidebarRow(titleKey: String, icon: String) -> some View {
+        Label {
+            Text(localizationManager.localized(titleKey))
+        } icon: {
+            Image(systemName: icon)
+        }
+    }
+
+    /// Active account row pinned to the bottom of the sidebar; tapping opens the account switcher.
+    @ViewBuilder
+    private var sidebarAccountFooter: some View {
+        if let account = accountStore.activeAccount {
+            Button {
+                showAccountSwitcher = true
+            } label: {
+                HStack(spacing: 10) {
+                    AccountAvatarView(account: account, tint: .accountTint(account.tintColor), size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.displayName)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Text("@\(account.handle)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(loc("account.switcher.label"))
+            .accessibilityAddTraits(.isButton)
+        }
     }
 
     // MARK: - UX Onboarding

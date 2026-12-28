@@ -188,20 +188,11 @@ extension View {
         }
     }
 
-    /// Scroll transition for iOS 18+ that fades and slightly scales non-identity phases.
-    /// Disabled entirely when Reduce Motion is active.
+    /// Scroll transition — currently a no-op. `scrollTransition` crashes on device iPadOS
+    /// 27.x (EXC_BAD_ACCESS copying `ScrollTransitionModifier` from a dead reference while a
+    /// `List` row body updates), so rows render plain.
     func appScrollTransition() -> some View {
-        if UIAccessibility.isReduceMotionEnabled {
-            return self
-        }
-        if #available(iOS 18, *) {
-            return scrollTransition(.interactive, axis: .vertical) { content, phase in
-                content
-                    .opacity(phase.isIdentity ? 1 : 0.6)
-                    .scaleEffect(phase.isIdentity ? 1 : 0.97)
-            }
-        }
-        return self
+        self
     }
 }
 
@@ -228,14 +219,10 @@ extension View {
             .accessibilityHint(hint)
     }
 
-    /// Pointer feedback for iPad mouse/trackpad users (iOS 18+); no-op on earlier releases and
-    /// on devices without a pointer, where the system simply never triggers it.
-    @ViewBuilder
+    /// Pointer feedback helper — currently a no-op: `.hoverEffect(.lift)` crashes on iPadOS
+    /// (EXC_BAD_ACCESS in SwiftUI's hover/scroll-transition modifier init when a List row
+    /// evaluates `appHoverLift()`), so the modifier stays as a stable call site placeholder.
     func appHoverLift() -> some View {
-        if #available(iOS 18.0, *) {
-            hoverEffect(.lift)
-        } else {
-            self
-        }
+        self
     }
 }
