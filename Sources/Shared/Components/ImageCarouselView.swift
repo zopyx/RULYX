@@ -77,7 +77,7 @@ struct ImageCarouselView: View {
                             .font(.title)
                             .foregroundStyle(.white.opacity(0.8))
                             .padding(8)
-                            .background(.black.opacity(0.3), in: Circle())
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel(loc("actions.close"))
                 }

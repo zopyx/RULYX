@@ -158,7 +158,7 @@ struct ConversationDetailView: View {
                             .disabled(true)
                         }
                     } else {
-                        Menu {
+                        Section(loc("chat.mute")) {
                             Button(loc("chat.mute.1h")) {
                                 chatStore.mute(convoId: conversation.id, until: Date().addingTimeInterval(3600))
                             }
@@ -171,8 +171,6 @@ struct ConversationDetailView: View {
                             Button(loc("chat.mute.forever")) {
                                 Task { await chatStore.mute(convoId: conversation.id) }
                             }
-                        } label: {
-                            Label(loc("chat.mute.duration"), systemImage: "bell.slash")
                         }
                     }
                     Button {
@@ -190,6 +188,7 @@ struct ConversationDetailView: View {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold))
                 }
+                .accessibilityLabel(loc("chat.more_actions"))
             }
         }
         .sheet(isPresented: $showProfile) {

@@ -71,7 +71,7 @@ iOS tab bars show at most 5 tabs before placing extras in a "More" list, so the 
 
 | Role | Visual | Placement | Component |
 |------|--------|-----------|-----------|
-| Dismiss / Close | `xmark.circle.fill` | `.topBarTrailing` | `ToolbarCloseButton()` |
+| Dismiss / Close | `xmark` | `.topBarTrailing` | `ToolbarCloseButton()` |
 | Confirm / Save | Localized text | `.confirmationAction` | `Button(loc("actions.save"))` |
 | Cancel | Localized text | `.cancellationAction` | `Button(loc("actions.cancel"))` |
 | Create / Add | `plus` | `.topBarTrailing` | Inline button |

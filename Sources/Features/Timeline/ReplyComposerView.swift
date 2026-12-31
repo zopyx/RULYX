@@ -73,7 +73,7 @@ struct ReplyComposerView: View {
                                         } label: {
                                             Image(systemName: "xmark.circle.fill")
                                                 .foregroundStyle(Color.errorRed)
-                                                .background(Circle().fill(.white))
+                                                .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
                                         }
                                         .accessibilityLabel(loc("actions.remove"))
                                         .padding(4)

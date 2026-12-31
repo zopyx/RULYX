@@ -39,37 +39,24 @@ struct ListedOnListsView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if sortedEntries.isEmpty, isLoading {
-                    loadingPanel
-                } else if sortedEntries.isEmpty, let errorMessage {
-                    EmptyStatePanel(title: loc("lists.listed_on.empty"), message: errorMessage)
-                } else if sortedEntries.isEmpty {
-                    EmptyStatePanel(title: loc("lists.listed_on.empty"))
-                } else {
-                    List {
-                        if isLoading {
-                            Section {
-                                progressRow
-                            }
-                        }
-                        Section {
-                            ForEach(sortedEntries) { entry in
-                                NavigationLink {
-                                    ListDetailView(
-                                        list: blueskyList(from: entry),
-                                        onListUpdated: { _ in }
-                                    )
-                                    .environmentObject(accountStore)
-                                } label: {
-                                    rowContent(entry)
-                                }
-                            }
-                        }
+            ZStack {
+                atmosphericBackground
+                    .ignoresSafeArea()
+
+                Group {
+                    if sortedEntries.isEmpty, isLoading {
+                        loadingPanel
+                    } else if sortedEntries.isEmpty, let errorMessage {
+                        EmptyStatePanel(title: loc("lists.listed_on.empty"), message: errorMessage)
+                    } else if sortedEntries.isEmpty {
+                        EmptyStatePanel(title: loc("lists.listed_on.empty"))
+                    } else {
+                        entriesScroll
                     }
                 }
             }
-            .pageTitle(loc("lists.lists_on_profile"))
+            .navigationTitle("")
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ToolbarCloseButton()
@@ -86,6 +73,106 @@ struct ListedOnListsView: View {
         }
     }
 
+    // MARK: - Backdrop
+
+    /// Light brand wash instead of the flat system gray — one cheap linear gradient.
+    private var atmosphericBackground: some View {
+        LinearGradient(
+            colors: [Color.skyPrimary.opacity(0.10), Color(.systemGroupedBackground)],
+            startPoint: .top,
+            endPoint: .center
+        )
+    }
+
+    // MARK: - Content
+
+    private var entriesScroll: some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                heroCard
+                if isLoading {
+                    progressRow
+                }
+                ForEach(Array(sortedEntries.enumerated()), id: \.element.id) { index, entry in
+                    NavigationLink {
+                        ListDetailView(
+                            list: blueskyList(from: entry),
+                            onListUpdated: { _ in }
+                        )
+                        .environmentObject(accountStore)
+                    } label: {
+                        cardRow(entry, rank: index + 1)
+                    }
+                    .buttonStyle(ShinyCardButtonStyle())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    // MARK: - Hero
+
+    private var heroCard: some View {
+        let gradient = LinearGradient(
+            colors: [Color.skyPrimary, Color.skyAccent],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        return HStack(spacing: 12) {
+            Image(systemName: "list.bullet.rectangle.portrait.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(sortedEntries.count)")
+                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText())
+                Text(loc("lists.lists_on_profile"))
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if isLoading {
+                ProgressView()
+                    .tint(.white)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Sits above the entries while the walk is still running, so a partial screen still
+    /// shows that more is coming.
+    private var progressRow: some View {
+        HStack(spacing: 10) {
+            if let fraction = progress?.fraction {
+                ProgressView(value: fraction)
+                    .progressViewStyle(.linear)
+                    .tint(Color.skyPrimary)
+            } else {
+                ProgressView()
+                    .scaleEffect(0.6)
+            }
+            Text(progressCaption)
+                .appFont(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.surfacePrimary.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
     // MARK: - Loading states
 
     /// Fills the screen while nothing has resolved yet: a determinate bar once the list count
@@ -95,6 +182,7 @@ struct ListedOnListsView: View {
             VStack(spacing: 12) {
                 ProgressView(value: Double(resolved), total: Double(total))
                     .progressViewStyle(.linear)
+                    .tint(Color.skyPrimary)
                 Text(progressCaption)
                     .appFont(.label)
                     .foregroundStyle(.secondary)
@@ -106,25 +194,6 @@ struct ListedOnListsView: View {
         } else {
             LoadingPanel(message: loc("lists.listed_on.loading_memberships"))
         }
-    }
-
-    /// Sits above the entries while the walk is still running, so a partial screen still
-    /// shows that more is coming.
-    private var progressRow: some View {
-        HStack(spacing: 10) {
-            if let fraction = progress?.fraction {
-                ProgressView(value: fraction)
-                    .progressViewStyle(.linear)
-            } else {
-                ProgressView()
-                    .scaleEffect(0.6)
-            }
-            Text(progressCaption)
-                .appFont(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-        }
-        .accessibilityElement(children: .combine)
     }
 
     /// Localized caption of the current phase: "12 of 150 lists" once the count is known.
@@ -141,6 +210,27 @@ struct ListedOnListsView: View {
 
     // MARK: - Rows
 
+    /// Unique accent per list, derived from the name so the same list always gets the same
+    /// colour — a subtle visual fingerprint across repeat visits.
+    private func accentColor(for entry: ListedOnListEntry) -> Color {
+        let palette: [Color] = [.skyPrimary, .skyAccent, .skyPurple, .skyOrange]
+        let sum = entry.name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return palette[sum % palette.count]
+    }
+
+    /// Builds the card view for one listed-on entry.
+    private func cardRow(_ entry: ListedOnListEntry, rank: Int) -> some View {
+        ListedOnCard(
+            entry: entry,
+            accent: accentColor(for: entry),
+            memberCount: memberCounts[entry.url],
+            isLoadingCounts: isLoadingCounts,
+            ownerHandle: ownerHandles[entry.url],
+            dateText: formatDateRelative(dateString: entry.dateAdded),
+            rank: rank
+        )
+    }
+
     /// Converts a listed-on entry into a `BlueskyList` model for navigation.
     private func blueskyList(from entry: ListedOnListEntry) -> BlueskyList {
         BlueskyList(
@@ -151,49 +241,6 @@ struct ListedOnListsView: View {
             kind: .regular,
             avatarURL: nil
         )
-    }
-
-    /// Displays the list name, description, owner handle, member count, and relative date.
-    private func rowContent(_ entry: ListedOnListEntry) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(entry.name)
-                        .lineLimit(1)
-                }
-                if let desc = entry.description, !desc.isEmpty {
-                    Text(desc)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-                if let count = memberCounts[entry.url] {
-                    Text(loc("lists.members.count").replacingOccurrences(of: "{n}", with: "\(count)"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if isLoadingCounts {
-                    // The member count comes from its own per-list request: say so instead of
-                    // leaving the row looking like it simply has no members.
-                    HStack(spacing: 4) {
-                        ProgressView()
-                            .scaleEffect(0.5)
-                        Text(loc("lists.listed_on.loading_member_counts"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                if let handle = ownerHandles[entry.url] {
-                    Text(handle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            Text(formatDateRelative(dateString: entry.dateAdded))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
     }
 
     // MARK: - Enrichment
@@ -261,6 +308,80 @@ struct ListedOnListsView: View {
     /// Parses an ISO 8601 string to Date, returning distantPast on failure.
     private func date(from string: String) -> Date {
         SharedDateFormatters.parseISO8601(string) ?? .distantPast
+    }
+}
+
+/// Gives the list cards a soft press animation (slight scale + fade) instead of the default
+/// opaque highlight, matching the glassy card look.
+private struct ShinyCardButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.975 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Compact card for one listed-on entry: list name with owner handle underneath, plus a
+/// tiny trailing line with member count and relative date.
+private struct ListedOnCard: View {
+    let entry: ListedOnListEntry
+    let accent: Color
+    let memberCount: Int?
+    let isLoadingCounts: Bool
+    let ownerHandle: String?
+    let dateText: String
+    let rank: Int
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if let ownerHandle {
+                    Text("@\(ownerHandle)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            trailingInfo
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            Color.surfacePrimary.opacity(colorScheme == .dark ? 0.92 : 0.96),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(accent.opacity(0.28), lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("listed-on-row-\(rank)")
+    }
+
+    @ViewBuilder private var trailingInfo: some View {
+        if let memberCount {
+            Text("\(memberCount)")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(accent)
+                .monospacedDigit()
+        } else if isLoadingCounts {
+            ProgressView()
+                .scaleEffect(0.5)
+        }
+        Text(dateText)
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
     }
 }
 

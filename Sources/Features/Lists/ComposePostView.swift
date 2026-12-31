@@ -341,7 +341,7 @@ struct ComposePostView: View {
                                                     Image(systemName: "xmark.circle.fill")
                                                         .font(.title3)
                                                         .foregroundStyle(Color.errorRed)
-                                                        .background(Circle().fill(.ultraThinMaterial).frame(width: 24, height: 24))
+                                                        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                                                 }
                                                 .buttonStyle(.plain)
                                                 .accessibilityLabel(loc("compose.remove_image"))

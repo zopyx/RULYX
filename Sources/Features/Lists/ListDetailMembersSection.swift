@@ -22,6 +22,11 @@ extension ListDetailView {
         /// back to the taller layout with full badge capsules instead.
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+        /// Removing members requires the viewer to own the list (`at://<myDid>/…`).
+        private var canRemoveMembers: Bool {
+            currentList.id.hasPrefix("at://\(account.did)/")
+        }
+
         // MARK: - Member Filter & Internal-List State
 
         /// Sort/filter chip applied on top of the search query.
@@ -185,20 +190,24 @@ extension ListDetailView {
                         .onTapGesture(count: 1) {
                             selectedMember = member
                         }
+                        // Only the list owner can remove members; foreign lists (e.g. reached
+                        // from a profile's "Listed on" entries) must not offer swipe-to-remove.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                Task {
-                                    await viewModel.remove(
-                                        member: member, account: account,
-                                        appPassword: appPassword, using: container.liveClient
-                                    )
-                                    syncSnapshot()
+                            if canRemoveMembers {
+                                Button(role: .destructive) {
+                                    Task {
+                                        await viewModel.remove(
+                                            member: member, account: account,
+                                            appPassword: appPassword, using: container.liveClient
+                                        )
+                                        syncSnapshot()
+                                    }
+                                } label: {
+                                    Label(loc("actions.remove"), systemImage: "person.crop.circle.badge.minus")
                                 }
-                            } label: {
-                                Label { Text(loc("actions.remove")) } icon: { Image(systemName: "person.crop.circle.badge.minus") }
+                                .disabled(viewModel.isRemoving(member) || batchState.isPerformingBulkAction)
+                                .accessibilityHint(loc("list.members.remove.hint"))
                             }
-                            .disabled(viewModel.isRemoving(member) || batchState.isPerformingBulkAction)
-                            .accessibilityHint(loc("list.members.remove.hint"))
                         }
                     }
 

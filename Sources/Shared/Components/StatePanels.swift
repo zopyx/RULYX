@@ -391,7 +391,9 @@ struct HelpInfoButton: View {
 
 // MARK: - ToolbarCloseButton
 
-/// Standard dismiss/close button using `xmark.circle.fill`.
+/// Standard dismiss/close button.
+/// Uses a plain `xmark` glyph — iOS 26 toolbars already wrap toolbar buttons in a circular
+/// Liquid Glass background, so `xmark.circle.fill` would render as a double ring.
 /// Uses `@Environment(\.dismiss)` by default or a custom action when provided.
 struct ToolbarCloseButton: View {
     @Environment(\.dismiss) private var dismiss
@@ -410,9 +412,8 @@ struct ToolbarCloseButton: View {
         Button {
             action?() ?? dismiss()
         } label: {
-            Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(.secondary)
-                .font(.title3)
+            Image(systemName: "xmark")
+                .font(.body.weight(.semibold))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -606,7 +607,7 @@ struct SimplifiedReportSheet: View {
                                                 Image(systemName: "xmark.circle.fill")
                                                     .font(.caption)
                                                     .foregroundStyle(Color.errorRed)
-                                                    .background(Circle().fill(.white.opacity(0.9)))
+                                                    .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
                                                     .frame(width: 44, height: 44, alignment: .topTrailing)
                                                     .contentShape(Rectangle())
                                             }
