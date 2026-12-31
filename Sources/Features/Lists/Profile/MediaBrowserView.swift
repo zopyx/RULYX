@@ -41,7 +41,7 @@ struct MediaBrowserView: View {
 
                 if !viewModel.items.isEmpty || viewModel.isScanning {
                     if viewModel.availableFilters.count > 1 {
-                        HStack(spacing: 8) {
+                        HStack(spacing: RulyxSpacing.sm) {
                             Picker(loc("media.filter_label"), selection: $viewModel.filter) {
                                 ForEach(viewModel.availableFilters, id: \.self) { f in
                                     Text(filterLabel(f, count: f == .images ? viewModel.imageCount : viewModel.videoCount))
@@ -49,12 +49,13 @@ struct MediaBrowserView: View {
                                 }
                             }
                             .pickerStyle(.segmented)
-                            .frame(width: 240)
+                            .frame(maxWidth: 260)
 
-                            Spacer()
+                            Spacer(minLength: RulyxSpacing.xxs)
 
                             Text(viewModel.summaryText)
                                 .font(.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                             if viewModel.isScanning {
                                 ProgressView()
@@ -64,25 +65,33 @@ struct MediaBrowserView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .padding(.horizontal)
-                        .padding(.vertical, 6)
-                        .background(.ultraThinMaterial)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, RulyxSpacing.xs)
+                        .background(Color.rulyxCard)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(Color.rulyxSeparator).frame(height: 1)
+                        }
                     } else {
                         HStack(spacing: 8) {
                             Text(viewModel.summaryText)
                                 .font(.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                             if viewModel.isScanning {
                                 ProgressView()
                                     .scaleEffect(0.6)
-                                Text(loc: "profile.media.scanning")
+                                Text(loc("profile.media.scanning"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                         }
-                        .padding(.horizontal)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, RulyxSpacing.xs)
+                        .background(Color.rulyxCard)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(Color.rulyxSeparator).frame(height: 1)
+                        }
                     }
                 }
 
@@ -91,7 +100,8 @@ struct MediaBrowserView: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, RulyxSpacing.xs)
+                        .background(Color.rulyxCanvas)
                 }
 
                 toolbar
@@ -125,7 +135,7 @@ struct MediaBrowserView: View {
                         ScrollView {
                             let displayItems = viewModel.filteredItems
                             let loadMoreTriggerIDs = Set(displayItems.suffix(12).map(\.id))
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 2) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)], spacing: 2) {
                                 ForEach(displayItems) { item in
                                     mediaThumbnail(item)
                                         .accessibilityIdentifier("media-cell-\(item.id)")
@@ -138,6 +148,7 @@ struct MediaBrowserView: View {
                                 }
                             }
                         }
+                        .background(Color.rulyxCanvas)
                         .refreshable {
                             await refresh()
                         }
@@ -352,7 +363,7 @@ private struct MediaSelectionToolbar: View {
     let onDownload: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: RulyxSpacing.md) {
             if hasItems {
                 Button {
                     if selection.containsAll(filteredIDs) {
@@ -361,12 +372,12 @@ private struct MediaSelectionToolbar: View {
                         selection.selectAll(filteredIDs)
                     }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: RulyxSpacing.xs) {
                         Image(systemName: selection.containsAll(filteredIDs) ? "checkmark.circle.fill" : "circle")
-                        Text(loc: "profile.media.select_all")
+                        Text(loc("profile.media.select_all"))
                     }
-                    .font(.body.weight(.medium))
-                    .padding(.vertical, 6)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
 
@@ -374,7 +385,8 @@ private struct MediaSelectionToolbar: View {
 
                 if !selection.isEmpty {
                     Text("\(selection.count)")
-                        .font(.headline.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
 
@@ -383,16 +395,19 @@ private struct MediaSelectionToolbar: View {
                     onDownload()
                 } label: {
                     Label(loc("profile.media.download_selected"), systemImage: "arrow.down.circle")
-                        .font(.body.weight(.medium))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 4)
                 }
                 .disabled(selection.isEmpty || isDownloading)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs)
+        .background(Color.rulyxCard)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.rulyxSeparator).frame(height: 1)
+        }
     }
 }
 
@@ -448,11 +463,16 @@ struct VideoPlayerView: View {
             }
             .overlay(alignment: .topTrailing) {
                 Button(action: onDismiss) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .padding()
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.black.opacity(0.55)))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .padding(4)
                 .accessibilityLabel(loc("actions.close"))
             }
             .onAppear {
@@ -543,11 +563,16 @@ private struct ImagePreviewView: View {
             }
             .overlay(alignment: .topTrailing) {
                 Button(action: onDismiss) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .padding()
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.black.opacity(0.55)))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .padding(4)
                 .accessibilityLabel(loc("actions.close"))
             }
             .onTapGesture {

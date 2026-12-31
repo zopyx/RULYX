@@ -124,10 +124,10 @@ struct NotificationTab: View {
                         }
                     }
                 )
-                .padding(.vertical, 10)
-                .padding(.horizontal, 14)
-                .rulyxCard()
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .padding(.vertical, RulyxSpacing.sm)
+                .padding(.horizontal, RulyxSpacing.md)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .onAppear {

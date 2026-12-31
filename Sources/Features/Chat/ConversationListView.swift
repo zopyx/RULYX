@@ -151,14 +151,14 @@ struct ConversationListView: View {
                         Button(loc("state.error.retry")) {
                             Task { await chatStore.loadConvos() }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.rulyxSecondary)
                         if AppError.isAuthenticationFailure(chatError) {
                             Button {
                                 ReauthenticationPromptState.shared.presentReauthentication()
                             } label: {
                                 Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.rulyxPrimary)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -186,7 +186,7 @@ struct ConversationListView: View {
                                 Image(systemName: "square.and.pencil")
                             }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.rulyxPrimary)
                         .padding(.top, 4)
                         Spacer()
                     }
@@ -248,7 +248,8 @@ struct ConversationListView: View {
                                     Label(loc("chat.show_archived"), systemImage: "archivebox")
                                 }
                             } label: {
-                                Image(systemName: "ellipsis.circle")
+                                Image(systemName: "ellipsis")
+                                    .font(.body.weight(.semibold))
                             }
                             .accessibilityLabel(loc("chat.more_actions"))
                         }
@@ -305,15 +306,12 @@ struct ConversationListView: View {
                     } label: {
                         Image(systemName: "square.and.pencil")
                             .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.skyPrimary)
+                            .foregroundStyle(Color(red: 0.02, green: 0.067, blue: 0.11))
                             .frame(width: 52, height: 52)
                             .background(
-                                Circle().fill(.ultraThinMaterial)
+                                LinearGradient.skyPrimaryGradient,
+                                in: Circle()
                             )
-                            .overlay(
-                                Circle().stroke(Color.skyPrimary.opacity(0.28), lineWidth: 0.75)
-                            )
-                            .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                     }
                     .accessibilityLabel(loc("chat.new"))
                     .padding(.trailing, 16)
@@ -379,7 +377,7 @@ struct ConversationListView: View {
                 } header: {
                     if let title = section.title {
                         Text(title)
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .textCase(nil)
                     }
@@ -409,7 +407,7 @@ struct ConversationListView: View {
                 isLocallyUnread: chatStore.isLocallyUnread(convo.id)
             )
         }
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -654,6 +652,7 @@ struct ConversationListView: View {
                             Image(systemName: "pin.fill")
                                 .font(.caption2)
                                 .foregroundStyle(Color.skyPrimary)
+                                .accessibilityHidden(true)
                         }
                         Text(displayName)
                             .font(.subheadline.weight(.semibold))
@@ -680,19 +679,22 @@ struct ConversationListView: View {
                             Image(systemName: "bell.slash.fill")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
                         }
                         if conversation.unreadCount > 0 {
                             RulyxCountPill(count: conversation.unreadCount)
                         } else if showsLocalUnreadDot {
                             Circle()
                                 .fill(Color.skyPrimary)
-                                .frame(width: 9, height: 9)
+                                .frame(width: 8, height: 8)
                                 .accessibilityLabel(loc("profile.moderation.unread"))
                         }
                     }
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 6)
+            .padding(.horizontal, RulyxSpacing.xs)
+            .contentShape(Rectangle())
         }
 
         @ViewBuilder
@@ -701,7 +703,7 @@ struct ConversationListView: View {
                 FreshAvatarImage(url: url) {
                     avatarPlaceholder
                 }
-                .frame(width: 42, height: 42)
+                .frame(width: 36, height: 36)
                 .clipShape(Circle())
                 .overlay {
                     Circle().stroke(Color.white.opacity(0.18), lineWidth: 1)
@@ -714,10 +716,10 @@ struct ConversationListView: View {
         private var avatarPlaceholder: some View {
             Circle()
                 .fill(Color.skyPrimary.opacity(0.14))
-                .frame(width: 42, height: 42)
+                .frame(width: 36, height: 36)
                 .overlay {
                     Image(systemName: conversation.kind == .group ? "person.3.fill" : "person.fill")
-                        .font(.subheadline.weight(.medium))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(Color.skyPrimary)
                 }
         }

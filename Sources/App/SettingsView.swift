@@ -11,9 +11,8 @@ import UIKit
 /// - **Security**: biometric lock toggle and auto-lock timeout (only shown when
 ///   biometrics are available on the device)
 /// - **AI**: navigation to AI model management
-/// - **Internal**: beta features toggle, debug mode toggle, clear cache, copy
-///   diagnostics, and a hidden HTTP request debug view (revealed by double-tapping
-///   the section header)
+/// - **Internal**: beta features toggle, debug mode toggle, copy diagnostics, and a
+///   hidden HTTP request debug view (revealed by double-tapping the section header)
 ///
 /// The list is filterable through a native `.searchable` field that matches
 /// localized row and section titles.
@@ -177,6 +176,30 @@ struct SettingsView: View {
         AutoBlockBackService.Interval(rawValue: sanitizedIntervalBinding.wrappedValue) ?? .twentyMinutes
     }
 
+    /// Localization key of the appearance selection currently stored.
+    private var appearanceLabelKey: String {
+        switch appearanceMode {
+        case "light": "settings.appearance.light"
+        case "dark": "settings.appearance.dark"
+        default: "settings.appearance.system"
+        }
+    }
+
+    /// Ordered auto-lock timeouts shown in the timeout menu.
+    private static let autoLockOptions: [(minutes: Int, key: String)] = [
+        (0, "settings.auto_lock.immediately"),
+        (1, "settings.auto_lock.1min"),
+        (5, "settings.auto_lock.5min"),
+        (15, "settings.auto_lock.15min"),
+        (30, "settings.auto_lock.30min"),
+    ]
+
+    /// Localization key of the auto-lock timeout currently stored.
+    private var autoLockLabelKey: String {
+        Self.autoLockOptions.first(where: { $0.minutes == appLockManager.timeoutMinutes })?.key
+            ?? "settings.auto_lock.immediately"
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -188,6 +211,9 @@ struct SettingsView: View {
                 aiSection
                 internalSection
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(localizationManager.localized("settings.title"))
             .searchable(
                 text: $searchQuery,
@@ -254,44 +280,23 @@ struct SettingsView: View {
         let headerKey = SectionKey.preferences
         let rows = preferencesRows
         if sectionVisible(headerKey, rows: rows) {
-            Section {
-                if rowVisible("settings.appearance", headerKey: headerKey, rows: rows) {
-                    Picker(
-                        selection: Binding(
-                            get: { appearanceMode },
-                            set: { appearanceMode = $0 }
-                        )
-                    ) {
-                        Text(loc: "settings.appearance.light").tag("light")
-                        Text(loc: "settings.appearance.system").tag("system")
-                        Text(loc: "settings.appearance.dark").tag("dark")
-                    } label: {
-                        settingLabel(localizationManager.localized("settings.appearance"), icon: "moon.fill", tint: .skyPurple)
+            let showAppearance = rowVisible("settings.appearance", headerKey: headerKey, rows: rows)
+            let showLanguage = rowVisible("settings.language", headerKey: headerKey, rows: rows)
+            settingsGroup(localizationManager.localized(headerKey)) {
+                if showAppearance {
+                    paddedRow {
+                        appearanceMenu
                     }
                 }
-
-                if rowVisible("settings.language", headerKey: headerKey, rows: rows) {
-                    Picker(selection: Binding(
-                        get: { localizationManager.currentLanguage },
-                        set: { localizationManager.currentLanguage = $0 }
-                    )) {
-                        ForEach(localizationManager.supportedLanguages, id: \.code) { lang in
-                            HStack {
-                                Text(lang.displayName)
-                                Spacer()
-                                Text(lang.code.uppercased())
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .tag(lang.code)
-                        }
-                    } label: {
-                        settingLabel(localizationManager.localized("settings.language"), icon: "globe", tint: .skyPrimary)
-                    }
-                    .accessibilityHint(loc: "settings.language.hint")
+                if showAppearance, showLanguage {
+                    rowDivider
                 }
-            } header: {
-                Text(localizationManager.localized(headerKey))
+                if showLanguage {
+                    paddedRow {
+                        languageMenu
+                    }
+                    .accessibilityHint(loc("settings.language.hint"))
+                }
             }
         }
     }
@@ -301,10 +306,23 @@ struct SettingsView: View {
         let headerKey = SectionKey.moderation
         let rows = moderationRows
         if sectionVisible(headerKey, rows: rows) {
-            Section {
-                if rowVisible("settings.autoblock", headerKey: headerKey, rows: rows) {
-                    Toggle(isOn: $autoBlockBackEnabled) {
-                        settingLabel(loc("settings.autoblock"), icon: "shield.checkered", tint: .successGreen)
+            let showAutoBlock = rowVisible("settings.autoblock", headerKey: headerKey, rows: rows)
+            let showInterval = autoBlockBackEnabled && rowVisible("settings.autoblock.interval", headerKey: headerKey, rows: rows)
+            let showConfirmBlocks = rowVisible("settings.confirm_blocks", headerKey: headerKey, rows: rows)
+            let showConfirmUnfollow = rowVisible("settings.confirm_unfollow", headerKey: headerKey, rows: rows)
+            let showLists = rowVisible("settings.autoblock.lists", headerKey: headerKey, rows: rows)
+
+            settingsGroup(
+                loc(headerKey),
+                footer: isSearching ? nil : loc("settings.autoblock.footer")
+            ) {
+                if showAutoBlock {
+                    paddedRow {
+                        Toggle(isOn: $autoBlockBackEnabled) {
+                            rowLabel(loc("settings.autoblock"), icon: "shield.checkered", tint: .successGreen)
+                        }
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
                     }
                     .accessibilityHint(loc("settings.autoblock.hint"))
                     .onChange(of: autoBlockBackEnabled) { _, isOn in
@@ -316,57 +334,47 @@ struct SettingsView: View {
                     }
                 }
 
-                if autoBlockBackEnabled,
-                   rowVisible("settings.autoblock.interval", headerKey: headerKey, rows: rows)
-                {
+                if showAutoBlock, showInterval {
+                    rowDivider
+                }
+
+                if showInterval {
                     // Single-row menu picker: label on the left, compact selected value and
                     // chevron on the right. A native `Picker` with this long label wrapped the
                     // value onto a second line, so the row is built by hand.
-                    Menu {
-                        ForEach(AutoBlockBackService.Interval.allCases) { interval in
-                            Button {
-                                autoBlockBackInterval = interval.rawValue
-                            } label: {
-                                if interval == currentAutoBlockBackInterval {
-                                    Label {
-                                        Text(loc(interval.labelKey))
-                                    } icon: {
-                                        Image(systemName: "checkmark")
-                                    }
-                                } else {
-                                    Text(loc(interval.labelKey))
+                    paddedRow {
+                        Menu {
+                            ForEach(AutoBlockBackService.Interval.allCases) { interval in
+                                Button {
+                                    autoBlockBackInterval = interval.rawValue
+                                } label: {
+                                    menuItemLabel(loc(interval.labelKey), selected: interval == currentAutoBlockBackInterval)
                                 }
                             }
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            settingLabel(loc("settings.autoblock.interval"), icon: "clock.arrow.circlepath", tint: .warningOrange)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                            Spacer(minLength: 8)
-                            HStack(spacing: 4) {
-                                Text(loc(currentAutoBlockBackInterval.labelKey))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                        } label: {
+                            menuRowLabel {
+                                rowLabel(loc("settings.autoblock.interval"), icon: "clock.arrow.circlepath", tint: .warningOrange)
+                            } trailing: {
+                                loc(currentAutoBlockBackInterval.labelKey)
                             }
-                            .layoutPriority(1)
                         }
-                        .contentShape(Rectangle())
-                        .foregroundStyle(.primary)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(loc("settings.autoblock.interval"))
+                        .accessibilityValue(loc(currentAutoBlockBackInterval.labelKey))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(loc("settings.autoblock.interval"))
-                    .accessibilityValue(loc(currentAutoBlockBackInterval.labelKey))
                 }
 
-                if rowVisible("settings.confirm_blocks", headerKey: headerKey, rows: rows) {
-                    Toggle(isOn: $confirmBlocks) {
-                        settingLabel(loc("settings.confirm_blocks"), icon: "hand.raised", tint: .errorRed)
+                if showAutoBlock || showInterval, showConfirmBlocks {
+                    rowDivider
+                }
+
+                if showConfirmBlocks {
+                    paddedRow {
+                        Toggle(isOn: $confirmBlocks) {
+                            rowLabel(loc("settings.confirm_blocks"), icon: "hand.raised", tint: .errorRed)
+                        }
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
                     }
                     .onChange(of: confirmBlocks) { _, isOn in
                         if isOn {
@@ -377,9 +385,17 @@ struct SettingsView: View {
                     }
                 }
 
-                if rowVisible("settings.confirm_unfollow", headerKey: headerKey, rows: rows) {
-                    Toggle(isOn: $confirmUnfollow) {
-                        settingLabel(loc("settings.confirm_unfollow"), icon: "person.badge.minus", tint: .skyPrimary)
+                if showAutoBlock || showInterval || showConfirmBlocks, showConfirmUnfollow {
+                    rowDivider
+                }
+
+                if showConfirmUnfollow {
+                    paddedRow {
+                        Toggle(isOn: $confirmUnfollow) {
+                            rowLabel(loc("settings.confirm_unfollow"), icon: "person.badge.minus", tint: .skyPrimary)
+                        }
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
                     }
                     .onChange(of: confirmUnfollow) { _, isOn in
                         if isOn {
@@ -390,21 +406,24 @@ struct SettingsView: View {
                     }
                 }
 
-                if rowVisible("settings.autoblock.lists", headerKey: headerKey, rows: rows) {
-                    NavigationLink {
-                        AutoBlockListPickerView()
-                            .environmentObject(container)
-                            .environmentObject(accountStore)
-                            .environmentObject(localizationManager)
-                    } label: {
-                        settingLabel(loc("settings.autoblock.lists"), icon: "list.bullet.clipboard", tint: .successGreen)
-                    }
+                if showAutoBlock || showInterval || showConfirmBlocks || showConfirmUnfollow, showLists {
+                    rowDivider
                 }
-            } header: {
-                Text(loc(headerKey))
-            } footer: {
-                if !isSearching {
-                    Text(loc("settings.autoblock.footer"))
+
+                if showLists {
+                    paddedRow {
+                        NavigationLink {
+                            AutoBlockListPickerView()
+                                .environmentObject(container)
+                                .environmentObject(accountStore)
+                                .environmentObject(localizationManager)
+                        } label: {
+                            chevronRowLabel {
+                                rowLabel(loc("settings.autoblock.lists"), icon: "list.bullet.clipboard", tint: .successGreen)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -415,29 +434,54 @@ struct SettingsView: View {
         let headerKey = SectionKey.security
         let rows = securityRows
         if appLockManager.isBiometricsAvailable, sectionVisible(headerKey, rows: rows) {
-            Section {
-                if rowVisible("settings.biometric_lock", headerKey: headerKey, rows: rows) {
-                    Toggle(isOn: $appLockManager.isEnabled) {
-                        settingLabel(loc("settings.biometric_lock").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel), icon: biometricIcon, tint: .successGreen)
+            let showLock = rowVisible("settings.biometric_lock", headerKey: headerKey, rows: rows)
+            let showAutoLock = appLockManager.isEnabled && rowVisible("settings.auto_lock", headerKey: headerKey, rows: rows)
+
+            settingsGroup(
+                loc(headerKey),
+                footer: appLockManager.isEnabled && !isSearching
+                    ? loc("settings.biometric_footer").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel)
+                    : nil
+            ) {
+                if showLock {
+                    paddedRow {
+                        Toggle(isOn: $appLockManager.isEnabled) {
+                            rowLabel(
+                                loc("settings.biometric_lock").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel),
+                                icon: biometricIcon,
+                                tint: .successGreen
+                            )
+                        }
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
                     }
                 }
 
-                if appLockManager.isEnabled,
-                   rowVisible("settings.auto_lock", headerKey: headerKey, rows: rows)
-                {
-                    Picker(loc("settings.auto_lock"), selection: $appLockManager.timeoutMinutes) {
-                        Text(loc: "settings.auto_lock.immediately").tag(0)
-                        Text(loc: "settings.auto_lock.1min").tag(1)
-                        Text(loc: "settings.auto_lock.5min").tag(5)
-                        Text(loc: "settings.auto_lock.15min").tag(15)
-                        Text(loc: "settings.auto_lock.30min").tag(30)
-                    }
+                if showLock, showAutoLock {
+                    rowDivider
                 }
-            } header: {
-                Text(loc(headerKey))
-            } footer: {
-                if appLockManager.isEnabled, !isSearching {
-                    Text(loc("settings.biometric_footer").replacingOccurrences(of: "{biometric}", with: appLockManager.biometricLabel))
+
+                if showAutoLock {
+                    paddedRow {
+                        Menu {
+                            ForEach(Self.autoLockOptions, id: \.minutes) { option in
+                                Button {
+                                    appLockManager.timeoutMinutes = option.minutes
+                                } label: {
+                                    menuItemLabel(loc(option.key), selected: appLockManager.timeoutMinutes == option.minutes)
+                                }
+                            }
+                        } label: {
+                            menuRowLabel {
+                                rowLabel(loc("settings.auto_lock"), icon: "lock.badge.clock", tint: .skyPrimary)
+                            } trailing: {
+                                loc(autoLockLabelKey)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(loc("settings.auto_lock"))
+                        .accessibilityValue(loc(autoLockLabelKey))
+                    }
                 }
             }
         }
@@ -448,16 +492,19 @@ struct SettingsView: View {
         let headerKey = SectionKey.ai
         let rows = ["ai.models.title"]
         if sectionVisible(headerKey, rows: rows) {
-            Section {
-                NavigationLink {
-                    AIModelManagementView()
-                        .environmentObject(aiService)
-                        .environmentObject(localizationManager)
-                } label: {
-                    settingLabel(localizationManager.localized("ai.models.title"), icon: "brain", tint: .skyPurple)
+            settingsGroup(localizationManager.localized(headerKey)) {
+                paddedRow {
+                    NavigationLink {
+                        AIModelManagementView()
+                            .environmentObject(aiService)
+                            .environmentObject(localizationManager)
+                    } label: {
+                        chevronRowLabel {
+                            rowLabel(localizationManager.localized("ai.models.title"), icon: "brain", tint: .skyPurple)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
-            } header: {
-                Text(localizationManager.localized(headerKey))
             }
         }
     }
@@ -467,32 +514,80 @@ struct SettingsView: View {
         let headerKey = SectionKey.internal
         let rows = internalRows
         if sectionVisible(headerKey, rows: rows) {
-            Section {
-                if rowVisible("settings.beta_features", headerKey: headerKey, rows: rows) {
-                    Toggle(isOn: $showBetaFeatures) {
-                        settingLabel(localizationManager.localized("settings.beta_features"), icon: "flask", tint: .warningOrange)
-                    }
-                }
+            let showBeta = rowVisible("settings.beta_features", headerKey: headerKey, rows: rows)
+            let showDebug = rowVisible("settings.debug", headerKey: headerKey, rows: rows)
+            let showOverlay = debugMode && rowVisible("settings.performance_overlay", headerKey: headerKey, rows: rows)
+            let showDangerous = debugMode && rowVisible("settings.dangerous_operations", headerKey: headerKey, rows: rows)
+            let showHTTP = debugMode && rowVisible("debug.http.title", headerKey: headerKey, rows: rows)
+            let showCopy = rowVisible("settings.copy_diagnostics", headerKey: headerKey, rows: rows)
+            let showClear = rowVisible("settings.clear_cache", headerKey: headerKey, rows: rows)
 
-                if rowVisible("settings.debug", headerKey: headerKey, rows: rows) {
-                    Toggle(isOn: $debugMode) {
-                        settingLabel(localizationManager.localized("settings.debug"), icon: "wrench.adjustable", tint: .secondary)
+            VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                Text(localizationManager.localized(headerKey))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    // Hidden gesture: double-tapping the "Internal" section header
+                    // opens the HTTP request debug view regardless of `debugMode`.
+                    .onTapGesture(count: 2) {
+                        isShowingHTTPRequestDebugView = true
                     }
-                    .accessibilityHint(loc: "settings.debug_tools.hint")
-                }
 
-                if debugMode {
-                    if rowVisible("settings.performance_overlay", headerKey: headerKey, rows: rows) {
-                        Toggle(isOn: $performanceOverlayEnabled) {
-                            settingLabel(localizationManager.localized("settings.performance_overlay"), icon: "chart.bar.fill", tint: .skyPrimary)
+                VStack(spacing: 0) {
+                    if showBeta {
+                        paddedRow {
+                            Toggle(isOn: $showBetaFeatures) {
+                                rowLabel(localizationManager.localized("settings.beta_features"), icon: "flask", tint: .warningOrange)
+                            }
+                            .tint(.skyPrimary)
+                            .controlSize(.small)
                         }
                     }
 
-                    if rowVisible("settings.dangerous_operations", headerKey: headerKey, rows: rows) {
-                        Toggle(isOn: $showDangerousOperations) {
-                            settingLabel(localizationManager.localized("settings.dangerous_operations"), icon: "exclamationmark.triangle.fill", tint: .warningOrange)
+                    if showBeta, showDebug {
+                        rowDivider
+                    }
+
+                    if showDebug {
+                        paddedRow {
+                            Toggle(isOn: $debugMode) {
+                                rowLabel(localizationManager.localized("settings.debug"), icon: "wrench.adjustable", tint: .secondary)
+                            }
+                            .tint(.skyPrimary)
+                            .controlSize(.small)
                         }
-                        .accessibilityHint(loc: "settings.dangerous_operations.hint")
+                        .accessibilityHint(loc("settings.debug_tools.hint"))
+                    }
+
+                    if showBeta || showDebug, showOverlay {
+                        rowDivider
+                    }
+
+                    if showOverlay {
+                        paddedRow {
+                            Toggle(isOn: $performanceOverlayEnabled) {
+                                rowLabel(localizationManager.localized("settings.performance_overlay"), icon: "chart.bar.fill", tint: .skyPrimary)
+                            }
+                            .tint(.skyPrimary)
+                            .controlSize(.small)
+                        }
+                    }
+
+                    if showBeta || showDebug || showOverlay, showDangerous {
+                        rowDivider
+                    }
+
+                    if showDangerous {
+                        paddedRow {
+                            Toggle(isOn: $showDangerousOperations) {
+                                rowLabel(localizationManager.localized("settings.dangerous_operations"), icon: "exclamationmark.triangle.fill", tint: .warningOrange)
+                            }
+                            .tint(.skyPrimary)
+                            .controlSize(.small)
+                        }
+                        .accessibilityHint(loc("settings.dangerous_operations.hint"))
                         .onChange(of: showDangerousOperations) { _, isOn in
                             if isOn {
                                 AppHaptics.warning()
@@ -502,52 +597,237 @@ struct SettingsView: View {
                         }
                     }
 
-                    if rowVisible("debug.http.title", headerKey: headerKey, rows: rows) {
-                        Button {
-                            isShowingHTTPRequestDebugView = true
-                        } label: {
-                            settingLabel(localizationManager.localized("debug.http.title"), icon: "antenna.radiowaves.left.and.right", tint: .skyPrimary)
+                    if showBeta || showDebug || showOverlay || showDangerous, showHTTP {
+                        rowDivider
+                    }
+
+                    if showHTTP {
+                        paddedRow {
+                            Button {
+                                isShowingHTTPRequestDebugView = true
+                            } label: {
+                                chevronRowLabel {
+                                    rowLabel(localizationManager.localized("debug.http.title"), icon: "antenna.radiowaves.left.and.right", tint: .skyPrimary)
+                                }
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                }
 
-                if rowVisible("settings.clear_cache", headerKey: headerKey, rows: rows) {
-                    Button(role: .destructive) {
-                        AppHaptics.warning()
-                        isShowingClearCacheConfirmation = true
-                    } label: {
-                        settingLabel(localizationManager.localized("settings.clear_cache"), icon: "trash", tint: .errorRed)
+                    if showBeta || showDebug || showOverlay || showDangerous || showHTTP, showCopy {
+                        rowDivider
                     }
-                    .accessibilityHint(loc: "settings.clear_cache.hint")
 
-                    if let cacheStatusMessage {
-                        Text(cacheStatusMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    if showCopy {
+                        paddedRow {
+                            Button {
+                                copyDiagnostics()
+                            } label: {
+                                HStack(spacing: RulyxSpacing.sm) {
+                                    rowLabel(localizationManager.localized("settings.copy_diagnostics"), icon: "doc.on.doc", tint: .skyPrimary)
+                                    Spacer(minLength: 8)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .accessibilityHint(loc("settings.copy_diagnostics.hint"))
                     }
-                }
 
-                if rowVisible("settings.copy_diagnostics", headerKey: headerKey, rows: rows) {
-                    Button {
-                        copyDiagnostics()
-                    } label: {
-                        settingLabel(localizationManager.localized("settings.copy_diagnostics"), icon: "doc.on.doc", tint: .skyPrimary)
+                    if showBeta || showDebug || showOverlay || showDangerous || showHTTP || showCopy, showClear {
+                        rowDivider
                     }
-                    .accessibilityHint(loc("settings.copy_diagnostics.hint"))
+
+                    // Destructive action always sits last in the section, in red.
+                    if showClear {
+                        paddedRow {
+                            Button(role: .destructive) {
+                                AppHaptics.warning()
+                                isShowingClearCacheConfirmation = true
+                            } label: {
+                                HStack(spacing: RulyxSpacing.sm) {
+                                    rowLabel(localizationManager.localized("settings.clear_cache"), icon: "trash", tint: .errorRed, isDestructive: true)
+                                    Spacer(minLength: 8)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .accessibilityHint(loc("settings.clear_cache.hint"))
+                    }
                 }
-            } header: {
-                HStack {
-                    Text(localizationManager.localized(headerKey))
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-                // Hidden gesture: double-tapping the "Internal" section header
-                // opens the HTTP request debug view regardless of `debugMode`.
-                .onTapGesture(count: 2) {
-                    isShowingHTTPRequestDebugView = true
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+
+                if let cacheStatusMessage {
+                    RulyxBanner(message: cacheStatusMessage, style: .success)
                 }
             }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
+    }
+
+    // MARK: - Layout Building Blocks
+
+    /// A compact section: footnote header, a single rounded card with dense rows and an
+    /// optional one-line footer note.
+    private func settingsGroup(
+        _ title: String,
+        footer: String? = nil,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+
+            if let footer, !footer.isEmpty {
+                Text(footer)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    /// Standard row padding and minimum hit target inside a settings card.
+    private func paddedRow(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+    }
+
+    /// Hairline divider between rows, inset past the leading icon tile.
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, 50)
+    }
+
+    /// Settings row label with a tinted icon tile, matching the shared card system.
+    private func rowLabel(_ title: String, icon: String, tint: Color, isDestructive: Bool = false) -> some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            RulyxIconTile(systemImage: icon, tint: isDestructive ? .errorRed : tint, size: 28)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isDestructive ? Color.errorRed : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+    }
+
+    /// Row with a trailing chevron (navigation rows inside a card).
+    private func chevronRowLabel(@ViewBuilder leading: () -> some View) -> some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            leading()
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.caption2.weight(.semibold))
+                .flipsForRightToLeftLayoutDirection(true)
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+    }
+
+    /// Row with a compact trailing value and a menu chevron.
+    private func menuRowLabel(@ViewBuilder leading: () -> some View, trailing: () -> String) -> some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            leading()
+                .layoutPriority(1)
+            Spacer(minLength: 8)
+            HStack(spacing: 4) {
+                Text(trailing())
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .layoutPriority(1)
+        }
+        .contentShape(Rectangle())
+        .foregroundStyle(.primary)
+    }
+
+    /// Label for an option inside a selection menu, with a checkmark when selected.
+    @ViewBuilder
+    private func menuItemLabel(_ title: String, selected: Bool) -> some View {
+        if selected {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: "checkmark")
+            }
+        } else {
+            Text(title)
+        }
+    }
+
+    private var appearanceMenu: some View {
+        Menu {
+            Button {
+                appearanceMode = "light"
+            } label: {
+                menuItemLabel(loc("settings.appearance.light"), selected: appearanceMode == "light")
+            }
+            Button {
+                appearanceMode = "system"
+            } label: {
+                menuItemLabel(loc("settings.appearance.system"), selected: appearanceMode == "system")
+            }
+            Button {
+                appearanceMode = "dark"
+            } label: {
+                menuItemLabel(loc("settings.appearance.dark"), selected: appearanceMode == "dark")
+            }
+        } label: {
+            menuRowLabel {
+                rowLabel(localizationManager.localized("settings.appearance"), icon: "moon.fill", tint: .skyPurple)
+            } trailing: {
+                loc(appearanceLabelKey)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(loc("settings.appearance"))
+        .accessibilityValue(loc(appearanceLabelKey))
+    }
+
+    private var languageMenu: some View {
+        Menu {
+            ForEach(localizationManager.supportedLanguages, id: \.code) { lang in
+                Button {
+                    localizationManager.currentLanguage = lang.code
+                } label: {
+                    menuItemLabel("\(lang.displayName) · \(lang.code.uppercased())", selected: localizationManager.currentLanguage == lang.code)
+                }
+            }
+        } label: {
+            menuRowLabel {
+                rowLabel(localizationManager.localized("settings.language"), icon: "globe", tint: .skyPrimary)
+            } trailing: {
+                localizationManager.currentLanguage.uppercased()
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(loc("settings.language"))
+        .accessibilityValue(localizationManager.currentLanguage.uppercased())
     }
 
     // MARK: - Private Helpers
@@ -561,14 +841,6 @@ struct SettingsView: View {
         )
         AppHaptics.success()
         NoticeCenter.shared.success(loc("settings.copy_diagnostics.copied"))
-    }
-
-    /// Settings row label with a tinted icon tile, matching the shared card system.
-    private func settingLabel(_ title: String, icon: String, tint: Color) -> some View {
-        HStack(spacing: 12) {
-            RulyxIconTile(systemImage: icon, tint: tint, size: 30)
-            Text(title)
-        }
     }
 
     /// Returns the SF Symbol name for the device's biometric type.

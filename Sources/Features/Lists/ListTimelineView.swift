@@ -47,33 +47,29 @@ struct ListTimelineView: View {
             if viewModel.state == .initialLoading {
                 skeletonContent
             } else if case let .failed(msg) = viewModel.state, viewModel.entries.isEmpty {
-                VStack(spacing: 12) {
-                    ContentUnavailableView(
-                        loc("list.detail.alert_title"),
+                VStack(spacing: RulyxSpacing.sm) {
+                    EmptyStatePanel(
+                        title: loc("list.detail.alert_title"),
+                        message: msg,
                         systemImage: "exclamationmark.bubble",
-                        description: Text(msg)
-                    )
-                    HStack(spacing: 8) {
-                        Button(loc("actions.retry")) {
+                        tint: .warningOrange,
+                        primaryAction: .init(title: loc("actions.retry"), systemImage: "arrow.clockwise") {
                             Task { await loadInitial() }
-                        }
-                        .buttonStyle(.bordered)
-                        if reauthenticationState.isAuthFailure || isAuthenticationMessage(msg) {
-                            Button {
-                                reauthenticationState.presentReauthentication()
-                            } label: {
-                                Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    }
+                        },
+                        secondaryAction: reauthAction(msg)
+                    )
+                    .padding(.horizontal, RulyxSpacing.md)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.rulyxCanvas.ignoresSafeArea())
             } else if viewModel.entries.isEmpty {
-                ContentUnavailableView(
-                    loc("list.timeline.empty"),
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text(loc: "list.timeline.empty_desc")
+                EmptyStatePanel(
+                    title: loc("list.timeline.empty"),
+                    message: loc("list.timeline.empty_desc"),
+                    systemImage: "bubble.left.and.bubble.right"
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.rulyxCanvas.ignoresSafeArea())
             } else {
                 listContent
             }
@@ -239,23 +235,29 @@ struct ListTimelineView: View {
     private var listContent: some View {
         List {
             if viewModel.scanProgressLabel != nil, let label = viewModel.scanProgressLabel {
-                HStack(spacing: 8) {
+                HStack(spacing: RulyxSpacing.xs) {
                     ProgressView()
-                        .scaleEffect(0.7)
+                        .controlSize(.small)
                     Text(label)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, RulyxSpacing.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
             }
 
             ForEach(viewModel.entries, id: \.post.uri) { entry in
                 postRowView(for: entry)
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 14)
-                    .rulyxCard()
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
@@ -284,32 +286,24 @@ struct ListTimelineView: View {
                     }
             }
             if case let .loadMoreFailed(msg) = viewModel.state {
-                VStack(spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(Color.warningOrange)
-                        Text(msg)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button(loc("actions.retry")) {
+                VStack(spacing: RulyxSpacing.xs) {
+                    RulyxBanner(message: msg, style: .warning, actionTitle: loc("actions.retry")) {
                         Task { await loadMore() }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                     if reauthenticationState.isAuthFailure || isAuthenticationMessage(msg) {
                         Button {
                             reauthenticationState.presentReauthentication()
                         } label: {
                             Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.rulyxSecondary)
                         .controlSize(.small)
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .padding(.vertical, RulyxSpacing.xs)
                 .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
@@ -428,9 +422,12 @@ struct ListTimelineView: View {
             ForEach(0 ..< 10) { _ in
                 SkeletonRow()
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
     }
 
     private func isAuthenticationMessage(_ message: String) -> Bool {
@@ -447,12 +444,15 @@ struct ListTimelineView: View {
 
     private var newPostsBanner: some View {
         Text(loc("timeline.new_posts").replacingOccurrences(of: "{n}", with: "\(viewModel.newPostCount)"))
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Capsule().fill(Color.skyPrimary))
-            .padding(.top, 8)
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color(red: 0.02, green: 0.067, blue: 0.11))
+            .padding(.horizontal, RulyxSpacing.md + 2)
+            .padding(.vertical, RulyxSpacing.xs + 1)
+            .background(
+                Capsule(style: .continuous).fill(LinearGradient.skyPrimaryGradient)
+            )
+            .padding(.top, RulyxSpacing.xs)
             .onTapGesture {
                 withAnimation(.easeInOut(duration: 0.3)) {
                     viewModel.newPostCount = 0
@@ -464,6 +464,17 @@ struct ListTimelineView: View {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
                 withAnimation { viewModel.newPostCount = 0 }
             }
+    }
+
+    /// Secondary empty-state action offering re-authentication for auth failures.
+    private func reauthAction(_ message: String) -> EmptyStateActionView.Action? {
+        guard reauthenticationState.isAuthFailure || isAuthenticationMessage(message) else { return nil }
+        return EmptyStateActionView.Action(
+            title: loc("account.reauth.relogin"),
+            systemImage: "person.crop.circle.badge.exclamationmark"
+        ) {
+            reauthenticationState.presentReauthentication()
+        }
     }
 
     // MARK: - Actions

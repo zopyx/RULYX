@@ -14,41 +14,83 @@ struct ReportGeneratorView: View {
     // MARK: - Body
 
     var body: some View {
-        List {
-            Section {
-                Toggle(isOn: $includeStats) {
-                    Text(loc: "report.include_stats")
-                }
-                .accessibilityHint(loc("report.include_stats.hint"))
-            }
+        ZStack {
+            Color.rulyxCanvas
+                .ignoresSafeArea()
 
-            if !reportText.isEmpty {
-                Section {
-                    Text(reportText).font(.caption.monospaced())
-                } header: {
-                    Text(loc: "report.preview")
+            List {
+                // Options card
+                VStack(spacing: 0) {
+                    Toggle(isOn: $includeStats) {
+                        Text(loc("report.include_stats"))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .tint(.skyPrimary)
+                    .controlSize(.small)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
+                    .accessibilityHint(loc("report.include_stats.hint"))
                 }
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
 
-                Section {
-                    ShareLink(item: reportText, subject: Text(loc: "report.subject")) {
+                if !reportText.isEmpty {
+                    // Preview card
+                    VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                        Text(loc("report.preview"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 4)
+
+                        Text(reportText)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+
+                    // Share action
+                    ShareLink(item: reportText, subject: Text(loc("report.subject"))) {
                         Label {
-                            Text(loc: "report.share")
+                            Text(loc("report.share"))
                         } icon: {
                             Image(systemName: "arrow.down.doc")
                         }
+                        .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.rulyxSecondary)
                     .accessibilityHint(loc("report.share.hint"))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
-            }
 
-            Section {
-                Button("report.generate") {
+                // Generate action
+                Button {
                     generateReport()
+                } label: {
+                    Text(loc("report.generate"))
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.rulyxPrimary)
                 .accessibilityHint(loc("report.generate.hint"))
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 16, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
         }
-        .listStyle(.insetGrouped)
         .pageTitle(loc("report.title"))
     }
 

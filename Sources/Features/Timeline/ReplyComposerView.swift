@@ -58,30 +58,41 @@ struct ReplyComposerView: View {
 
                     if !selectedImages.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(spacing: RulyxSpacing.sm) {
                                 ForEach(Array(selectedImages.enumerated()), id: \.offset) { index, img in
                                     ZStack(alignment: .topTrailing) {
                                         if let uiImage = UIImage(data: img.data) {
                                             Image(uiImage: uiImage)
                                                 .resizable()
                                                 .scaledToFill()
-                                                .frame(width: 80, height: 80)
-                                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                .frame(width: 72, height: 72)
+                                                .clipped()
+                                                .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                                                        .strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5)
+                                                )
                                         }
                                         Button {
                                             selectedImages.remove(at: index)
                                         } label: {
-                                            Image(systemName: "xmark.circle.fill")
-                                                .foregroundStyle(Color.errorRed)
-                                                .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                                            Image(systemName: "xmark")
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(.white)
+                                                .frame(width: 20, height: 20)
+                                                .background(Circle().fill(Color.black.opacity(0.65)))
+                                                .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+                                                .frame(width: 44, height: 44)
+                                                .contentShape(Rectangle())
                                         }
+                                        .buttonStyle(.plain)
                                         .accessibilityLabel(loc("actions.remove"))
-                                        .padding(4)
+                                        .offset(x: 14, y: -14)
                                     }
                                 }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, RulyxSpacing.md + 4)
+                            .padding(.vertical, RulyxSpacing.sm)
                         }
                     }
 
@@ -109,9 +120,11 @@ struct ReplyComposerView: View {
                         HStack(spacing: 2) {
                             Text("\(postText.count)")
                                 .font(.caption.weight(.medium))
+                                .monospacedDigit()
                                 .foregroundStyle(postText.count > maxChars ? .red : postText.count > maxChars - 40 ? .orange : .secondary)
                             Text("/ \(maxChars)")
                                 .font(.caption)
+                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
 
@@ -124,11 +137,11 @@ struct ReplyComposerView: View {
                                 .lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, RulyxSpacing.md + 4)
+                    .padding(.vertical, RulyxSpacing.sm)
                 }
             }
-            .background(Color(.systemBackground))
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("compose.reply_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -221,12 +234,16 @@ struct ReplyComposerView: View {
                     .padding(.top, 4)
             }
         }
-        .padding(12)
+        .padding(RulyxSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.skyPrimary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+        )
+        .padding(.horizontal, RulyxSpacing.md + 4)
+        .padding(.top, RulyxSpacing.sm)
+        .padding(.bottom, RulyxSpacing.xxs)
     }
 
     // MARK: - Image Handling

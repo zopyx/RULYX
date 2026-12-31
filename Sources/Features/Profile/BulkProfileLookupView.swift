@@ -54,25 +54,29 @@ struct BulkProfileLookupView: View {
                         }
                     }
                 } header: {
-                    HStack {
-                        Text(loc: "bulk.results")
-                        Spacer()
-                        let resolved = viewModel.results.filter(\.isResolved).count
+                    let resolved = viewModel.results.filter(\.isResolved).count
+                    RulyxSectionHeader(loc("bulk.results")) {
                         Text(verbatim: String.localized("bulk.resolved", replacements: ["resolved": "\(resolved)", "total": "\(viewModel.results.count)"]))
-                            .font(.caption)
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                 }
             }
 
             if let errorMessage = viewModel.errorMessage {
-                ErrorRetryBanner(message: errorMessage) {
+                RulyxBanner(message: errorMessage, style: .error, actionTitle: loc("actions.dismiss")) {
                     viewModel.errorMessage = nil
                 }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
         .listStyle(.insetGrouped)
-        .pageTitle(Text(loc: "bulk.title"))
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
+        .pageTitle(Text(loc("bulk.title")))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if viewModel.isLoading {
@@ -115,42 +119,52 @@ private struct ProfileLookupResultRow: View {
     let profile: BlueskyProfile?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: RulyxSpacing.sm + 2) {
             if result.isResolved, let profile {
                 Group {
                     if let avatarURL = profile.avatarURL {
-                        ThumbnailImageView(url: avatarURL, maxPixelSize: 80) {
+                        ThumbnailImageView(url: avatarURL, maxPixelSize: 64) {
                             Circle().fill(Color.skyPrimary.opacity(0.16))
-                                .overlay { Text(profile.title.prefix(1).uppercased()).font(.headline).foregroundStyle(Color.skyPrimary) }
+                                .overlay { Text(profile.title.prefix(1).uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Color.skyPrimary) }
                         }
                         .scaledToFill()
                     } else {
                         Circle().fill(Color.skyPrimary.opacity(0.16))
-                            .overlay { Text(profile.title.prefix(1).uppercased()).font(.headline).foregroundStyle(Color.skyPrimary) }
+                            .overlay { Text(profile.title.prefix(1).uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Color.skyPrimary) }
                     }
                 }
-                .frame(width: 40, height: 40)
+                .frame(width: 30, height: 30)
                 .clipShape(Circle())
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(profile.title).font(.headline)
-                    Text(profile.handle).font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(profile.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text("@\(profile.handle)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
+                Spacer(minLength: 0)
             } else {
-                Circle()
-                    .fill(Color.red.opacity(0.1))
-                    .frame(width: 40, height: 40)
-                    .overlay { Image(systemName: "questionmark").font(.headline).foregroundStyle(Color.errorRed) }
+                RulyxIconTile(systemImage: "questionmark", tint: .errorRed, size: 30)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(result.query).font(.subheadline.monospaced())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(result.query)
+                        .font(.caption.monospaced())
+                        .lineLimit(1)
                     if let error = result.error {
-                        Text(error).font(.caption).foregroundStyle(Color.errorRed)
+                        Text(error)
+                            .font(.caption2)
+                            .foregroundStyle(Color.errorRed)
+                            .lineLimit(2)
                     }
                 }
+                Spacer(minLength: 0)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
+        .frame(minHeight: 40)
     }
 }
 

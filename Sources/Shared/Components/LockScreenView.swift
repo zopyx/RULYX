@@ -12,38 +12,40 @@ struct LockScreenView: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 24) {
-            Image(systemName: icon)
-                .font(.system(size: 64))
-                .foregroundStyle(Color.skyPrimary)
+        VStack(spacing: RulyxSpacing.lg) {
+            RulyxIconTile(systemImage: icon, tint: .skyPrimary, size: 72)
+                .accessibilityHidden(true)
 
-            Text(title)
-                .font(.title3.weight(.semibold))
+            VStack(spacing: RulyxSpacing.xs) {
+                Text(title)
+                    .font(.headline.weight(.semibold))
+                    .multilineTextAlignment(.center)
 
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 32)
+            }
 
             if appLockManager.isAuthenticating {
                 ProgressView()
-                    .padding(.top, 8)
+                    .controlSize(.small)
+                    .padding(.top, 4)
             } else {
                 Button {
                     Task { await appLockManager.authenticate() }
                 } label: {
-                    Label("lock_screen.unlock", systemImage: icon)
-                        .font(.headline)
-                        .frame(maxWidth: 200)
-                        .padding()
+                    Label(loc("lock_screen.unlock"), systemImage: icon)
                 }
-                .buttonStyle(.borderedProminent)
-                .padding(.top, 8)
+                .buttonStyle(.rulyxPrimary)
+                .accessibilityLabel(loc("lock_screen.unlock"))
+                .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
+        .background(Color.rulyxCanvas.ignoresSafeArea())
     }
 
     // MARK: - Private Helpers

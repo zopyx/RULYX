@@ -10,6 +10,7 @@ struct FollowerDiffView: View {
     @State private var previousFollowers: [BlueskyActor] = []
     @State private var isLoading = false
     @State private var statusMessage: String?
+    @State private var statusIsError = false
 
     // MARK: - Computed properties
 
@@ -38,33 +39,58 @@ struct FollowerDiffView: View {
             if !newFollowers.isEmpty {
                 Section {
                     ForEach(newFollowers) { actor in
-                        Label(actor.handle, systemImage: "person.fill.badge.plus").foregroundStyle(Color.successGreen)
+                        RulyxListRow(
+                            title: actor.handle,
+                            systemImage: "person.fill.badge.plus",
+                            tint: .successGreen,
+                            showsChevron: false
+                        )
                     }
                 } header: {
-                    Text(verbatim: loc("follower_diff.new").replacingOccurrences(of: "{count}", with: "\(newFollowers.count)"))
+                    RulyxSectionHeader(
+                        loc("follower_diff.new").replacingOccurrences(of: "{count}", with: "\(newFollowers.count)")
+                    )
                 }
             }
 
             if !unfollowed.isEmpty {
                 Section {
                     ForEach(unfollowed) { actor in
-                        Label(actor.handle, systemImage: "person.fill.badge.minus").foregroundStyle(Color.errorRed)
+                        RulyxListRow(
+                            title: actor.handle,
+                            systemImage: "person.fill.badge.minus",
+                            tint: .errorRed,
+                            showsChevron: false
+                        )
                     }
                 } header: {
-                    Text(verbatim: loc("follower_diff.unfollowed").replacingOccurrences(of: "{count}", with: "\(unfollowed.count)"))
+                    RulyxSectionHeader(
+                        loc("follower_diff.unfollowed").replacingOccurrences(of: "{count}", with: "\(unfollowed.count)")
+                    )
                 }
             }
 
             if !isLoading, newFollowers.isEmpty, unfollowed.isEmpty, !followers.isEmpty {
-                ContentUnavailableView(loc("follower_diff.no_changes"), systemImage: "person.3", description: Text(loc: "follower_diff.no_changes_desc"))
+                EmptyStatePanel(
+                    title: loc("follower_diff.no_changes"),
+                    message: loc("follower_diff.no_changes_desc"),
+                    systemImage: "person.3"
+                )
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             if let statusMessage {
-                Text(statusMessage).font(.caption).foregroundStyle(.secondary)
+                RulyxBanner(message: statusMessage, style: statusIsError ? .error : .info)
+                    .listRowInsets(EdgeInsets(top: RulyxSpacing.xs, leading: 0, bottom: RulyxSpacing.xs, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
         }
         .listStyle(.insetGrouped)
-        .pageTitle(Text(loc: "follower_diff.title"))
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
+        .pageTitle(Text(loc("follower_diff.title")))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(loc("follower_diff.refresh")) { Task { await load() } }
@@ -81,6 +107,7 @@ struct FollowerDiffView: View {
               let appPassword = accountStore.appPassword(for: account) else { return }
         isLoading = true
         statusMessage = nil
+        statusIsError = false
         let did = account.did ?? account.handle
 
         let cacheKey = "followers_diff_\(did)"
@@ -95,6 +122,7 @@ struct FollowerDiffView: View {
                 followers = previousFollowers
             }
             statusMessage = AppError.userMessage(from: error)
+            statusIsError = true
         }
         isLoading = false
     }

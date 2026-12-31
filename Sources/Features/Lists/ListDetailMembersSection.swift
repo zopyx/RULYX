@@ -110,44 +110,70 @@ extension ListDetailView {
 
         private var findMembersSection: some View {
             Section {
-                TextField(loc("list.members.filter_placeholder"), text: $memberSearchQuery)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(loc("list.members.filter.label"))
-                    .focused($memberFilterFocused)
+                VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+                    HStack(spacing: RulyxSpacing.xs + 1) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        TextField(loc("list.members.filter_placeholder"), text: $memberSearchQuery)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel(loc("list.members.filter.label"))
+                            .focused($memberFilterFocused)
+                            .font(.subheadline)
+                    }
+                    .padding(.horizontal, RulyxSpacing.sm + 2)
+                    .padding(.vertical, RulyxSpacing.xs + 1)
+                    .frame(minHeight: 40)
+                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                            .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+                    )
 
-                if !viewModel.members.isEmpty {
-                    Text(viewModel.loadedMemberSummary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                    if !viewModel.members.isEmpty || !memberSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        VStack(alignment: .leading, spacing: 1) {
+                            if !viewModel.members.isEmpty {
+                                Text(viewModel.loadedMemberSummary)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
 
-                if !memberSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(verbatim: loc("list.members.matching").replacingOccurrences(of: "{count}", with: "\(viewModel.filteredMembers.count)"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(MemberFilter.allCases, id: \.self) { filter in
-                            RulyxFilterChip(
-                                title: loc(filter.locKey),
-                                isActive: memberFilter == filter
-                            ) {
-                                withAnimation(.snappy(duration: 0.2)) {
-                                    memberFilter = memberFilter == filter ? .newest : filter
-                                }
+                            if !memberSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                Text(verbatim: loc("list.members.matching").replacingOccurrences(of: "{count}", with: "\(viewModel.filteredMembers.count)"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                     }
-                    .padding(.vertical, 2)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: RulyxSpacing.xs) {
+                            ForEach(MemberFilter.allCases, id: \.self) { filter in
+                                RulyxFilterChip(
+                                    title: loc(filter.locKey),
+                                    isActive: memberFilter == filter
+                                ) {
+                                    withAnimation(.snappy(duration: 0.2)) {
+                                        memberFilter = memberFilter == filter ? .newest : filter
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(loc("list.members.filter_accessibility"))
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(loc("list.members.filter_accessibility"))
+                .padding(RulyxSpacing.md)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
             } header: {
-                Text(loc("list.members.find"))
+                RulyxSectionHeader(loc("list.members.find"))
             }
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
 
         /// The paginated list of members. Double-tap a row to follow/unfollow.
@@ -156,7 +182,7 @@ extension ListDetailView {
                 if viewModel.isLoadingMembers, viewModel.members.isEmpty {
                     LoadingPanel(message: loc("list.members.loading"))
                 } else if let errorMsg = viewModel.membersErrorMessage, viewModel.members.isEmpty {
-                    ErrorRetryBanner(message: errorMsg) {
+                    RulyxBanner(message: errorMsg, style: .error, actionTitle: loc("actions.retry")) {
                         Task {
                             await viewModel.loadMembers(
                                 for: currentList, account: account,
@@ -164,6 +190,7 @@ extension ListDetailView {
                             )
                         }
                     }
+                    .listRowSeparator(.hidden)
                 } else if viewModel.members.isEmpty {
                     EmptyStatePanel(title: loc("list.members.no_members"), message: loc("list.members.no_members_desc"))
                 } else if displayedMembers.isEmpty {
@@ -212,12 +239,16 @@ extension ListDetailView {
                     }
 
                     if viewModel.isLoadingMoreMembers {
-                        HStack {
+                        HStack(spacing: RulyxSpacing.xs) {
                             ProgressView()
-                            Text(loc("list.members.loading_more")).foregroundStyle(.secondary)
+                                .controlSize(.small)
+                            Text(loc("list.members.loading_more"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        .listRowSeparator(.hidden)
                     } else if viewModel.hasMoreMembers {
-                        Button(loc("list.members.load_more_button")) {
+                        Button {
                             Task {
                                 await viewModel.loadMoreMembersIfNeeded(
                                     currentMember: displayedMembers.last,
@@ -225,14 +256,22 @@ extension ListDetailView {
                                     appPassword: appPassword, using: container.liveClient
                                 )
                             }
+                        } label: {
+                            Text(loc("list.members.load_more_button"))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.skyPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityLabel(loc("list.members.load_more.label"))
                         .accessibilityHint(loc("list.members.load_more.hint"))
                     }
                 }
             } header: {
-                Text(loc("list.members.title"))
+                RulyxSectionHeader(loc("list.members.title"), count: viewModel.members.isEmpty ? nil : viewModel.members.count)
             }
+            .listRowBackground(Color.rulyxCard)
         }
 
         // MARK: - Member Rows

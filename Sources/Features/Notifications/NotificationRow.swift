@@ -20,27 +20,29 @@ struct NotificationRow: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 6) {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 8) {
                 avatarView
-                    .frame(width: 32, height: 32)
-                VStack(alignment: .leading, spacing: 2) {
+                    .frame(width: 30, height: 30)
+                VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         Text(notification.author.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? notification.author.handle)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                         Text(reasonText)
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                         if !notification.isRead {
                             Circle()
                                 .fill(Color.skyPrimary)
-                                .frame(width: 8, height: 8)
+                                .frame(width: 7, height: 7)
+                                .accessibilityHidden(true)
                         }
                     }
                     Text(relativeTime)
-                        .font(.caption)
+                        .font(.caption2)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
@@ -52,7 +54,7 @@ struct NotificationRow: View {
                     .padding(.leading, 38)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .opacity(notification.isRead ? 0.7 : 1)
     }
 
@@ -67,7 +69,7 @@ struct NotificationRow: View {
                         .foregroundStyle(Color.skyPrimary)
                 }
         }
-        .frame(width: 32, height: 32)
+        .frame(width: 30, height: 30)
         .clipShape(Circle())
         .overlay {
             Circle()

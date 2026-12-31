@@ -25,121 +25,37 @@ struct AccountTabView: View {
         NavigationStack {
             List {
                 if accountStore.accounts.isEmpty {
-                    VStack(spacing: 16) {
-                        ContentUnavailableView(
-                            loc("account.no_accounts.title"),
-                            systemImage: "person.crop.circle.badge.plus",
-                            description: Text(loc: "account.no_accounts.desc")
-                        )
-                        Button {
-                            isPresentingAddAccount = true
-                        } label: {
-                            Label(loc("account.manage.add"), systemImage: "plus")
-                                .frame(maxWidth: 200)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("account-add-first")
-                        Button {
-                            presentImportPicker()
-                        } label: {
-                            Label(loc("account.import"), systemImage: "square.and.arrow.down")
-                                .frame(maxWidth: 200)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                    }
-                    .listRowBackground(Color.clear)
-                    .frame(maxWidth: .infinity)
+                    emptyState
+                        .listRowInsets(EdgeInsets(top: 24, leading: 16, bottom: 16, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 } else {
-                    Section {
-                        accountRows
-                    } header: {
-                        HStack {
-                            Text(loc("account.manage.saved"))
-                            Spacer()
-                            Button(editMode.isEditing ? loc("actions.done") : loc("account.manage.edit")) {
-                                withAnimation {
-                                    editMode = editMode.isEditing ? .inactive : .active
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .tint(.skyPrimary)
-                            Button {
-                                isPresentingAddAccount = true
-                            } label: {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(Color.skyPrimary)
-                            }
-                            .accessibilityLabel(loc("account.manage.add"))
-                        }
-                    } footer: {
-                        HStack {
-                            Spacer()
-                            Button {
-                                Task { await exportAccounts() }
-                            } label: {
-                                Text(loc("account.export"))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
+                    savedHeaderRow
+                        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 2, trailing: 12))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
 
-                            Text("·")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                    accountRows
 
-                            Button {
-                                presentImportPicker()
-                            } label: {
-                                Text(loc("account.import"))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    savedFooterRow
+                        .listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 4, trailing: 20))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
 
-                    Section {
-                        Menu {
-                            ForEach(accountStore.accounts) { account in
-                                Button {
-                                    accountStore.preferredSearchAccountID = account.id
-                                } label: {
-                                    HStack {
-                                        AccountRowView(
-                                            account: account,
-                                            isActive: account.id == accountStore.activeAccountID,
-                                            isDeactivated: accountStore.isDeactivated(account)
-                                        )
-                                        if account.id == accountStore.preferredSearchAccountID {
-                                            Spacer()
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                            }
-                        } label: {
-                            preferredSearchRow
-                        }
-                        .buttonStyle(.plain)
-                        Text(loc: "account.preferred_search.hint")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } header: {
-                        HStack(spacing: 4) {
-                            Text(loc("account.preferred_search.section"))
-                            HelpInfoButton(
-                                action: { showPreferredSearchInfo = true },
-                                accessibilityLabel: loc("account.preferred_search.info.hint")
-                            )
-                        }
-                        .padding(.top, 24)
-                    }
+                    preferredHeaderRow
+                        .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 2, trailing: 20))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+
+                    preferredSearchCard
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("account.manage.title"))
             .navigationBarBackButtonHidden(true)
             .toolbar {
@@ -180,17 +96,25 @@ struct AccountTabView: View {
             })
             .sheet(isPresented: $showPreferredSearchInfo) {
                 NavigationStack {
-                    List {
-                        Section {
-                            Text(loc: "account.preferred_search.info.p1")
-                                .font(.body)
-                            Text(loc: "account.preferred_search.info.p2")
-                                .font(.body)
-                            Text(loc: "account.preferred_search.info.p3")
-                                .font(.body)
+                    ZStack {
+                        Color.rulyxCanvas.ignoresSafeArea()
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+                                Text(loc: "account.preferred_search.info.p1")
+                                    .font(.subheadline)
+                                Text(loc: "account.preferred_search.info.p2")
+                                    .font(.subheadline)
+                                Text(loc: "account.preferred_search.info.p3")
+                                    .font(.subheadline)
+                            }
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(RulyxSpacing.md)
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                            .padding(16)
                         }
                     }
-                    .listStyle(.insetGrouped)
                     .pageTitle(Text(loc: "account.preferred_search.info.title"))
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -202,30 +126,19 @@ struct AccountTabView: View {
             .sheet(item: $editingLabelAccount) { account in
                 NavigationStack {
                     List {
-                        Section(loc("account.edit_label.section")) {
-                            TextField(loc("account.edit_label.placeholder"), text: $editLabelText)
-                                .textInputAutocapitalization(.never)
-                            Button(loc("account.edit_label.clear"), role: .destructive) {
-                                accountStore.setLabel(for: account, label: nil)
-                                editingLabelAccount = nil
-                            }
-                        }
-                        Section(loc("account.edit_label.suggestions")) {
-                            ForEach(["Work", "Personal", "Community", "Testing"], id: \.self) { option in
-                                Button {
-                                    editLabelText = option
-                                } label: {
-                                    HStack {
-                                        Text(loc: "account.edit_label.\(option.lowercased())").foregroundStyle(.primary)
-                                        if editLabelText == option {
-                                            Spacer()
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        labelEditorSection(account: account)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+
+                        labelSuggestionsSection
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.rulyxCanvas)
                     .pageTitle(loc("account.edit_label.title"))
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -266,6 +179,247 @@ struct AccountTabView: View {
             } message: {
                 Text(importSuccess ?? "")
             }
+        }
+    }
+
+    // MARK: - Empty State
+
+    /// Shown when no account is saved yet — the Add Account button stays visible and tappable.
+    private var emptyState: some View {
+        VStack(spacing: RulyxSpacing.md) {
+            RulyxIconTile(systemImage: "person.crop.circle.badge.plus", tint: .skyPrimary, size: 52)
+
+            VStack(spacing: RulyxSpacing.xxs) {
+                Text(loc("account.no_accounts.title"))
+                    .font(.headline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                Text(loc("account.no_accounts.desc"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(spacing: RulyxSpacing.sm) {
+                Button {
+                    isPresentingAddAccount = true
+                } label: {
+                    Label(loc("account.manage.add"), systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.rulyxPrimary)
+                .accessibilityIdentifier("account-add-first")
+
+                Button {
+                    presentImportPicker()
+                } label: {
+                    Label(loc("account.import"), systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.rulyxSecondary)
+            }
+            .frame(maxWidth: 320)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Section Headers
+
+    private var savedHeaderRow: some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            Text(loc("account.manage.saved"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button(editMode.isEditing ? loc("actions.done") : loc("account.manage.edit")) {
+                withAnimation {
+                    editMode = editMode.isEditing ? .inactive : .active
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.skyPrimary)
+            .buttonStyle(.plain)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+
+            Button {
+                isPresentingAddAccount = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(loc("account.manage.add"))
+        }
+    }
+
+    private var savedFooterRow: some View {
+        HStack(spacing: 6) {
+            Spacer(minLength: 0)
+            Button {
+                Task { await exportAccounts() }
+            } label: {
+                Text(loc("account.export"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+
+            Text("·")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+
+            Button {
+                presentImportPicker()
+            } label: {
+                Text(loc("account.import"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var preferredHeaderRow: some View {
+        HStack(spacing: RulyxSpacing.xxs) {
+            Text(loc("account.preferred_search.section"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HelpInfoButton(
+                action: { showPreferredSearchInfo = true },
+                accessibilityLabel: loc("account.preferred_search.info.hint")
+            )
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var preferredSearchCard: some View {
+        VStack(spacing: 0) {
+            Menu {
+                ForEach(accountStore.accounts) { account in
+                    Button {
+                        accountStore.preferredSearchAccountID = account.id
+                    } label: {
+                        HStack {
+                            AccountRowView(
+                                account: account,
+                                isActive: account.id == accountStore.activeAccountID,
+                                isDeactivated: accountStore.isDeactivated(account)
+                            )
+                            if account.id == accountStore.preferredSearchAccountID {
+                                Spacer()
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: RulyxSpacing.xs) {
+                    preferredSearchRow
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Rectangle()
+                .fill(Color.rulyxSeparator)
+                .frame(height: 1)
+                .padding(.leading, RulyxSpacing.md)
+
+            Text(loc: "account.preferred_search.hint")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, RulyxSpacing.sm)
+        }
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+    }
+
+    // MARK: - Label Editor Sections
+
+    private func labelEditorSection(account: AppAccount) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(loc("account.edit_label.section"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                TextField(loc("account.edit_label.placeholder"), text: $editLabelText)
+                    .textInputAutocapitalization(.never)
+                    .font(.subheadline)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
+
+                Rectangle()
+                    .fill(Color.rulyxSeparator)
+                    .frame(height: 1)
+                    .padding(.leading, RulyxSpacing.md)
+
+                Button(loc("account.edit_label.clear"), role: .destructive) {
+                    accountStore.setLabel(for: account, label: nil)
+                    editingLabelAccount = nil
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.errorRed)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, RulyxSpacing.md)
+                .contentShape(Rectangle())
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        }
+    }
+
+    private var labelSuggestionsSection: some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(loc("account.edit_label.suggestions"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                ForEach(["Work", "Personal", "Community", "Testing"], id: \.self) { option in
+                    Button {
+                        editLabelText = option
+                    } label: {
+                        HStack {
+                            Text(loc: "account.edit_label.\(option.lowercased())")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if editLabelText == option {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.skyPrimary)
+                            }
+                        }
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if option != "Testing" {
+                        Rectangle()
+                            .fill(Color.rulyxSeparator)
+                            .frame(height: 1)
+                            .padding(.leading, RulyxSpacing.md)
+                    }
+                }
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
     }
 
@@ -396,22 +550,30 @@ struct AccountTabView: View {
         Button {
             switchToAccount(account)
         } label: {
-            HStack {
+            HStack(spacing: RulyxSpacing.sm) {
                 AccountRowView(
                     account: account,
                     isActive: account.id == accountStore.activeAccountID,
                     isDeactivated: accountStore.isDeactivated(account)
                 )
                 if switchingAccountID == account.id {
-                    Spacer()
+                    Spacer(minLength: 0)
                     ProgressView()
-                        .scaleEffect(0.7)
+                        .controlSize(.small)
                 }
             }
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
         .buttonStyle(.plain)
         .disabled(switchingAccountID != nil)
         .accessibilityHint(loc("account.switch_tab.hint"))
+        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
     private func deleteAccounts(_ indexSet: IndexSet) {

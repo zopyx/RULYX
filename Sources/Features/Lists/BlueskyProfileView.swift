@@ -458,154 +458,27 @@ struct BlueskyProfileView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 0) {
                         if let bannerURL = profile.bannerURL {
-                            // Banner with avatar overlapping bottom-left
-                            ZStack(alignment: .bottomLeading) {
-                                profileBanner(url: bannerURL)
-
-                                // Avatar overlapping bottom of banner (half on banner, half below)
-                                profileAvatar(for: profile)
-                                    .offset(y: 36)
-                                    .padding(.leading, 16)
-                            }
-
-                            // Info below banner+avatar (offset for overlapping avatar)
-                            VStack(alignment: .leading, spacing: 16) {
-                                HStack(spacing: 14) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(profile.title)
-                                            .font(.title3.weight(.bold))
-                                        Text(profile.handle)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-
-                                if let description = profile.description, !description.isEmpty {
-                                    Text(postAttributedString(from: description))
-                                        .appFont(.body)
-                                        .environment(\.openURL, OpenURLAction { url in
-                                            if url.scheme == "mention" {
-                                                return .handled
-                                            }
-                                            return .systemAction
-                                        })
-                                }
-
-                                if !isOwnProfile, let state = profile.viewerState {
-                                    relationshipBadges(state: state, blockingListNames: viewModel.combinedBlockingNames)
-                                }
-
-                                if isOwnProfile {
-                                    Button {
-                                        showProfileEditor = true
-                                    } label: {
-                                        HStack {
-                                            Spacer()
-                                            Text(loc("profile.edit.title"))
-                                            Spacer()
-                                        }
-                                    }
-                                    .glassProminentButton()
-                                    .controlSize(.small)
-                                }
-                            }
-                            .padding(.horizontal)
-                            .padding(.vertical, 12)
-                            .padding(.top, 36)
+                            profileBanner(url: bannerURL)
+                            profileHeaderBody(profile: profile, account: account, appPassword: appPassword)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .padding(.top, RulyxSpacing.sm)
+                                .padding(.bottom, RulyxSpacing.md)
                         } else {
-                            // No banner: inline avatar layout
-                            VStack(alignment: .leading, spacing: 16) {
-                                HStack(spacing: 14) {
-                                    profileAvatar(for: profile)
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(profile.title)
-                                            .font(.title3.weight(.bold))
-                                        Text(profile.handle)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-
-                                if let description = profile.description, !description.isEmpty {
-                                    Text(postAttributedString(from: description))
-                                        .appFont(.body)
-                                        .environment(\.openURL, OpenURLAction { url in
-                                            if url.scheme == "mention" {
-                                                return .handled
-                                            }
-                                            return .systemAction
-                                        })
-                                }
-
-                                if !isOwnProfile, let state = profile.viewerState {
-                                    relationshipBadges(state: state, blockingListNames: viewModel.combinedBlockingNames)
-                                }
-
-                                if isOwnProfile {
-                                    Button {
-                                        showProfileEditor = true
-                                    } label: {
-                                        HStack {
-                                            Spacer()
-                                            Text(loc("profile.edit.title"))
-                                            Spacer()
-                                        }
-                                    }
-                                    .glassProminentButton()
-                                    .controlSize(.small)
-                                }
-                            }
-                            .padding(.horizontal)
-                            .padding(.vertical, 12)
+                            profileHeaderBody(profile: profile, account: account, appPassword: appPassword)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .padding(.vertical, RulyxSpacing.md)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .rulyxCard()
+                    .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
                 Section {
-                    NavigationLink {
-                        RelationshipsView(mode: .followers, initialCount: profile.followersCount, profileDID: profile.did, profileHandle: profile.handle)
-                    } label: {
-                        HStack {
-                            Text(loc: "profile.stats.followers")
-                            Spacer()
-                            Text(statText(profile.followersCount))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    NavigationLink {
-                        RelationshipsView(mode: .following, initialCount: profile.followsCount, profileDID: profile.did, profileHandle: profile.handle)
-                    } label: {
-                        HStack {
-                            Text(loc: "profile.stats.following")
-                            Spacer()
-                            Text(statText(profile.followsCount))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Button {
-                        showPostBrowser = true
-                    } label: {
-                        HStack {
-                            Text(loc: "profile.stats.posts")
-                            Spacer()
-                            Text(statText(profile.postsCount))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .flipsForRightToLeftLayoutDirection(true)
-                                .appFont(.subheading)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
+                    metricGrid(profile: profile)
+
                     Menu {
                         Button {
                             guard let dataAccount, let dataPassword = dataAppPassword else { return }
@@ -666,45 +539,6 @@ struct BlueskyProfileView: View {
                             } else if !viewModel.isScanningMedia {
                                 Text(loc: "profile.media.empty")
                                     .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        showListedOnLists = true
-                    } label: {
-                        HStack {
-                            Text(loc: "profile.stats.lists")
-                            Spacer()
-                            if let count = viewModel.listedOnCount {
-                                Text("\(count)")
-                                    .foregroundStyle(.secondary)
-                                // The count comes from the index total, so it lands long
-                                // before the per-owner metadata walk is done — keep showing
-                                // how far that walk is.
-                                if viewModel.isFetchingLists {
-                                    ListedOnProgressIndicator(progress: viewModel.listedOnProgress)
-                                }
-                                Image(systemName: "chevron.right")
-                                    .flipsForRightToLeftLayoutDirection(true)
-                                    .appFont(.subheading)
-                                    .foregroundStyle(.secondary)
-                            } else if viewModel.isFetchingListsCount {
-                                ProgressView()
-                                    .scaleEffect(0.6)
-                            } else if !viewModel.listedOnLists.isEmpty {
-                                Text("\(viewModel.listedOnLists.count)")
-                                    .foregroundStyle(.secondary)
-                                Image(systemName: "chevron.right")
-                                    .flipsForRightToLeftLayoutDirection(true)
-                                    .appFont(.subheading)
-                                    .foregroundStyle(.secondary)
-                            } else if viewModel.isFetchingLists {
-                                ProgressView()
-                                    .scaleEffect(0.6)
-                            } else if viewModel.listError == nil, !viewModel.isLoading {
-                                ProgressView()
-                                    .scaleEffect(0.6)
                             }
                         }
                     }
@@ -1331,6 +1165,8 @@ struct BlueskyProfileView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .refreshable {
             let wasOwnProfile = isOwnProfile
             await runLoad {
@@ -1598,7 +1434,7 @@ struct BlueskyProfileView: View {
     private func profileBanner(url: URL) -> some View {
         Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 168)
+            .frame(height: 96)
             .overlay(
                 AsyncImage(url: url) { phase in
                     switch phase {
@@ -1630,11 +1466,11 @@ struct BlueskyProfileView: View {
             isShowingAvatarPreview = true
         } label: {
             if let avatarURL = profile.avatarURL {
-                ThumbnailImageView(url: avatarURL, maxPixelSize: 144) {
+                ThumbnailImageView(url: avatarURL, maxPixelSize: 96) {
                     avatarPlaceholder(for: profile)
                 }
                 .scaledToFill()
-                .frame(width: 82, height: 82)
+                .frame(width: 40, height: 40)
                 .clipShape(Circle())
                 .overlay {
                     Circle()
@@ -1649,12 +1485,252 @@ struct BlueskyProfileView: View {
     private func avatarPlaceholder(for profile: BlueskyProfile) -> some View {
         Circle()
             .fill(Color.skyPrimary.opacity(0.16))
-            .frame(width: 82, height: 82)
+            .frame(width: 40, height: 40)
             .overlay {
                 Text(profile.title.prefix(1).uppercased())
-                    .font(.title.weight(.bold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.skyPrimary)
             }
+    }
+
+    /// Compact header card body: avatar (40 pt) + name/handle + inline actions, bio and
+    /// relationship state badges. Shared by the banner and no-banner layouts.
+    private func profileHeaderBody(profile: BlueskyProfile, account: AppAccount, appPassword: String) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+            HStack(alignment: .center, spacing: RulyxSpacing.sm + 2) {
+                profileAvatar(for: profile)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(profile.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text("@\(profile.handle)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: RulyxSpacing.xs)
+
+                headerActions(profile: profile, account: account, appPassword: appPassword)
+            }
+
+            if let description = profile.description, !description.isEmpty {
+                Text(postAttributedString(from: description))
+                    .appFont(.body)
+                    .environment(\.openURL, OpenURLAction { url in
+                        if url.scheme == "mention" {
+                            return .handled
+                        }
+                        return .systemAction
+                    })
+            }
+
+            if !isOwnProfile, let state = profile.viewerState {
+                relationshipBadges(state: state, blockingListNames: viewModel.combinedBlockingNames)
+            }
+        }
+    }
+
+    /// Inline primary/secondary actions in the header: Edit for the own profile, compact
+    /// follow/block/mute buttons for other profiles (same handlers as the moderation section).
+    @ViewBuilder
+    private func headerActions(profile: BlueskyProfile, account: AppAccount, appPassword: String) -> some View {
+        if isOwnProfile {
+            Button {
+                showProfileEditor = true
+            } label: {
+                Label(loc("profile.edit.title"), systemImage: "pencil")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.rulyxSecondary)
+            .controlSize(.small)
+        } else if let state = profile.viewerState {
+            HStack(spacing: RulyxSpacing.xs) {
+                let isFollowing = viewModel.pendingFollowingState ?? state.isFollowing
+                let isBlocking = viewModel.pendingBlockState ?? state.isBlocking
+                let isMuted = viewModel.pendingMuteState ?? state.muted
+
+                compactHeaderAction(
+                    systemImage: "person.badge.plus",
+                    label: loc("profile.following"),
+                    hint: isFollowing ? loc("rel.unfollow.hint") : nil,
+                    tint: .skyPrimary,
+                    isActive: isFollowing,
+                    isDisabled: viewModel.isUpdatingModeration,
+                    identifier: "profile-header-follow"
+                ) {
+                    runModeration {
+                        await viewModel.toggleFollow(
+                            account: account,
+                            appPassword: appPassword,
+                            using: container.liveClient
+                        )
+                    }
+                }
+
+                compactHeaderAction(
+                    systemImage: "hand.raised",
+                    label: loc("profile.block"),
+                    hint: isBlocking ? loc("profile.unblock.hint") : loc("profile.block.hint"),
+                    tint: .errorRed,
+                    isActive: isBlocking,
+                    isDisabled: viewModel.isUpdatingModeration || viewModel.isBlockedByList,
+                    identifier: "profile-header-block"
+                ) {
+                    toggleBlockWithUndo(
+                        wasBlocking: isBlocking,
+                        account: account,
+                        appPassword: appPassword
+                    )
+                }
+
+                compactHeaderAction(
+                    systemImage: "speaker.slash",
+                    label: loc("profile.mute"),
+                    hint: isMuted ? loc("profile.unmute.hint") : loc("profile.mute.hint"),
+                    tint: .warningOrange,
+                    isActive: isMuted,
+                    isDisabled: viewModel.isUpdatingModeration,
+                    identifier: "profile-header-mute"
+                ) {
+                    runModeration {
+                        await viewModel.toggleMute(
+                            account: account,
+                            appPassword: appPassword,
+                            using: container.liveClient
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /// Compact icon action (44 pt hit target, 34 pt visual) used by the profile header actions.
+    private func compactHeaderAction(
+        systemImage: String,
+        label: String,
+        hint: String?,
+        tint: Color,
+        isActive: Bool,
+        isDisabled: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isActive ? Color.white : tint)
+                .frame(width: 34, height: 34)
+                .background(
+                    isActive ? tint : tint.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                        .strokeBorder(tint.opacity(isActive ? 0 : 0.28), lineWidth: 1)
+                )
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .accessibilityLabel(label)
+        .accessibilityHint(hint ?? "")
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// Four-cell metric strip (followers · following · posts · lists). Followers/following open
+    /// the relationships view, posts opens the post browser, lists opens the listed-on sheet.
+    @ViewBuilder
+    private func metricGrid(profile: BlueskyProfile) -> some View {
+        let columns = [
+            GridItem(.flexible(), spacing: 0),
+            GridItem(.flexible(), spacing: 0),
+        ]
+        LazyVGrid(columns: columns, spacing: 0) {
+            NavigationLink {
+                RelationshipsView(
+                    mode: .followers,
+                    initialCount: profile.followersCount,
+                    profileDID: profile.did,
+                    profileHandle: profile.handle
+                )
+            } label: {
+                ProfileMetricCell(
+                    label: loc("profile.stats.followers"),
+                    value: statText(profile.followersCount),
+                    showBottomDivider: true,
+                    showTrailingDivider: true
+                )
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                RelationshipsView(
+                    mode: .following,
+                    initialCount: profile.followsCount,
+                    profileDID: profile.did,
+                    profileHandle: profile.handle
+                )
+            } label: {
+                ProfileMetricCell(
+                    label: loc("profile.stats.following"),
+                    value: statText(profile.followsCount),
+                    showBottomDivider: true
+                )
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showPostBrowser = true
+            } label: {
+                ProfileMetricCell(
+                    label: loc("profile.stats.posts"),
+                    value: statText(profile.postsCount),
+                    showTrailingDivider: true
+                )
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showListedOnLists = true
+            } label: {
+                ProfileMetricCell(
+                    label: loc("profile.stats.lists"),
+                    value: listedOnMetricValue,
+                    isLoading: listedOnMetricLoading,
+                    progress: listedOnMetricProgress
+                )
+            }
+            .buttonStyle(.plain)
+        }
+        .listRowInsets(EdgeInsets())
+    }
+
+    /// Displayed value of the "lists" metric (index total first, then the resolved entries).
+    private var listedOnMetricValue: String? {
+        if let count = viewModel.listedOnCount {
+            return "\(count)"
+        }
+        if !viewModel.listedOnLists.isEmpty {
+            return "\(viewModel.listedOnLists.count)"
+        }
+        return nil
+    }
+
+    /// Spinner while the first list count/membership answer is still outstanding.
+    private var listedOnMetricLoading: Bool {
+        guard listedOnMetricValue == nil else { return false }
+        return viewModel.isFetchingLists || viewModel.isFetchingListsCount
+            || (viewModel.listError == nil && !viewModel.isLoading)
+    }
+
+    /// Inline progress of the per-owner metadata walk once the index count is known.
+    private var listedOnMetricProgress: ListedOnProgress? {
+        guard viewModel.listedOnCount != nil, viewModel.isFetchingLists else { return nil }
+        return viewModel.listedOnProgress
     }
 
     private func statText(_ value: Int?) -> String {
@@ -1896,6 +1972,111 @@ private struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_: UIActivityViewController, context _: Context) {}
+}
+
+/// One cell of the profile metric strip: caption label + chevron, large rounded monospaced
+/// number, optional inline progress accessory (for the still-running "lists" lookup) and
+/// hairline dividers that draw the 2×2 grid.
+private struct ProfileMetricCell<Accessory: View>: View {
+    let label: String
+    let value: String?
+    var isLoading: Bool = false
+    var showBottomDivider: Bool = false
+    var showTrailingDivider: Bool = false
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xxs) {
+            HStack(spacing: RulyxSpacing.xxs) {
+                Text(label)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.bold))
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            if isLoading {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(height: 30)
+                    .accessibilityLabel(loc("state.loading"))
+            } else {
+                HStack(spacing: RulyxSpacing.xs) {
+                    Text(value ?? "–")
+                        .font(.system(size: 22, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    accessory()
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(label): \(value ?? "–")")
+            }
+        }
+        .padding(.horizontal, RulyxSpacing.md + 2)
+        .padding(.vertical, RulyxSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            if showBottomDivider {
+                Rectangle().fill(Color.rulyxSeparator).frame(height: 1)
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if showTrailingDivider {
+                Rectangle().fill(Color.rulyxSeparator).frame(width: 1)
+            }
+        }
+    }
+}
+
+private extension ProfileMetricCell where Accessory == EmptyView {
+    init(
+        label: String,
+        value: String?,
+        isLoading: Bool = false,
+        showBottomDivider: Bool = false,
+        showTrailingDivider: Bool = false
+    ) {
+        self.init(
+            label: label,
+            value: value,
+            isLoading: isLoading,
+            showBottomDivider: showBottomDivider,
+            showTrailingDivider: showTrailingDivider
+        ) {
+            EmptyView()
+        }
+    }
+}
+
+/// Convenience initializer for the lists cell that carries the inline lookup progress.
+private extension ProfileMetricCell where Accessory == ListedOnProgressIndicator? {
+    init(
+        label: String,
+        value: String?,
+        isLoading: Bool,
+        progress: ListedOnProgress?,
+        showBottomDivider: Bool = false,
+        showTrailingDivider: Bool = false
+    ) {
+        self.init(
+            label: label,
+            value: value,
+            isLoading: isLoading,
+            showBottomDivider: showBottomDivider,
+            showTrailingDivider: showTrailingDivider
+        ) {
+            if let progress {
+                ListedOnProgressIndicator(progress: progress)
+            }
+        }
+    }
 }
 
 #Preview {

@@ -10,42 +10,65 @@ struct ActionPresetsView: View {
     @EnvironmentObject private var localizationManager: LocalizationManager
 
     var body: some View {
-        List {
-            if store.presets.isEmpty {
-                ContentUnavailableView(loc("presets.no_presets"), systemImage: "square.2.layers.3d", description: Text(loc: "presets.no_presets_desc"))
-            }
+        ZStack {
+            Color.rulyxCanvas
+                .ignoresSafeArea()
 
-            ForEach(store.presets) { preset in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(preset.name).font(.headline)
-                    HStack(spacing: 4) {
-                        if preset.shouldBlock {
-                            Tag("Block", color: .red)
+            if store.presets.isEmpty {
+                EmptyStatePanel(
+                    title: loc("presets.no_presets"),
+                    message: loc("presets.no_presets_desc"),
+                    systemImage: "square.2.layers.3d"
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(store.presets) { preset in
+                        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                            Text(preset.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            HStack(spacing: RulyxSpacing.xxs) {
+                                if preset.shouldBlock {
+                                    RulyxPill(text: "Block", tone: .red)
+                                }
+                                if preset.shouldMute {
+                                    RulyxPill(text: "Mute", tone: .orange)
+                                }
+                                if preset.shouldReport {
+                                    RulyxPill(text: "Report", tone: .purple)
+                                }
+                                if let list = preset.targetListName {
+                                    RulyxPill(text: "Add to \(list)", tone: .accent)
+                                }
+                            }
                         }
-                        if preset.shouldMute {
-                            Tag("Mute", color: .orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
+                        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { store.delete(preset) } label: { Label(loc("actions.delete"), systemImage: "trash") }
+                                .accessibilityHint(loc("action_preset.delete.hint"))
                         }
-                        if preset.shouldReport {
-                            Tag("Report", color: .purple)
+                        .swipeActions(edge: .leading) {
+                            Button { store.duplicate(preset) } label: { Label(loc("presets.duplicate"), systemImage: "doc.on.doc") }
+                                .accessibilityHint(loc("action_preset.duplicate.hint"))
                         }
-                        if let list = preset.targetListName {
-                            Tag("Add to \(list)", color: .blue)
-                        }
+                        .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                     }
                 }
-                .padding(.vertical, 4)
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) { store.delete(preset) } label: { Label(loc("actions.delete"), systemImage: "trash") }
-                        .accessibilityHint(loc("action_preset.delete.hint"))
-                }
-                .swipeActions(edge: .leading) {
-                    Button { store.duplicate(preset) } label: { Label(loc("presets.duplicate"), systemImage: "doc.on.doc") }
-                        .accessibilityHint(loc("action_preset.duplicate.hint"))
-                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
             }
         }
-        .listStyle(.insetGrouped)
         .navigationTitle(loc("presets.title"))
+        .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { isCreating = true } label: { Image(systemName: "plus") }
@@ -56,24 +79,6 @@ struct ActionPresetsView: View {
         .sheet(isPresented: $isCreating) {
             EditActionPresetView(store: store)
         }
-    }
-}
-
-// MARK: - Tag
-
-/// Small colored badge showing the action type (Block, Mute, Report, etc.).
-private struct Tag: View {
-    let text: String
-    let color: Color
-    init(_ text: String, color: Color) {
-        self.text = text
-        self.color = color
-    }
-
-    var body: some View {
-        Text(text).font(.caption2.weight(.semibold))
-            .foregroundStyle(color).padding(.horizontal, 6).padding(.vertical, 2)
-            .glassTintedBackground(tint: color, in: Capsule(), opaqueFallback: color.opacity(0.12))
     }
 }
 
@@ -91,20 +96,56 @@ struct EditActionPresetView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                TextField(loc("presets.name_placeholder"), text: $name)
-                Section(loc("presets.actions_section")) {
-                    Toggle(loc("presets.block"), isOn: $shouldBlock)
-                        .accessibilityHint(loc("action_preset.block.hint"))
-                    Toggle(loc("presets.mute"), isOn: $shouldMute)
-                        .accessibilityHint(loc("action_preset.mute.hint"))
-                    Toggle(loc("presets.report"), isOn: $shouldReport)
-                        .accessibilityHint(loc("action_preset.report.hint"))
+            List {
+                VStack(spacing: 0) {
+                    TextField(loc("presets.name_placeholder"), text: $name)
+                        .font(.subheadline)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
                 }
-                Section(loc("presets.add_to_list")) {
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+
+                formGroup(loc("presets.actions_section")) {
+                    Toggle(loc("presets.block"), isOn: $shouldBlock)
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
+                        .accessibilityHint(loc("action_preset.block.hint"))
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                    formDivider
+                    Toggle(loc("presets.mute"), isOn: $shouldMute)
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
+                        .accessibilityHint(loc("action_preset.mute.hint"))
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                    formDivider
+                    Toggle(loc("presets.report"), isOn: $shouldReport)
+                        .tint(.skyPrimary)
+                        .controlSize(.small)
+                        .accessibilityHint(loc("action_preset.report.hint"))
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                }
+
+                formGroup(loc("presets.add_to_list")) {
                     TextField(loc("presets.list_placeholder"), text: $targetListName)
+                        .font(.subheadline)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("presets.new_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(loc("actions.cancel")) { dismiss() }.accessibilityHint(loc("action_preset.discard.hint")) }
@@ -118,6 +159,34 @@ struct EditActionPresetView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Layout
+
+    /// A compact section card with footnote header.
+    private func formGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    /// Hairline divider inside a form card.
+    private var formDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, RulyxSpacing.md)
     }
 }
 

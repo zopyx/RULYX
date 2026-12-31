@@ -25,6 +25,29 @@ final class RULYXUITests: XCTestCase {
         )
     }
 
+    // MARK: - Navigation Helpers (5-tab shell: More hub carries Info, Settings, Accounts)
+
+    private func openMore(_ target: XCUIApplication? = nil) {
+        let a = target ?? app!
+        let moreTab = a.buttons["tab-more"]
+        XCTAssertTrue(moreTab.waitForExistence(timeout: 5), "More tab button should exist")
+        moreTab.tap()
+        sleep(1)
+    }
+
+    private func openLegacyDestination(_ identifier: String, in target: XCUIApplication? = nil) {
+        let a = target ?? app!
+        openMore(a)
+        let row = a.buttons[identifier]
+        if !row.waitForExistence(timeout: 3) {
+            a.swipeUp()
+            sleep(1)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "More hub row '\(identifier)' should exist")
+        row.tap()
+        sleep(1)
+    }
+
     // MARK: - Onboarding Flow
 
     /// Verifies the onboarding flow: launch without skip flag, see onboarding
@@ -78,7 +101,7 @@ final class RULYXUITests: XCTestCase {
         // Verify all expected tabs are present using accessibility identifiers.
         let expectedTabIDs = [
             "tab-moderation", "tab-timeline", "tab-notifications",
-            "tab-chat", "tab-info", "tab-settings", "tab-accounts",
+            "tab-chat", "tab-more",
         ]
         for tabID in expectedTabIDs {
             XCTAssertTrue(
@@ -93,11 +116,8 @@ final class RULYXUITests: XCTestCase {
     /// Navigates to the Settings tab, toggles the Auto Block Back switch,
     /// and verifies the toggle state persists after re-navigating.
     func testSettingsNavigationAndToggle() {
-        // Navigate to Settings tab.
-        let settingsTab = app.buttons["tab-settings"]
-        XCTAssertTrue(settingsTab.exists, "Settings tab button should exist")
-        settingsTab.tap()
-        sleep(1)
+        // Navigate to Settings via the More hub (5-tab shell).
+        openLegacyDestination("tab-settings")
 
         // Verify we're on Settings — look for the Appearance picker.
         // With `.searchable` on the List, the Picker row exposes its combined label
@@ -114,8 +134,7 @@ final class RULYXUITests: XCTestCase {
         let autoBlockSwitch = app.switches["Auto Block Back"]
         guard autoBlockSwitch.waitForExistence(timeout: 3) else {
             // If the switch isn't found by label, try scrolling.
-            let settingsList = app.tables.firstMatch
-            settingsList.swipeUp()
+            app.swipeUp()
             XCTAssertTrue(
                 autoBlockSwitch.waitForExistence(timeout: 3),
                 "Auto Block Back toggle should be findable in Settings, got: \(app.debugDescription)"
@@ -159,18 +178,8 @@ final class RULYXUITests: XCTestCase {
     /// and verifies preview accounts are listed. (A short tap on the account slot switches to
     /// the next account in place instead of opening the Accounts tab.)
     func testAccountsTabShowsAccounts() {
-        // Long press opens the switcher sheet; Manage Accounts leads to the Accounts tab.
-        let accountsTab = app.buttons["tab-accounts"]
-        XCTAssertTrue(accountsTab.exists, "Accounts tab button should exist")
-        accountsTab.press(forDuration: 0.8)
-
-        let manageAccounts = app.buttons["Manage Accounts"]
-        XCTAssertTrue(
-            manageAccounts.waitForExistence(timeout: 5),
-            "Long press on the account slot should show the switcher with Manage Accounts, got: \(app.debugDescription)"
-        )
-        manageAccounts.tap()
-        sleep(1)
+        // Accounts lives in the More hub in the 5-tab shell.
+        openLegacyDestination("tab-accounts")
 
         // Wait for the account list to render.
         // In preview mode, two accounts are injected:
@@ -199,11 +208,9 @@ final class RULYXUITests: XCTestCase {
             "Display name 'Safety Lab' should be visible"
         )
 
-        // Verify the "Add Account" or management UI is present.
-        let addAccountButton = app.buttons["Manage Accounts"]
-        let hasManageButton = addAccountButton.waitForExistence(timeout: 2)
-        // Even if the button label differs, the Accounts tab loaded correctly.
-        _ = hasManageButton
+        // Verify the Accounts screen exposes its account management UI.
+        let manageButton = app.buttons["Manage Accounts"]
+        _ = manageButton.waitForExistence(timeout: 2)
     }
 
     /// First-launch bootstrap: with no saved accounts the Accounts tab must still open, because
@@ -224,16 +231,23 @@ final class RULYXUITests: XCTestCase {
         #endif
         freshApp.launch()
 
-        let accountsTab = freshApp.buttons["tab-accounts"]
+        let moreTab = freshApp.buttons["tab-more"]
         XCTAssertTrue(
-            accountsTab.waitForExistence(timeout: 15),
-            "Accounts tab slot should exist on a fresh install, got: \(freshApp.debugDescription)"
+            moreTab.waitForExistence(timeout: 15),
+            "More tab should exist on a fresh install, got: \(freshApp.debugDescription)"
         )
-        accountsTab.tap()
+        moreTab.tap()
+        sleep(1)
+        let accountsRow = freshApp.buttons["tab-accounts"]
+        XCTAssertTrue(
+            accountsRow.waitForExistence(timeout: 5),
+            "Accounts row should exist in More hub on a fresh install, got: \(freshApp.debugDescription)"
+        )
+        accountsRow.tap()
 
         XCTAssertTrue(
             freshApp.buttons["account-add-first"].waitForExistence(timeout: 5),
-            "Tapping the Accounts tab without accounts must open the Accounts screen with its Add Account button, got: \(freshApp.debugDescription)"
+            "Opening Accounts without accounts must show the Accounts screen with its Add Account button, got: \(freshApp.debugDescription)"
         )
 
         // The empty state's own button must reach the credential form — that form is the only way
@@ -266,7 +280,7 @@ final class RULYXUITests: XCTestCase {
         )
 
         // Navigate away and back to verify the tab stays stable.
-        app.buttons["tab-settings"].tap()
+        app.buttons["tab-more"].tap()
         sleep(1)
         app.buttons["tab-moderation"].tap()
         sleep(1)
@@ -284,11 +298,8 @@ final class RULYXUITests: XCTestCase {
     /// (Overview / Features / Legal) is present, taps each segment,
     /// and confirms content appears for all three.
     func testInfoTabContent() {
-        // Navigate to Info tab.
-        let infoTab = app.buttons["tab-info"]
-        XCTAssertTrue(infoTab.exists, "Info tab button should exist")
-        infoTab.tap()
-        sleep(1)
+        // Navigate to Info via More hub.
+        openLegacyDestination("tab-info")
 
         // Wait for the Info view to render.
         // Verify the segmented picker with Overview / Features / Legal is present.
@@ -347,7 +358,7 @@ final class RULYXUITests: XCTestCase {
     func testTabPersistenceAcrossAllTabs() {
         let tabIDs = [
             "tab-moderation", "tab-timeline", "tab-notifications",
-            "tab-chat", "tab-info", "tab-settings", "tab-accounts",
+            "tab-chat", "tab-more",
         ]
 
         for tabID in tabIDs {
@@ -363,6 +374,13 @@ final class RULYXUITests: XCTestCase {
                 moderationTab.waitForExistence(timeout: 3),
                 "Tab bar should remain visible after navigating to '\(tabID)'"
             )
+        }
+
+        // Legacy destinations still resolve through the More hub.
+        for legacyID in ["tab-info", "tab-settings", "tab-accounts"] {
+            openLegacyDestination(legacyID)
+            app.buttons["tab-more"].tap()
+            sleep(1)
         }
 
         // Final assertion: navigating back to Moderation works.

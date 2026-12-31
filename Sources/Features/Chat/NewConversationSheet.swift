@@ -20,15 +20,20 @@ struct NewConversationSheet: View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
+                    HStack(spacing: RulyxSpacing.sm) {
                         Image(systemName: "magnifyingglass")
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         TextField(loc("chat.new.search_placeholder"), text: $searchQuery)
+                            .font(.subheadline)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .onSubmit { Task { await search() } }
                     }
+                    .padding(.vertical, 2)
                 }
+                .listRowBackground(Color.rulyxCard)
 
                 if isSearching {
                     Section {
@@ -38,18 +43,29 @@ struct NewConversationSheet: View {
                             Spacer()
                         }
                     }
+                    .listRowBackground(Color.rulyxCard)
                 }
 
                 if !searchResults.isEmpty {
-                    Section("chat.new.results") {
+                    Section {
                         ForEach(searchResults) { actor in
                             ActorSearchRow(actor: actor, isSelected: selectedActor?.did == actor.did)
                                 .contentShape(Rectangle())
                                 .onTapGesture { selectedActor = actor }
                         }
+                    } header: {
+                        Text(loc("chat.new.results"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
                     }
+                    .listRowBackground(Color.rulyxCard)
                 }
             }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("chat.new.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -107,36 +123,39 @@ private struct ActorSearchRow: View {
     let isSelected: Bool
 
     var body: some View {
-        HStack {
+        HStack(spacing: RulyxSpacing.sm + 2) {
             if let url = actor.avatarURL {
                 FreshAvatarImage(url: url) {
                     Image(systemName: "person.circle.fill")
                         .resizable()
                         .foregroundStyle(.secondary)
                 }
-                .frame(width: 40, height: 40)
+                .frame(width: 36, height: 36)
                 .clipShape(Circle())
             } else {
                 Image(systemName: "person.circle.fill")
                     .resizable()
-                    .frame(width: 40, height: 40)
+                    .frame(width: 36, height: 36)
                     .foregroundStyle(.secondary)
             }
 
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(actor.displayName ?? actor.handle)
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
                 Text("@\(actor.handle)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: RulyxSpacing.xxs)
 
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.skyPrimary)
             }
         }
+        .padding(.vertical, RulyxSpacing.xs - 1)
     }
 }

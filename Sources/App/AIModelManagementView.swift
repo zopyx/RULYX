@@ -11,54 +11,67 @@ struct AIModelManagementView: View {
 
     var body: some View {
         ScrollView {
-            if models.isEmpty, !isRefreshing {
-                ContentUnavailableView(
-                    label: { Label(loc("ai.models.empty"), systemImage: "brain") },
-                    description: { Text(loc: "ai.models.empty_desc") },
-                    actions: { Button(loc("ai.models.refresh")) { Task { await refresh() } } }
-                )
-                .padding(.top, 60)
-            } else {
-                LazyVStack(spacing: 12) {
-                    if diskUsage > 0 {
-                        storageCard
-                    }
-                    ForEach(models) { model in
-                        ModelCard(
-                            model: model,
-                            state: aiService.downloadStates[model.id] ?? .notDownloaded,
-                            onDownload: { Task { await downloadModel(model) } },
-                            onCancel: { aiService.cancelDownload(model.id) },
-                            onDelete: { Task { await deleteModel(model.id) } }
-                        )
+            LazyVStack(spacing: RulyxSpacing.sm) {
+                if isDownloadErrorPresented, !downloadErrorMessage.isEmpty {
+                    RulyxBanner(
+                        message: downloadErrorMessage,
+                        style: .error,
+                        actionTitle: loc("actions.ok")
+                    ) {
+                        isDownloadErrorPresented = false
                     }
                 }
-                .padding()
+
+                if models.isEmpty, !isRefreshing {
+                    EmptyStatePanel(
+                        title: loc("ai.models.empty"),
+                        message: loc("ai.models.empty_desc"),
+                        systemImage: "brain",
+                        primaryAction: .init(
+                            title: loc("ai.models.refresh"),
+                            systemImage: "arrow.clockwise"
+                        ) {
+                            Task { await refresh() }
+                        }
+                    )
+                    .padding(.top, 24)
+                } else {
+                    RulyxHeroStrip(
+                        value: formattedSize(Int64(diskUsage)),
+                        label: loc("ai.models.storage"),
+                        systemImage: "externaldrive.fill",
+                        isLoading: isRefreshing
+                    )
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(models.enumerated()), id: \.element.id) { index, model in
+                            ModelCard(
+                                model: model,
+                                state: aiService.downloadStates[model.id] ?? .notDownloaded,
+                                onDownload: { Task { await downloadModel(model) } },
+                                onCancel: { aiService.cancelDownload(model.id) },
+                                onDelete: { Task { await deleteModel(model.id) } }
+                            )
+                            if index < models.count - 1 {
+                                Rectangle()
+                                    .fill(Color.rulyxSeparator)
+                                    .frame(height: 1)
+                                    .padding(.leading, 50)
+                            }
+                        }
+                    }
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, RulyxSpacing.xl)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.rulyxCanvas)
         .navigationTitle(loc("ai.models.title"))
         .toolbarTitleDisplayMode(.inline)
         .refreshable { await refresh() }
         .task { await refresh() }
-        .alert(loc("ai.error.download_failed"), isPresented: $isDownloadErrorPresented) {
-            Button(loc("actions.ok")) {}
-        } message: {
-            Text(downloadErrorMessage)
-        }
-    }
-
-    private var storageCard: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "externaldrive.fill")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-            Text("\(loc("ai.models.storage")): \(formattedSize(Int64(diskUsage)))")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-        .padding(.horizontal, 4)
     }
 
     private func refresh() async {
@@ -107,64 +120,67 @@ private struct ModelCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(roleColor.opacity(0.12))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: roleIcon)
-                        .font(.body)
-                        .foregroundStyle(roleColor)
-                }
+            HStack(spacing: RulyxSpacing.sm) {
+                RulyxIconTile(systemImage: roleIcon, tint: roleColor, size: 30)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(model.name)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
 
                     HStack(spacing: 4) {
                         Text(formattedSize(model.fileSize))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
                         Text("\u{00B7}")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                         Text(roleLabel)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: RulyxSpacing.xxs)
 
                 stateIndicator
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
 
             if !model.description.isEmpty {
                 Text(model.description)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.bottom, 8)
             }
 
             if case let .downloading(progress) = state {
-                VStack(spacing: 8) {
+                VStack(spacing: RulyxSpacing.xs) {
                     ProgressView(value: progress, total: 1.0)
+                        .progressViewStyle(.linear)
                         .tint(.skyPrimary)
 
-                    Button(loc("actions.cancel"), action: onCancel)
-                        .buttonStyle(.bordered)
-                        .font(.caption.weight(.medium))
-                        .controlSize(.small)
+                    HStack(spacing: RulyxSpacing.xs) {
+                        Text("\(Int(progress * 100))%")
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Button(loc("actions.cancel"), action: onCancel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.skyPrimary)
+                            .buttonStyle(.plain)
+                            .frame(minHeight: 32)
+                    }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.bottom, 10)
+                .accessibilityElement(children: .combine)
             }
         }
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16, style: .continuous))
         .confirmationDialog(
             model.name,
             isPresented: $isConfirmationPresented,
@@ -188,51 +204,46 @@ private struct ModelCard: View {
                 pendingAction = .download
                 isConfirmationPresented = true
             }
-            .buttonStyle(.borderedProminent)
             .font(.caption.weight(.semibold))
-            .controlSize(.small)
+            .foregroundStyle(Color.skyPrimary)
+            .buttonStyle(.plain)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
 
         case let .downloading(progress):
-            ZStack {
-                Circle()
-                    .stroke(Color(.systemGray5), lineWidth: 3)
-                    .frame(width: 28, height: 28)
-                Circle()
-                    .trim(from: 0, to: max(progress, 0.01))
-                    .stroke(Color.skyPrimary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .frame(width: 28, height: 28)
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.2), value: progress)
-                Text(Int(progress * 100).formatted())
-                    .font(.caption2.weight(.bold))
-                    .minimumScaleFactor(0.5)
-                    .foregroundStyle(.primary)
-            }
+            Text("\(Int(progress * 100))%")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.skyPrimary)
 
         case .ready:
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill")
+                    .font(.caption)
                     .foregroundStyle(Color.successGreen)
-                    .font(.title3)
+                    .accessibilityHidden(true)
                 Button(loc("ai.models.delete"), role: .destructive) {
                     pendingAction = .delete
                     isConfirmationPresented = true
                 }
-                .buttonStyle(.bordered)
-                .font(.caption.weight(.medium))
-                .controlSize(.small)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.errorRed)
+                .buttonStyle(.plain)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
 
         case let .failed(msg):
-            VStack(alignment: .trailing, spacing: 2) {
+            VStack(alignment: .trailing, spacing: 0) {
                 Text(msg)
                     .font(.caption2)
                     .foregroundStyle(Color.errorRed)
                     .lineLimit(1)
                 Button(loc("ai.models.retry"), action: onDownload)
-                    .buttonStyle(.bordered)
-                    .font(.caption.weight(.medium))
-                    .controlSize(.small)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 36)
             }
         }
     }
@@ -246,8 +257,8 @@ private struct ModelCard: View {
 
     private var roleColor: Color {
         switch model.role {
-        case .textClassifier: .orange
-        case .textGenerator: .purple
+        case .textClassifier: .warningOrange
+        case .textGenerator: .skyPurple
         }
     }
 

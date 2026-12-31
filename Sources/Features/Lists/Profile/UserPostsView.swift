@@ -175,6 +175,12 @@ struct UserPostsView: View {
 
             ForEach(viewModel.sortedFilteredPosts, id: \.post.uri) { entry in
                 postRowView(for: entry)
+                    .padding(.vertical, RulyxSpacing.xs)
+                    .padding(.horizontal, RulyxSpacing.sm + 2)
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                    .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     .postInfiniteScroll(
                         entry: entry,
                         entries: viewModel.sortedFilteredPosts,
@@ -208,6 +214,8 @@ struct UserPostsView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .refreshable {
             await refresh()
         }
@@ -221,10 +229,9 @@ struct UserPostsView: View {
             } label: {
                 Image(systemName: "square.and.pencil")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
-                    .background(Circle().fill(Color.skyPrimary))
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                    .foregroundStyle(Color(red: 0.02, green: 0.067, blue: 0.11))
+                    .frame(width: 52, height: 52)
+                    .background(LinearGradient.skyPrimaryGradient, in: Circle())
             }
             .accessibilityLabel(loc("timeline.new_post"))
             .padding(.trailing, 16)
@@ -409,9 +416,9 @@ struct UserPostsView: View {
                             .font(.caption2)
                     }
                     .foregroundStyle(Color.skyPrimary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.skyPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, RulyxSpacing.xs + 1)
+                    .background(Color.skyPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -421,10 +428,11 @@ struct UserPostsView: View {
     /// Search text field and date filter toggle button.
     private var searchSection: some View {
         Section {
-            HStack(spacing: 10) {
+            HStack(spacing: RulyxSpacing.sm) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .font(.subheadline)
+                    .accessibilityHidden(true)
                 TextField(loc("profile.posts.search"), text: $viewModel.searchText)
                     .textFieldStyle(.plain)
                     .font(.subheadline)
@@ -440,12 +448,14 @@ struct UserPostsView: View {
                 }
                 dateFilterButton
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
 
             if viewModel.fromDate != nil || viewModel.toDate != nil {
                 dateFilterPickers
             }
         }
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
     /// Toggle for activating/deactivating the date range filter.

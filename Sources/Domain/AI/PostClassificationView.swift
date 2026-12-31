@@ -28,36 +28,34 @@ struct PostClassificationView: View {
 
     var body: some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(authorDisplay)
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                    }
+            classificationGroup(loc("post.classify.content")) {
+                VStack(alignment: .leading, spacing: RulyxSpacing.xxs) {
+                    Text(authorDisplay)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
                     Text(postText)
-                        .font(.body)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
                         .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.vertical, 4)
-            } header: {
-                Text(loc: "post.classify.content")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, 10)
             }
 
             if catalogModels.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        label: {
-                            Label(loc("ai.classify.no_models"), systemImage: "brain")
-                        },
-                        description: {
-                            Text(loc: "ai.classify.no_models_desc")
-                        }
-                    )
-                }
+                EmptyStatePanel(
+                    title: loc("ai.classify.no_models"),
+                    message: loc("ai.classify.no_models_desc"),
+                    systemImage: "brain"
+                )
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             } else {
-                Section {
-                    ForEach(catalogModels) { model in
+                classificationGroup(loc("ai.classify.select_models")) {
+                    ForEach(Array(catalogModels.enumerated()), id: \.element.id) { index, model in
                         let state = aiService.downloadStates[model.id] ?? .notDownloaded
                         ModelSelectionRow(
                             model: model,
@@ -67,36 +65,38 @@ struct PostClassificationView: View {
                             onDownload: { Task { await downloadModel(model) } },
                             onDelete: { Task { await deleteModel(model.id) } }
                         )
+                        if index < catalogModels.count - 1 {
+                            Rectangle()
+                                .fill(Color.rulyxSeparator)
+                                .frame(height: 1)
+                                .padding(.leading, 50)
+                        }
                     }
-                } header: {
-                    Text(loc: "ai.classify.select_models")
                 }
 
                 if !selectedModelIDs.isEmpty {
-                    Section {
-                        Button(action: runClassification) {
-                            HStack {
-                                Spacer()
-                                if isRunning {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                } else {
-                                    Text(loc("ai.classify.run"))
-                                        .fontWeight(.semibold)
-                                }
-                                Spacer()
+                    Button(action: runClassification) {
+                        HStack(spacing: RulyxSpacing.xs) {
+                            Spacer()
+                            if isRunning {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Text(loc("ai.classify.run"))
                             }
+                            Spacer()
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(isRunning)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
                     }
+                    .buttonStyle(.rulyxPrimary)
+                    .disabled(isRunning)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
 
                 if !results.isEmpty {
-                    Section {
-                        ForEach(Array(results.keys.sorted()), id: \.self) { modelID in
+                    classificationGroup(loc("ai.classify.results")) {
+                        ForEach(Array(results.keys.sorted().enumerated()), id: \.element) { index, modelID in
                             if let model = catalogModels.first(where: { $0.id == modelID }),
                                let result = results[modelID]
                             {
@@ -104,14 +104,21 @@ struct PostClassificationView: View {
                                     modelName: model.name,
                                     result: result
                                 )
+                                if index < results.count - 1 {
+                                    Rectangle()
+                                        .fill(Color.rulyxSeparator)
+                                        .frame(height: 1)
+                                        .padding(.leading, RulyxSpacing.md)
+                                }
                             }
                         }
-                    } header: {
-                        Text(loc: "ai.classify.results")
                     }
                 }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .pageTitle(loc("post.classify"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -121,6 +128,29 @@ struct PostClassificationView: View {
         .task {
             await loadModels()
         }
+    }
+
+    // MARK: - Layout Building Blocks
+
+    /// A compact section: footnote header above a single rounded card.
+    private func classificationGroup(
+        _ title: String,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
     /// The display name or handle of the post author.
@@ -205,41 +235,39 @@ private struct ModelSelectionRow: View {
     let onDelete: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: RulyxSpacing.xs) {
             Button(action: onTap) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: RulyxSpacing.sm) {
+                    RulyxIconTile(systemImage: roleIcon, tint: roleColor, size: 28)
+
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(model.name)
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
 
                         HStack(spacing: 4) {
                             Text(roleLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
                             if state != .ready {
                                 Text("·")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
                                 Text(stateLabel)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
                             }
                         }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     }
 
-                    Spacer()
+                    Spacer(minLength: RulyxSpacing.xxs)
 
                     if state == .ready {
-                        if isSelected {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(Color.infoBlue)
-                        } else {
-                            Image(systemName: "circle")
-                                .foregroundStyle(.secondary)
-                        }
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isSelected ? Color.skyPrimary : Color.secondary)
+                            .accessibilityHidden(true)
                     }
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .foregroundStyle(state == .ready ? .primary : .secondary)
             .disabled(state != .ready)
 
@@ -250,6 +278,23 @@ private struct ModelSelectionRow: View {
                     onDelete: onDelete
                 )
             }
+        }
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+    }
+
+    private var roleIcon: String {
+        switch model.role {
+        case .textClassifier: "hand.raised.fill"
+        case .textGenerator: "wand.and.stars"
+        }
+    }
+
+    private var roleColor: Color {
+        switch model.role {
+        case .textClassifier: .warningOrange
+        case .textGenerator: .skyPurple
         }
     }
 
@@ -279,40 +324,44 @@ private struct ResultCard: View {
     let result: PostClassificationView.AIResult
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
             Text(modelName)
-                .font(.subheadline.weight(.semibold))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
 
             switch result {
             case let .classification(scores):
                 let sorted = scores.sorted { $0.value > $1.value }
-                ForEach(sorted.prefix(5), id: \.key) { label, score in
-                    HStack {
-                        Text(label)
-                            .font(.caption)
-                        Spacer()
-                        Text(Int(score * 100).formatted() + "%")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(score > 0.5 ? .red : .secondary)
+                VStack(spacing: RulyxSpacing.xs) {
+                    ForEach(sorted.prefix(5), id: \.key) { label, score in
+                        VStack(spacing: 3) {
+                            HStack(spacing: RulyxSpacing.xs) {
+                                Text(label)
+                                    .font(.caption)
+                                Spacer()
+                                Text(Int(score * 100).formatted() + "%")
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(score > 0.5 ? Color.errorRed : Color.secondary)
+                            }
+                            ProgressView(value: score, total: 1.0)
+                                .progressViewStyle(.linear)
+                                .tint(score > 0.5 ? Color.errorRed : Color.skyPrimary)
+                        }
                     }
-                    ProgressView(value: score, total: 1.0)
-                        .tint(score > 0.5 ? .red : .blue)
                 }
             case let .generation(text):
                 Text(text)
                     .font(.caption)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             case let .failed(msg):
-                HStack {
-                    Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(Color.warningOrange)
-                    Text(msg)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                RulyxBanner(message: msg, style: .error)
             }
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
     }
 }
 

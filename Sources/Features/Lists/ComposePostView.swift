@@ -53,7 +53,7 @@ struct ComposePostView: View {
                     TextEditor(text: $viewModel.postText)
                         .font(.body)
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 120)
+                        .frame(minHeight: 100)
 
                     HStack {
                         Spacer()
@@ -64,6 +64,7 @@ struct ComposePostView: View {
                         }
                         Text("\(viewModel.postText.count)/300")
                             .font(.caption)
+                            .monospacedDigit()
                             .foregroundStyle(viewModel.postText.count > 300 ? .red : .green)
                     }
                     .accessibilityLabel(loc("compose.char_count").replacingOccurrences(of: "{n}", with: "\(viewModel.postText.count)/300"))
@@ -112,6 +113,8 @@ struct ComposePostView: View {
                 }
             }
             .pageTitle(navigationTitleString)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(loc("actions.cancel")) { dismiss() }
@@ -354,20 +357,30 @@ struct ComposePostView: View {
                                     }
                                 }
 
-                                // Alt text preview below thumbnail
+                                // Alt text chip below thumbnail — tinted when alt text is set.
                                 if index < viewModel.imageAlts.count, !viewModel.imageAlts[index].isEmpty {
                                     Text(viewModel.imageAlts[index])
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(Color.skyPrimary)
                                         .lineLimit(1)
                                         .truncationMode(.tail)
-                                        .frame(width: 100)
+                                        .padding(.horizontal, RulyxSpacing.xs + 1)
+                                        .padding(.vertical, 2)
+                                        .frame(maxWidth: 100)
+                                        .background(Color.skyPrimary.opacity(0.12), in: Capsule())
+                                        .overlay(Capsule().strokeBorder(Color.skyPrimary.opacity(0.22), lineWidth: 0.5))
+                                        .contentShape(Capsule())
                                         .onTapGesture { viewModel.altEditIndex = index }
                                 } else {
                                     Text(loc("compose.alt_placeholder"))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
-                                        .frame(width: 100)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, RulyxSpacing.xs + 1)
+                                        .padding(.vertical, 2)
+                                        .frame(maxWidth: 100)
+                                        .background(Color.rulyxInset, in: Capsule())
+                                        .contentShape(Capsule())
                                         .onTapGesture { viewModel.altEditIndex = index }
                                 }
                             }

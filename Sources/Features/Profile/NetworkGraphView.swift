@@ -45,10 +45,17 @@ struct NetworkGraphView: View {
                     searchQueryA = actor.handle
                 }, accountStore: accountStore, blueskyClient: container.liveClient)
                 if let a = accountA {
-                    Label(a.handle, systemImage: "person.fill")
+                    HStack(spacing: RulyxSpacing.sm) {
+                        RulyxIconTile(systemImage: "person.fill", tint: .skyPrimary, size: 26)
+                        Text(a.handle)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             } header: {
-                Text(loc: "network.account_a")
+                RulyxSectionHeader(loc("network.account_a"))
             }
 
             Section {
@@ -57,47 +64,72 @@ struct NetworkGraphView: View {
                     searchQueryB = actor.handle
                 }, accountStore: accountStore, blueskyClient: container.liveClient)
                 if let b = accountB {
-                    Label(b.handle, systemImage: "person.fill")
+                    HStack(spacing: RulyxSpacing.sm) {
+                        RulyxIconTile(systemImage: "person.fill", tint: .skyPrimary, size: 26)
+                        Text(b.handle)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             } header: {
-                Text(loc: "network.account_b")
+                RulyxSectionHeader(loc("network.account_b"))
             }
 
             if let a = accountA, let b = accountB {
                 Section {
-                    LabeledContent(loc("network.mutual_followers"), value: "\(mutualFollowers.count)")
-                    LabeledContent(loc("network.mutual_following"), value: "\(mutualFollowing.count)")
-                    LabeledContent(
+                    compactStatRow(loc("network.mutual_followers"), value: "\(mutualFollowers.count)")
+                    compactStatRow(loc("network.mutual_following"), value: "\(mutualFollowing.count)")
+                    compactStatRow(
                         String.localized("network.follows_relationship", replacements: ["handle1": a.handle, "handle2": b.handle]),
                         value: aFollowsB ? loc("network.yes") : loc("network.no")
                     )
-                    LabeledContent(
+                    compactStatRow(
                         String.localized("network.follows_relationship", replacements: ["handle1": b.handle, "handle2": a.handle]),
                         value: bFollowsA ? loc("network.yes") : loc("network.no")
                     )
                 } header: {
-                    Text(loc: "network.overlap")
+                    RulyxSectionHeader(loc("network.overlap"))
                 }
 
                 if !mutualFollowers.isEmpty {
                     Section {
                         ForEach(mutualFollowers.prefix(20), id: \.self) { did in
-                            Text(did).font(.caption.monospaced())
+                            Text(did)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
                         if mutualFollowers.count > 20 {
-                            Text(verbatim: loc("network.more_count").replacingOccurrences(of: "{count}", with: "\(mutualFollowers.count - 20)")).font(.caption).foregroundStyle(.secondary)
+                            Text(verbatim: loc("network.more_count").replacingOccurrences(of: "{count}", with: "\(mutualFollowers.count - 20)"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     } header: {
-                        Text(loc: "network.following_both")
+                        RulyxSectionHeader(loc("network.following_both"))
                     }
                 }
             }
 
             Section {
-                Button(loc("network.analyze")) { Task { await analyze() } }
-                    .disabled(accountA == nil || accountB == nil || isLoading)
-                    .foregroundStyle(Color.skyPrimary)
-                    .accessibilityHint(loc("network.analyze.hint"))
+                Button {
+                    Task { await analyze() }
+                } label: {
+                    HStack(spacing: RulyxSpacing.xxs) {
+                        Spacer()
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                        Text(loc("network.analyze"))
+                        Spacer()
+                    }
+                }
+                .buttonStyle(.rulyxPrimary)
+                .disabled(accountA == nil || accountB == nil || isLoading)
+                .accessibilityHint(loc("network.analyze.hint"))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: RulyxSpacing.xs, leading: 0, bottom: RulyxSpacing.xs, trailing: 0))
             }
 
             if isLoading {
@@ -109,11 +141,32 @@ struct NetworkGraphView: View {
             }
 
             if let statusMessage {
-                Text(statusMessage).font(.caption).foregroundStyle(.secondary)
+                RulyxBanner(message: statusMessage, style: .error)
+                    .listRowInsets(EdgeInsets(top: RulyxSpacing.xs, leading: 0, bottom: RulyxSpacing.xs, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .pageTitle(loc("network.title"))
+    }
+
+    /// Dense label/value row: label on the left, monospaced value on the right.
+    private func compactStatRow(_ label: String, value: String) -> some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            Text(label)
+                .font(.subheadline)
+                .lineLimit(2)
+            Spacer(minLength: RulyxSpacing.sm)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 1)
     }
 
     private func analyze() async {
@@ -168,8 +221,13 @@ private struct SearchField: View {
                 Button { onSelect(actor)
                     results = []
                 } label: {
-                    Label(actor.handle, systemImage: "person").foregroundStyle(.primary)
+                    RulyxListRow(
+                        title: actor.handle,
+                        systemImage: "person",
+                        showsChevron: false
+                    )
                 }
+                .buttonStyle(.plain)
                 .accessibilityHint(loc("network.select.hint"))
             }
         }

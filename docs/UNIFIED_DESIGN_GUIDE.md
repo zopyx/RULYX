@@ -12,6 +12,21 @@ the source of truth while the redesign lands in phases; code types referenced he
 
 ---
 
+## 0. Implementation status (branch `ux/unified-redesign`)
+
+| Phase | Status |
+|-------|--------|
+| 1 · Tokens & components | Implemented in `UnifiedDesignSystem.swift` (`RulyxSpacing`, `RulyxRadius`, `RulyxMotion`, `RulyxHeroStrip`, `RulyxBanner`, `RulyxListRow`, `rulyxPrimary`/`rulyxSecondary`/`rulyxDanger` button styles) |
+| 2 · Shell & navigation | Implemented: 5-tab bar (Moderation · Timeline · Chat · Alerts · More), `MoreHubView` with Accounts/Settings/Info/AI/automation/tools/diagnostics, iPad sidebar updated; legacy `WorkspaceTab` cases (`.info`, `.settings`, `.account`) remain routable |
+| 3 · Screen batches | Implemented across Moderation, Profile/Relationships/Search, Timeline/Chat/Notifications/Compose/Media, System/Accounts/AI/Tools/Diagnostics screens (dense cards, rows, banners, hero strips, token spacing/radii) |
+| 4 · Polish | Close-button audit (plain `xmark` in `ToolbarCloseButton`, media viewers, single-ring remove buttons), Reduce Motion/Transparency branches preserved, UI tests updated for 5-tab shell and passing |
+
+Verification: SwiftFormat 0/335, SwiftLint 0 serious, translations valid, simulator build-for-testing
+green, unit tests 588 (only the 7 documented credential/token suites fail), 6 targeted UI tests
+(onboarding, settings, accounts, fresh-account bootstrap, info, tab persistence) pass.
+
+---
+
 ## 1. Goals
 
 | Goal | Measurable outcome |

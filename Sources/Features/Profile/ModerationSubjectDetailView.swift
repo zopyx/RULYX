@@ -48,22 +48,12 @@ struct ModerationSubjectDetailView: View {
 
             if let errorMessage {
                 Section {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.warningOrange)
-                            .accessibilityHidden(true)
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(loc("actions.retry")) {
-                            Task { await load(force: true) }
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Color.skyPrimary)
+                    RulyxBanner(message: errorMessage, style: .error, actionTitle: loc("actions.retry")) {
+                        Task { await load(force: true) }
                     }
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             contentSection
@@ -209,7 +199,7 @@ struct ModerationSubjectDetailView: View {
             }
             .padding(.vertical, 2)
         } header: {
-            Text(loc("profile.moderation.notice.your_content"))
+            RulyxSectionHeader(loc("profile.moderation.notice.your_content"))
         }
     }
 
@@ -344,7 +334,7 @@ struct ModerationSubjectDetailView: View {
                 }
             }
         } header: {
-            Text(loc("profile.moderation.notice.label_prefix"))
+            RulyxSectionHeader(loc("profile.moderation.notice.label_prefix"))
         }
     }
 
@@ -405,12 +395,12 @@ struct ModerationSubjectDetailView: View {
                         Label(loc("profile.moderation.appeal.action"), systemImage: "arrow.uturn.backward.circle")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.rulyxPrimary)
                 }
                 .padding(.vertical, 4)
             }
         } header: {
-            Text(loc("profile.moderation.appeal"))
+            RulyxSectionHeader(loc("profile.moderation.appeal"))
         }
     }
 
@@ -555,7 +545,7 @@ struct ModerationSubjectDetailView: View {
                 .padding(.vertical, 2)
             }
         } header: {
-            Text(loc("profile.moderation.subject.actions"))
+            RulyxSectionHeader(loc("profile.moderation.subject.actions"))
         }
     }
 
@@ -582,7 +572,7 @@ struct ModerationSubjectDetailView: View {
             detailRow(loc("profile.moderation.subject.first_reported"), value: formattedDay(summary.firstReportedOn))
             detailRow(loc("profile.moderation.subject.last_reported"), value: formattedDay(summary.lastReportedOn))
         } header: {
-            Text(loc("profile.moderation.subject.reports_summary"))
+            RulyxSectionHeader(loc("profile.moderation.subject.reports_summary"))
         }
     }
 
@@ -603,7 +593,7 @@ struct ModerationSubjectDetailView: View {
                 detailRow(loc("profile.moderation.detail.updated"), value: formattedDate(detail.updatedAt))
             }
         } header: {
-            Text(loc("profile.moderation.detail.details"))
+            RulyxSectionHeader(loc("profile.moderation.detail.details"))
         }
     }
 

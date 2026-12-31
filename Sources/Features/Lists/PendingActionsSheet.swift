@@ -10,75 +10,106 @@ struct PendingActionsSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ZStack {
+                Color.rulyxCanvas
+                    .ignoresSafeArea()
+
                 if workspaceStore.queuedActions.isEmpty {
-                    ContentUnavailableView(loc("pending.empty.title"), systemImage: "tray", description: Text(loc: "pending.empty.desc"))
+                    EmptyStatePanel(
+                        title: loc("pending.empty.title"),
+                        message: loc("pending.empty.desc"),
+                        systemImage: "tray"
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ForEach(workspaceStore.queuedActions) { action in
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text(action.title)
-                                    .font(.subheadline.weight(.semibold))
-                                Spacer()
-                                statusBadge(action.status)
-                            }
+                    List {
+                        ForEach(workspaceStore.queuedActions) { action in
+                            VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                                HStack(spacing: RulyxSpacing.xs) {
+                                    Text(action.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                    Spacer(minLength: RulyxSpacing.xxs)
+                                    statusBadge(action.status)
+                                }
 
-                            switch action.status {
-                            case .pending:
-                                Text(loc: "pending.waiting")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            case let .running(done, total, handle):
-                                ProgressView(value: Double(done), total: Double(total))
-                                Text(
-                                    verbatim: String.localized(
-                                        "pending.progress",
-                                        replacements: [
-                                            "done": "\(done)",
-                                            "total": "\(total)",
-                                            "handle": handle.map { " \u{2014} \($0)" } ?? "",
-                                        ]
+                                switch action.status {
+                                case .pending:
+                                    Text(loc: "pending.waiting")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                case let .running(done, total, handle):
+                                    ProgressView(value: Double(done), total: Double(total))
+                                        .progressViewStyle(.linear)
+                                        .tint(.skyPrimary)
+                                    Text(
+                                        verbatim: String.localized(
+                                            "pending.progress",
+                                            replacements: [
+                                                "done": "\(done)",
+                                                "total": "\(total)",
+                                                "handle": handle.map { " \u{2014} \($0)" } ?? "",
+                                            ]
+                                        )
                                     )
-                                )
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            case let .completed(succeeded, failed):
-                                if failed > 0 {
-                                    Text(verbatim: String.localized("pending.succeeded_failed", replacements: ["succeeded": "\(succeeded)", "failed": "\(failed)"]))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                } else {
-                                    Text(verbatim: String.localized("pending.completed", replacements: ["succeeded": "\(succeeded)"]))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                case let .completed(succeeded, failed):
+                                    if failed > 0 {
+                                        Text(verbatim: String.localized("pending.succeeded_failed", replacements: ["succeeded": "\(succeeded)", "failed": "\(failed)"]))
+                                            .font(.caption)
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    } else {
+                                        Text(verbatim: String.localized("pending.completed", replacements: ["succeeded": "\(succeeded)"]))
+                                            .font(.caption)
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
-                            }
 
-                            if case .pending = action.status {
-                                Button(loc("pending.cancel_button"), role: .destructive) {
-                                    workspaceStore.actionQueue.cancel(action.id)
+                                if case .pending = action.status {
+                                    Button(loc("pending.cancel_button"), role: .destructive) {
+                                        workspaceStore.actionQueue.cancel(action.id)
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.errorRed)
+                                    .buttonStyle(.plain)
+                                    .frame(minHeight: 32)
+                                    .accessibilityHint(loc("action_queue.cancel.hint"))
                                 }
-                                .font(.caption)
-                                .accessibilityHint(loc("action_queue.cancel.hint"))
+                                if case .completed = action.status {
+                                    Button(loc("pending.retry_button")) {
+                                        workspaceStore.actionQueue.retry(action.id)
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.skyPrimary)
+                                    .buttonStyle(.plain)
+                                    .frame(minHeight: 32)
+                                    .accessibilityHint(loc("action_queue.retry.hint"))
+                                }
                             }
-                            if case .completed = action.status {
-                                Button(loc("pending.retry_button")) {
-                                    workspaceStore.actionQueue.retry(action.id)
-                                }
-                                .font(.caption)
-                                .accessibilityHint(loc("action_queue.retry.hint"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                            .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                        }
+                        .onDelete { indexSet in
+                            for index in indexSet {
+                                workspaceStore.actionQueue.cancel(workspaceStore.queuedActions[index].id)
                             }
                         }
-                        .padding(.vertical, 4)
                     }
-                    .onDelete { indexSet in
-                        for index in indexSet {
-                            workspaceStore.actionQueue.cancel(workspaceStore.queuedActions[index].id)
-                        }
-                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.clear)
                 }
             }
-            .pageTitle(Text(loc: "pending.title"))
+            .pageTitle(Text(loc("pending.title")))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(loc("pending.done_button")) { isPresented = false }
@@ -94,34 +125,14 @@ struct PendingActionsSheet: View {
     private func statusBadge(_ status: QueuedActionStatus) -> some View {
         switch status {
         case .pending:
-            Text(loc: "pending.status.pending")
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .glassBackground(in: Capsule(), opaqueFallback: Color.secondary.opacity(0.12))
-                .foregroundStyle(.secondary)
+            RulyxPill(text: loc("pending.status.pending"), tone: .neutral)
         case .running:
-            Text(loc: "pending.badge_running")
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .glassTintedBackground(tint: .skyPrimary, in: Capsule(), opaqueFallback: Color.skyPrimary.opacity(0.12))
-                .foregroundStyle(Color.skyPrimary)
+            RulyxPill(text: loc("pending.badge_running"), tone: .accent)
         case let .completed(succeeded, failed):
             if failed > 0 {
-                Text("\(succeeded)/\(succeeded + failed)")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .glassTintedBackground(tint: .orange, in: Capsule(), opaqueFallback: Color.orange.opacity(0.12))
-                    .foregroundStyle(Color.warningOrange)
+                RulyxPill(text: "\(succeeded)/\(succeeded + failed)", tone: .orange)
             } else {
-                Text(loc: "pending.status.done")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .glassTintedBackground(tint: .green, in: Capsule(), opaqueFallback: Color.green.opacity(0.12))
-                    .foregroundStyle(Color.successGreen)
+                RulyxPill(text: loc("pending.status.done"), tone: .green)
             }
         }
     }

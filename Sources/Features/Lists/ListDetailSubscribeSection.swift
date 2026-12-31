@@ -18,72 +18,98 @@ struct ListDetailSubscribeSection: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: isSubscribed ? "bell.slash.fill" : "bell.badge.fill")
-                        .font(.title3)
-                        .foregroundStyle(isSubscribed ? .red : .blue)
-                    VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+                HStack(spacing: RulyxSpacing.sm + 2) {
+                    RulyxIconTile(
+                        systemImage: isSubscribed ? "bell.slash.fill" : "bell.badge.fill",
+                        tint: isSubscribed ? .errorRed : .skyPrimary,
+                        size: 30
+                    )
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: isSubscribed ? loc("list.detail.subscribed") : loc("list.detail.subscribe"))
                             .font(.subheadline.weight(.semibold))
-                        Text(loc: "list.detail.subscribe.desc")
+                            .lineLimit(1)
+                        Text(loc("list.detail.subscribe.desc"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    Spacer(minLength: RulyxSpacing.xxs)
                 }
 
                 if let error = subscribeError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(Color.errorRed)
+                    RulyxBanner(message: error, style: .error)
                 }
 
-                Button {
-                    isSubscribing = true
-                    subscribeError = nil
-                    Task {
-                        do {
-                            if isSubscribed {
-                                try await container.list.unsubscribeFromModerationList(
-                                    currentList.id,
-                                    account: account,
-                                    appPassword: appPassword
-                                )
-                                isSubscribed = false
-                            } else {
-                                try await container.list.subscribeToModerationList(
-                                    currentList.id,
-                                    account: account,
-                                    appPassword: appPassword
-                                )
-                                isSubscribed = true
-                            }
-                        } catch {
-                            subscribeError = AppError.userMessage(from: error)
-                        }
-                        isSubscribing = false
+                if isSubscribed {
+                    Button {
+                        toggleSubscription()
+                    } label: {
+                        buttonLabel
                     }
-                } label: {
-                    HStack {
-                        Spacer()
-                        if isSubscribing {
-                            ProgressView()
-                                .tint(.white)
-                        } else if isSubscribed {
-                            Label(loc("list.detail.unsubscribe"), systemImage: "bell.slash.fill")
-                        } else {
-                            Text(loc: "list.detail.subscribe")
-                                .fontWeight(.semibold)
-                        }
-                        Spacer()
+                    .disabled(isSubscribing)
+                    .buttonStyle(.rulyxDanger)
+                    .accessibilityHint(loc("list.detail.subscribe.hint"))
+                } else {
+                    Button {
+                        toggleSubscription()
+                    } label: {
+                        buttonLabel
                     }
+                    .disabled(isSubscribing)
+                    .buttonStyle(.rulyxPrimary)
+                    .accessibilityHint(loc("list.detail.subscribe.hint"))
                 }
-                .disabled(isSubscribing)
-                .buttonStyle(.borderedProminent)
-                .tint(isSubscribed ? .red : .blue)
-                .accessibilityHint(loc("list.detail.subscribe.hint"))
             }
-            .padding(.vertical, 4)
+            .padding(RulyxSpacing.md)
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        }
+        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private var buttonLabel: some View {
+        HStack(spacing: RulyxSpacing.xs) {
+            Spacer(minLength: 0)
+            if isSubscribing {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(isSubscribed ? Color.errorRed : Color.primary)
+            } else if isSubscribed {
+                Label(loc("list.detail.unsubscribe"), systemImage: "bell.slash.fill")
+            } else {
+                Text(loc("list.detail.subscribe"))
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func toggleSubscription() {
+        isSubscribing = true
+        subscribeError = nil
+        Task {
+            do {
+                if isSubscribed {
+                    try await container.list.unsubscribeFromModerationList(
+                        currentList.id,
+                        account: account,
+                        appPassword: appPassword
+                    )
+                    isSubscribed = false
+                } else {
+                    try await container.list.subscribeToModerationList(
+                        currentList.id,
+                        account: account,
+                        appPassword: appPassword
+                    )
+                    isSubscribed = true
+                }
+            } catch {
+                subscribeError = AppError.userMessage(from: error)
+            }
+            isSubscribing = false
         }
     }
 }

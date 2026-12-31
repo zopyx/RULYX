@@ -249,10 +249,10 @@ struct ListDetailView: View {
             {
                 content(account: account, appPassword: appPassword)
             } else {
-                ContentUnavailableView(
-                    loc("list.detail.missing_creds"),
-                    systemImage: "key.slash",
-                    description: Text(loc: "list.detail.missing_creds.desc")
+                EmptyStatePanel(
+                    title: loc("list.detail.missing_creds"),
+                    message: loc("list.detail.missing_creds.desc"),
+                    systemImage: "key.slash"
                 )
             }
         }
@@ -267,13 +267,13 @@ struct ListDetailView: View {
         }
         .overlay(alignment: .bottom) {
             if showExportCompleteToast {
-                Text(loc: "list.export.complete")
-                    .font(.subheadline.weight(.semibold))
+                Text(loc("list.export.complete"))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .background(Capsule().fill(Color.green))
-                    .padding(.bottom, 20)
+                    .padding(.horizontal, RulyxSpacing.md + 2)
+                    .padding(.vertical, RulyxSpacing.xs + 1)
+                    .background(Color.successGreen, in: Capsule(style: .continuous))
+                    .padding(.bottom, RulyxSpacing.lg)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .onAppear {
                         Task {
@@ -456,9 +456,17 @@ struct ListDetailView: View {
                     ListTimelineView(list: currentList)
                         .environmentObject(accountStore)
                 } label: {
-                    Label(loc("list.timeline.link"), systemImage: "clock.arrow.circlepath")
+                    RulyxListRow(
+                        title: loc("list.timeline.link"),
+                        systemImage: "clock.arrow.circlepath",
+                        tint: .skyPrimary,
+                        showsChevron: false
+                    )
                 }
+                .buttonStyle(.plain)
             }
+            .listRowBackground(Color.rulyxCard)
+            .listRowSeparator(.hidden)
 
             if !isOwnedList {
                 ListDetailSubscribeSection(
@@ -476,10 +484,18 @@ struct ListDetailView: View {
                         reportEvidenceText = ""
                         isShowingReportSheet = true
                     } label: {
-                        Label(loc("actions.report"), systemImage: "exclamationmark.shield")
+                        RulyxListRow(
+                            title: loc("actions.report"),
+                            systemImage: "exclamationmark.shield",
+                            showsChevron: false,
+                            isDestructive: true
+                        )
                     }
+                    .buttonStyle(.plain)
                     .disabled(isReportingList)
                 }
+                .listRowBackground(Color.rulyxCard)
+                .listRowSeparator(.hidden)
             }
 
             BatchProgressSection(batchState: batchState, viewModel: viewModel)
@@ -511,6 +527,8 @@ struct ListDetailView: View {
             )
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .task {
             await reloadListContext(account: account, appPassword: appPassword)
         }

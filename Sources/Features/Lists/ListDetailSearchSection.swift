@@ -34,23 +34,43 @@ extension ListDetailView {
         /// The main search UI with results, bulk-add toolbar, and workflow tools.
         private var searchSection: some View {
             Section {
-                HStack(spacing: 8) {
-                    TextField(loc("list.search.placeholder"), text: $searchQuery)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityLabel(loc("list.search.field.label"))
-                        .focused($searchFieldFocused)
-                    if isSearching {
-                        ProgressView()
-                            .scaleEffect(0.7)
+                VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+                    HStack(spacing: RulyxSpacing.xs + 1) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        TextField(loc("list.search.placeholder"), text: $searchQuery)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityLabel(loc("list.search.field.label"))
+                            .focused($searchFieldFocused)
+                            .font(.subheadline)
+                        if isSearching {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    .padding(.horizontal, RulyxSpacing.sm + 2)
+                    .padding(.vertical, RulyxSpacing.xs + 1)
+                    .frame(minHeight: 40)
+                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                            .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+                    )
+
+                    if !viewModel.searchResults.isEmpty || viewModel.hasMoreSearchResults {
+                        Text(viewModel.searchResultSummary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
-
-                if !viewModel.searchResults.isEmpty || viewModel.hasMoreSearchResults {
-                    Text(viewModel.searchResultSummary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                .padding(RulyxSpacing.md)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
 
                 if !viewModel.searchResults.isEmpty {
                     bulkAddToolbar
@@ -83,16 +103,20 @@ extension ListDetailView {
                                 syncSnapshot()
                             }
                         }
+                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     }
 
                     if viewModel.isLoadingMoreSearchResults {
-                        HStack {
+                        HStack(spacing: RulyxSpacing.xs) {
                             ProgressView()
-                            Text(loc: "list.search.loading_more")
+                                .controlSize(.small)
+                            Text(loc("list.search.loading_more"))
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        .listRowSeparator(.hidden)
                     } else if viewModel.hasMoreSearchResults {
-                        Button(loc("list.search.load_more")) {
+                        Button {
                             Task {
                                 await viewModel.loadMoreSearchResults(
                                     account: account,
@@ -100,13 +124,20 @@ extension ListDetailView {
                                     using: container.liveClient
                                 )
                             }
+                        } label: {
+                            Text(loc("list.search.load_more"))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.skyPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityLabel(loc("list.search.load_more.label"))
                         .accessibilityHint(loc("list.search.load_more.hint"))
                     }
                 } else if !searchQuery.isEmpty, !viewModel.isSearching {
                     if let errorMsg = viewModel.searchErrorMessage {
-                        ErrorRetryBanner(message: errorMsg) {
+                        RulyxBanner(message: errorMsg, style: .error, actionTitle: loc("actions.retry")) {
                             Task {
                                 await viewModel.search(
                                     query: searchQuery,
@@ -116,6 +147,7 @@ extension ListDetailView {
                                 )
                             }
                         }
+                        .listRowSeparator(.hidden)
                     } else {
                         EmptyStatePanel(
                             title: loc("list.search.no_results"),
@@ -124,14 +156,15 @@ extension ListDetailView {
                     }
                 }
             } header: {
-                Text(loc: "list.search.section")
+                RulyxSectionHeader(loc("list.search.section"))
             }
+            .listRowBackground(Color.rulyxCard)
         }
 
         /// Select all / clear selection and bulk-add controls.
         private var bulkAddToolbar: some View {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+                HStack(spacing: RulyxSpacing.xs) {
                     Button(viewModel.selectedSearchActorIDs.count == viewModel.searchResults.count && !viewModel.searchResults.isEmpty ? loc("list.search.clear_selection") : loc("list.search.select_all")) {
                         if viewModel.selectedSearchActorIDs.count == viewModel.searchResults.count, !viewModel.searchResults.isEmpty {
                             viewModel.clearSearchSelection()
@@ -139,15 +172,18 @@ extension ListDetailView {
                             viewModel.selectAllSearchResults()
                         }
                     }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.plain)
                     .disabled(batchState.isPerformingBulkAction)
                     .accessibilityHint(viewModel.selectedSearchActorIDs.count == viewModel.searchResults.count && !viewModel.searchResults.isEmpty ? loc("list.search.deselect_all.hint") : loc("list.search.select_all.hint"))
 
-                    Spacer()
+                    Spacer(minLength: RulyxSpacing.xxs)
 
                     if !viewModel.selectedSearchActorIDs.isEmpty {
                         Text(verbatim: loc("list.search.selected").replacingOccurrences(of: "{count}", with: "\(viewModel.selectedSearchActorIDs.count)"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .monospacedDigit()
                     }
                 }
 
@@ -162,11 +198,13 @@ extension ListDetailView {
                         syncSnapshot()
                     }
                 } label: {
-                    Label { Text(loc: "list.search.add_selected") } icon: { Image(systemName: "person.crop.circle.badge.plus") }
+                    Label { Text(loc("list.search.add_selected")) } icon: { Image(systemName: "person.crop.circle.badge.plus") }
                 }
+                .buttonStyle(.rulyxPrimary)
                 .disabled(viewModel.selectedSearchActorIDs.isEmpty || batchState.isPerformingBulkAction)
                 .accessibilityHint(loc("list.search.add_selected.hint"))
             }
+            .listRowBackground(Color.rulyxCard)
         }
 
         /// Import from paste, file, or export as CSV.

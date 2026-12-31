@@ -65,8 +65,13 @@ extension ListDetailView {
                             }
                         }
                     } label: {
-                        Label { Text(loc: "list.compare.button") } icon: { Image(systemName: "rectangle.split.3x1") }
+                        RulyxListRow(
+                            title: loc("list.compare.button"),
+                            systemImage: "rectangle.split.3x1",
+                            showsChevron: false
+                        )
                     }
+                    .buttonStyle(.plain)
                     .disabled(comparisonList == nil || viewModel.isComparingLists)
                     .accessibilityHint(loc("list.compare.calculate.hint"))
 
@@ -84,8 +89,13 @@ extension ListDetailView {
                             }
                         }
                     } label: {
-                        Label { Text(loc: "list.compare.copy") } icon: { Image(systemName: "square.on.square") }
+                        RulyxListRow(
+                            title: loc("list.compare.copy"),
+                            systemImage: "square.on.square",
+                            showsChevron: false
+                        )
                     }
+                    .buttonStyle(.plain)
                     .disabled(comparisonList == nil || viewModel.selectedMemberIDs.isEmpty || batchState.isPerformingBulkAction)
                     .accessibilityHint(loc("list.compare.copy.hint"))
 
@@ -103,8 +113,13 @@ extension ListDetailView {
                             }
                         }
                     } label: {
-                        Label { Text(loc: "list.compare.move") } icon: { Image(systemName: "arrow.right.square") }
+                        RulyxListRow(
+                            title: loc("list.compare.move"),
+                            systemImage: "arrow.right.square",
+                            showsChevron: false
+                        )
                     }
+                    .buttonStyle(.plain)
                     .disabled(comparisonList == nil || viewModel.selectedMemberIDs.isEmpty || batchState.isPerformingBulkAction)
                     .accessibilityHint(loc("list.compare.move.hint"))
 
@@ -123,8 +138,13 @@ extension ListDetailView {
                             }
                         }
                     } label: {
-                        Label { Text(loc: "list.compare.move") } icon: { Image(systemName: "arrow.right.square") }
+                        RulyxListRow(
+                            title: loc("list.compare.move"),
+                            systemImage: "arrow.right.square",
+                            showsChevron: false
+                        )
                     }
+                    .buttonStyle(.plain)
                     .disabled(comparisonList == nil || viewModel.selectedMemberIDs.isEmpty || batchState.isPerformingBulkAction)
 
                     if let comparisonReport = viewModel.comparisonReport {
@@ -167,20 +187,32 @@ extension ListDetailView {
         // MARK: - Subviews
 
         private func comparisonSummary(report: ListComparisonReport) -> some View {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
                 Text(loc("list.compare.compared_with").replacingOccurrences(of: "{name}", with: report.otherList.name))
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
 
                 Text(loc("list.compare.overlap_count").replacingOccurrences(of: "{count}", with: "\(report.overlap.count)"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
                 Text(loc("list.compare.only_current").replacingOccurrences(of: "{name}", with: currentList.name).replacingOccurrences(of: "{count}", with: "\(report.onlyInCurrent.count)"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
                 Text(loc("list.compare.only_other").replacingOccurrences(of: "{name}", with: report.otherList.name).replacingOccurrences(of: "{count}", with: "\(report.onlyInOther.count)"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
             }
         }
 
         /// Toolbar with bucket filter, clear, and export buttons.
         private var comparisonToolbar: some View {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
+                HStack(spacing: RulyxSpacing.xs) {
                     Menu(loc("list.compare.menu_bucket")) {
                         ForEach(ComparisonBucket.allCases, id: \.self) { bucket in
                             Button(loc(bucketLocKey(bucket))) {
@@ -188,20 +220,24 @@ extension ListDetailView {
                             }
                         }
                     }
+                    .font(.caption.weight(.semibold))
                     .accessibilityHint(loc("list.compare.filter_bucket.hint"))
 
                     Button(loc("list.compare.clear_diff")) {
                         viewModel.clearComparisonSelection()
                     }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.plain)
                     .disabled(viewModel.selectedComparisonActorDIDs.isEmpty)
                     .accessibilityHint(loc("list.compare.clear_diff.hint"))
 
-                    Spacer()
+                    Spacer(minLength: RulyxSpacing.xxs)
 
                     if !viewModel.selectedComparisonActorDIDs.isEmpty {
                         Text(verbatim: loc("list.members.selected_count").replacingOccurrences(of: "{count}", with: "\(viewModel.selectedComparisonActorDIDs.count)"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .monospacedDigit()
                     }
                 }
 
@@ -216,19 +252,25 @@ extension ListDetailView {
                         syncSnapshot()
                     }
                 } label: {
-                    Label { Text(loc: "list.compare.add_here") } icon: { Image(systemName: "arrow.down.left.and.arrow.up.right") }
+                    Label { Text(loc("list.compare.add_here")) } icon: { Image(systemName: "arrow.down.left.and.arrow.up.right") }
                 }
+                .buttonStyle(.rulyxSecondary)
                 .disabled(viewModel.selectedComparisonActorDIDs.isEmpty || batchState.isPerformingBulkAction)
                 .accessibilityHint(loc("list.compare.add_here.hint"))
 
                 if let diffExportFileURL {
                     ShareLink(item: diffExportFileURL) {
-                        Label { Text(loc: "list.compare.export_csv") } icon: { Image(systemName: "arrow.down.doc") }
+                        RulyxListRow(
+                            title: loc("list.compare.export_csv"),
+                            systemImage: "arrow.down.doc",
+                            showsChevron: false
+                        )
                     }
+                    .buttonStyle(.plain)
                     .accessibilityHint(loc("list.compare.export_csv.hint"))
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, RulyxSpacing.xxs)
         }
 
         /// Lists members in a given comparison bucket with selection checkboxes.

@@ -75,20 +75,16 @@ struct ListedOnListsView: View {
 
     // MARK: - Backdrop
 
-    /// Light brand wash instead of the flat system gray — one cheap linear gradient.
+    /// Unified slate canvas — cards sit on top, no decorative wash.
     private var atmosphericBackground: some View {
-        LinearGradient(
-            colors: [Color.skyPrimary.opacity(0.10), Color(.systemGroupedBackground)],
-            startPoint: .top,
-            endPoint: .center
-        )
+        Color.rulyxCanvas
     }
 
     // MARK: - Content
 
     private var entriesScroll: some View {
         ScrollView {
-            LazyVStack(spacing: 8) {
+            LazyVStack(spacing: RulyxSpacing.sm) {
                 heroCard
                 if isLoading {
                     progressRow
@@ -103,12 +99,12 @@ struct ListedOnListsView: View {
                     } label: {
                         cardRow(entry, rank: index + 1)
                     }
-                    .buttonStyle(ShinyCardButtonStyle())
+                    .buttonStyle(.rulyxPress)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 24)
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.top, RulyxSpacing.xs)
+            .padding(.bottom, RulyxSpacing.xl)
         }
         .scrollIndicators(.hidden)
     }
@@ -142,9 +138,13 @@ struct ListedOnListsView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color.surfacePrimary.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs)
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+        )
         .accessibilityElement(children: .combine)
     }
 
@@ -286,17 +286,6 @@ struct ListedOnListsView: View {
     }
 }
 
-/// Gives the list cards a soft press animation (slight scale + fade) instead of the default
-/// opaque highlight, matching the glassy card look.
-private struct ShinyCardButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
 /// Compact card for one listed-on entry: list name with owner handle underneath, plus a
 /// tiny trailing line with member count and relative date.
 private struct ListedOnCard: View {
@@ -308,10 +297,10 @@ private struct ListedOnCard: View {
     let dateText: String
     let rank: Int
 
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: RulyxSpacing.sm + 2) {
+            RulyxIconTile(systemImage: "list.bullet", tint: accent, size: 30)
+
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name)
                     .font(.subheadline.weight(.semibold))
@@ -319,25 +308,26 @@ private struct ListedOnCard: View {
                     .lineLimit(1)
                 if let ownerHandle {
                     Text("@\(ownerHandle)")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
 
-            Spacer(minLength: 6)
+            Spacer(minLength: RulyxSpacing.xs)
 
             trailingInfo
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs + 1)
+        .frame(minHeight: 44)
         .background(
-            Color.surfacePrimary.opacity(colorScheme == .dark ? 0.92 : 0.96),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            Color.rulyxCard,
+            in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(accent.opacity(0.28), lineWidth: 1)
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("listed-on-row-\(rank)")
@@ -345,10 +335,7 @@ private struct ListedOnCard: View {
 
     @ViewBuilder private var trailingInfo: some View {
         if let memberCount {
-            Text("\(memberCount)")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(accent)
-                .monospacedDigit()
+            RulyxCountPill(count: memberCount, tint: accent)
         } else if isLoadingCounts {
             ProgressView()
                 .scaleEffect(0.5)
@@ -356,6 +343,7 @@ private struct ListedOnCard: View {
         Text(dateText)
             .font(.caption2)
             .foregroundStyle(.tertiary)
+            .monospacedDigit()
             .lineLimit(1)
     }
 }

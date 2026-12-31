@@ -22,68 +22,61 @@ struct LikesListView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if isLoading {
-                    LoadingPanel(message: loc("timeline.loading"))
-                } else if let error = errorMessage {
-                    ContentUnavailableView(
-                        loc("list.detail.alert_title"),
-                        systemImage: "exclamationmark.bubble",
-                        description: Text(error)
-                    )
-                } else if likes.isEmpty {
-                    ContentUnavailableView(
-                        loc("likes.empty"),
-                        systemImage: "heart",
-                        description: Text(loc: "likes.empty_desc")
-                    )
-                } else {
-                    List {
-                        ForEach(likes, id: \.createdAt) { like in
-                            HStack(spacing: 10) {
-                                if let avatar = like.actor.avatar.flatMap(URL.init) {
-                                    FreshAvatarImage(url: avatar) {
-                                        Circle().fill(Color.skyPrimary.opacity(0.16))
-                                    }
-                                    .frame(width: 36, height: 36)
-                                    .clipShape(Circle())
-                                } else {
-                                    Circle()
-                                        .fill(Color.skyPrimary.opacity(0.16))
-                                        .frame(width: 36, height: 36)
-                                        .overlay {
-                                            Text((like.actor.displayName ?? like.actor.handle ?? "?").prefix(1).uppercased())
-                                                .font(.caption.weight(.bold))
-                                                .foregroundStyle(Color.skyPrimary)
-                                        }
-                                }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(like.actor.displayName ?? like.actor.handle ?? "")
-                                        .font(.subheadline.weight(.semibold))
-                                    if let handle = like.actor.handle {
-                                        Text("@\(handle)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+            ZStack {
+                Color.rulyxCanvas
+                    .ignoresSafeArea()
+
+                Group {
+                    if isLoading {
+                        LoadingPanel(message: loc("timeline.loading"))
+                    } else if let error = errorMessage {
+                        EmptyStatePanel(
+                            title: loc("list.detail.alert_title"),
+                            message: error,
+                            systemImage: "exclamationmark.bubble",
+                            tint: .errorRed
+                        )
+                    } else if likes.isEmpty {
+                        EmptyStatePanel(
+                            title: loc("likes.empty"),
+                            message: loc("likes.empty_desc"),
+                            systemImage: "heart"
+                        )
+                    } else {
+                        List {
+                            VStack(spacing: 0) {
+                                ForEach(Array(likes.enumerated()), id: \.element.createdAt) { item in
+                                    likerRow(item.element)
+                                    if item.offset < likes.count - 1 || cursor != nil {
+                                        Rectangle()
+                                            .fill(Color.rulyxSeparator)
+                                            .frame(height: 1)
+                                            .padding(.leading, 48)
                                     }
                                 }
-                                Spacer()
+                                // Infinite scroll trigger
+                                if cursor != nil {
+                                    HStack {
+                                        Spacer()
+                                        ProgressView()
+                                            .controlSize(.small)
+                                        Spacer()
+                                    }
+                                    .padding(.vertical, 10)
+                                    .task(id: cursor) {
+                                        await loadMore()
+                                    }
+                                }
                             }
-                            .padding(.vertical, 4)
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 16, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                         }
-                        // Infinite scroll trigger
-                        if cursor != nil {
-                            HStack {
-                                Spacer()
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                                Spacer()
-                            }
-                            .task {
-                                await loadMore()
-                            }
-                        }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.clear)
                     }
-                    .listStyle(.plain)
                 }
             }
             .pageTitle(loc("likes.title"))
@@ -115,6 +108,46 @@ struct LikesListView: View {
                 await loadLikes()
             }
         }
+    }
+
+    // MARK: - Row
+
+    /// A dense liker row: avatar, display name and handle.
+    private func likerRow(_ like: LikeItem) -> some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            if let avatar = like.actor.avatar.flatMap(URL.init) {
+                FreshAvatarImage(url: avatar) {
+                    Circle().fill(Color.skyPrimary.opacity(0.16))
+                }
+                .frame(width: 32, height: 32)
+                .clipShape(Circle())
+            } else {
+                Circle()
+                    .fill(Color.skyPrimary.opacity(0.16))
+                    .frame(width: 32, height: 32)
+                    .overlay {
+                        Text((like.actor.displayName ?? like.actor.handle ?? "?").prefix(1).uppercased())
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.skyPrimary)
+                    }
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(like.actor.displayName ?? like.actor.handle ?? "")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                if let handle = like.actor.handle {
+                    Text("@\(handle)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Private Helpers

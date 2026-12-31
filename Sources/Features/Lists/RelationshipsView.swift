@@ -248,14 +248,16 @@ struct RelationshipsView: View {
             } else {
                 List {
                     if filteredActors.isEmpty, !isLoading {
-                        ContentUnavailableView {
-                            Label(modeLocalized, systemImage: "person.3")
-                        } description: {
-                            Text(searchQuery.isEmpty ? String.localized("rel.no_accounts") : String.localized("rel.no_matches"))
-                        }
+                        EmptyStatePanel(
+                            title: modeLocalized,
+                            message: searchQuery.isEmpty ? String.localized("rel.no_accounts") : String.localized("rel.no_matches"),
+                            systemImage: "person.3"
+                        )
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     } else {
                         ForEach(Array(filteredActors.enumerated()), id: \.element.id) { index, actor in
-                            HStack(spacing: 10) {
+                            HStack(spacing: RulyxSpacing.sm) {
                                 if isSelecting {
                                     Image(systemName: selectedDIDs.contains(actor.did) ? "checkmark.circle.fill" : "circle")
                                         .font(.title3)
@@ -263,9 +265,10 @@ struct RelationshipsView: View {
                                         .accessibilityHidden(true)
                                 }
                                 actorRowLabel(actor: actor, index: index)
+                                stateBadges(for: actor)
                             }
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                            .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
+                            .listRowInsets(EdgeInsets(top: 3, leading: RulyxSpacing.md, bottom: 3, trailing: RulyxSpacing.md))
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in 52 }
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2) {
                                 guard !isSelecting else { return }
@@ -380,6 +383,8 @@ struct RelationshipsView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Color.rulyxCanvas)
                 .searchable(
                     text: $searchQuery,
                     prompt: Text(searchPlaceholder)
@@ -498,16 +503,15 @@ struct RelationshipsView: View {
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                HStack(spacing: 6) {
+                HStack(spacing: RulyxSpacing.xs) {
                     Text(modeLocalized)
                         .font(.headline)
+                        .lineLimit(1)
                     if isRefreshing {
                         ProgressView()
-                            .scaleEffect(0.8)
+                            .controlSize(.small)
                     } else {
-                        Text(verbatim: "(\(sourceTotal ?? actors.count))")
-                            .foregroundStyle(.secondary)
-                            .font(.subheadline)
+                        RulyxCountPill(count: sourceTotal ?? actors.count)
                     }
                 }
             }
@@ -817,17 +821,12 @@ struct RelationshipsView: View {
 
     /// Bottom bar shown in selection mode: count, select/deselect all, contextual actions, close.
     private var selectionActionBar: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Text(
-                    String.localized("list.members.selected_count", replacements: ["count": "\(selectedDIDs.count)"])
+        VStack(spacing: RulyxSpacing.sm) {
+            HStack(spacing: RulyxSpacing.sm) {
+                RulyxPill(
+                    text: String.localized("list.members.selected_count", replacements: ["count": "\(selectedDIDs.count)"]),
+                    tone: .accent
                 )
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Color.skyPrimary.opacity(0.16)))
-                .foregroundStyle(Color.skyPrimary)
                 .accessibilityHidden(true)
 
                 Spacer(minLength: 0)
@@ -848,11 +847,13 @@ struct RelationshipsView: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.title3)
                         .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(loc("actions.close"))
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: RulyxSpacing.sm) {
                 if mode == .blocking {
                     Button {
                         showBulkUnblockConfirm = true
@@ -860,8 +861,7 @@ struct RelationshipsView: View {
                         Label(loc("list.members.unblock_selected"), systemImage: "lock.open.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.orange)
+                    .buttonStyle(.rulyxPrimary)
                     .disabled(selectedDIDs.isEmpty || isBulkProcessing)
                 } else {
                     Button(role: .destructive) {
@@ -870,8 +870,7 @@ struct RelationshipsView: View {
                         Label(loc("list.members.block_selected"), systemImage: "hand.raised.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.errorRed)
+                    .buttonStyle(.rulyxDanger)
                     .disabled(selectedDIDs.isEmpty || isBulkProcessing)
                 }
 
@@ -881,27 +880,28 @@ struct RelationshipsView: View {
                     Label(loc("rel.add_to_list"), systemImage: "list.bullet")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.rulyxSecondary)
                 .disabled(selectedDIDs.isEmpty || isBulkProcessing)
             }
 
             if isBulkProcessing {
-                HStack(spacing: 6) {
+                HStack(spacing: RulyxSpacing.xs) {
                     ProgressView()
-                        .scaleEffect(0.7)
+                        .controlSize(.small)
                     Text(
                         loc("rel.bulk.progress")
                             .replacingOccurrences(of: "{completed}", with: "\(bulkProcessedCount)")
                             .replacingOccurrences(of: "{total}", with: "\(bulkTotalCount)")
                     )
                     .font(.caption)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, RulyxSpacing.lg)
+        .padding(.vertical, RulyxSpacing.sm)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
@@ -1523,6 +1523,27 @@ struct RelationshipsView: View {
         )
     }
 
+    /// Inline relationship state badges (blocking / blocks me). The state implied by the
+    /// current mode is not repeated, so a block list does not show the same pill on every row.
+    @ViewBuilder
+    private func stateBadges(for actor: BlueskyActor) -> some View {
+        let state = effectiveViewerState(for: actor)
+        if mode != .blockedBy, state?.blockedBy == true {
+            RulyxPill(
+                text: loc("profile.badge.blocks_me"),
+                tone: .red,
+                systemImage: "hand.raised.slash.fill"
+            )
+        }
+        if mode != .blocking, state?.isBlocking == true {
+            RulyxPill(
+                text: loc("profile.badge.blocking"),
+                tone: .orange,
+                systemImage: "hand.raised.fill"
+            )
+        }
+    }
+
     // MARK: - Follow / Unfollow via Double-Tap
 
     /// Returns the effective viewer state for an actor, merging API data
@@ -1799,7 +1820,11 @@ struct ListPickerSheet: View {
                 if isLoading {
                     ProgressView(loc("rel.loading_lists"))
                 } else if lists.isEmpty {
-                    ContentUnavailableView(loc("rel.no_lists_title"), systemImage: "tray", description: Text(loc: "rel.no_lists_desc"))
+                    EmptyStatePanel(
+                        title: loc("rel.no_lists_title"),
+                        message: loc("rel.no_lists_desc"),
+                        systemImage: "tray"
+                    )
                 } else {
                     List(lists) { list in
                         Button {
@@ -1810,20 +1835,24 @@ struct ListPickerSheet: View {
                                 } catch {}
                             }
                         } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(list.name)
-                                    Text(list.kind.title)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "plus.circle")
+                            RulyxListRow(
+                                title: list.name,
+                                subtitle: list.kind.title,
+                                systemImage: list.kind.symbolName,
+                                tint: list.kind == .moderation ? .warningOrange : .skyPrimary,
+                                showsChevron: false
+                            ) {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(Color.skyPrimary)
                             }
                         }
-                        .accessibilityHint(loc: "rel.added_to_list.hint")
+                        .buttonStyle(.plain)
+                        .accessibilityHint(loc("rel.added_to_list.hint"))
                     }
+                    .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.rulyxCanvas)
                 }
             }
             .pageTitle("\(String.localized("rel.add_to_list")) \(actor.handle)")

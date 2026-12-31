@@ -80,14 +80,28 @@ struct RootView: View {
         }
     }
 
+    /// The five unified shell destinations (Phase 2 of the design guide). Accounts, Settings and
+    /// Info live inside the More hub; their legacy `WorkspaceTab` cases stay routable as deep
+    /// links and persisted selections.
     private let tabBarItems: [TabBarItem] = [
         TabBarItem(tab: .moderation, icon: "checklist.checked", label: "tab.moderation"),
         TabBarItem(tab: .timeline, icon: "clock.arrow.circlepath", label: "tab.timeline"),
-        TabBarItem(tab: .notifications, icon: "bell", label: "tab.notifications"),
         TabBarItem(tab: .chat, icon: "bubble.left.and.bubble.right", label: "tab.chat"),
-        TabBarItem(tab: .info, icon: "sparkles.rectangle.stack", label: "tab.info"),
-        TabBarItem(tab: .settings, icon: "gearshape", label: "tab.settings"),
+        TabBarItem(tab: .notifications, icon: "bell", label: "tab.notifications"),
+        TabBarItem(tab: .more, icon: "ellipsis.circle", label: "tab.more"),
     ]
+
+    /// The tab-bar slot that represents the current selection. Legacy destinations
+    /// (`.info`, `.settings`, `.account`) render their own views but belong to the More hub,
+    /// so the More slot stays highlighted while they are shown.
+    private var activeTabSlot: WorkspaceTab {
+        switch workspaceStore.selectedTab {
+        case .info, .settings, .account:
+            .more
+        default:
+            workspaceStore.selectedTab
+        }
+    }
 
     private struct TabBarItemView: View {
         let item: TabBarItem
@@ -139,66 +153,6 @@ struct RootView: View {
             guard isSelected else { return AnyShapeStyle(Color(uiColor: .secondaryLabel)) }
             return AnyShapeStyle(tint)
         }
-    }
-
-    /// The account switcher button in the bottom tab bar.
-    ///
-    /// A short tap switches straight to the next account (wrapping around) without opening the
-    /// Accounts tab — the quick switch. The Accounts screen stays reachable through the
-    /// long-press switcher sheet's "Manage Accounts" row, and a tap falls back to opening that
-    /// tab when there is nothing to switch to (zero or one account, e.g. a fresh install).
-    /// Long press opens the account switcher sheet from anywhere.
-    private var accountSwitcherButton: some View {
-        let buttonTint: Color = .skyPrimary
-        let isSelected = workspaceStore.selectedTab == .account
-        return Group {
-            if isSelected, !dynamicTypeSize.isAccessibilitySize {
-                HStack(spacing: 4) {
-                    avatarSlot(tint: buttonTint, isSelected: isSelected)
-                    Text(localizationManager.localized("tab.accounts"))
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                }
-            } else {
-                avatarSlot(tint: buttonTint, isSelected: isSelected)
-            }
-        }
-        .foregroundStyle(isSelected ? buttonTint : Color(uiColor: .secondaryLabel))
-        // Label, hint, traits and the `tab-accounts` identifier are declared by the toolbar slot,
-        // which collapses this button into a single accessibility element.
-        // ExclusiveGesture: long press takes priority; a quick tap fails the long press
-        // and opens the Accounts tab instead of opening the switcher sheet.
-        .gesture(
-            LongPressGesture(minimumDuration: 0.5)
-                .onEnded { _ in
-                    Haptics.impact(.rigid)
-                    showAccountSwitcher = true
-                }
-                .exclusively(before: TapGesture(count: 1).onEnded {
-                    handleAccountSlotTap()
-                })
-        )
-    }
-
-    /// Short tap: switch straight to the next account in place (no Accounts tab in between).
-    /// With fewer than two accounts there is nothing to switch to, so the tap opens the
-    /// Accounts tab — the only route to the Add Account form on a fresh install.
-    private func handleAccountSlotTap() {
-        guard accountStore.accounts.count > 1 else {
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
-                workspaceStore.selectedTab = .account
-            }
-            return
-        }
-        cycleToNextAccount(keepingCurrentTab: true)
-    }
-
-    /// Cycles to the next account in the saved accounts list, wrapping around and skipping
-    /// deactivated accounts (they cannot authenticate without fresh credentials).
-    private func cycleToNextAccount(keepingCurrentTab: Bool = false) {
-        guard let nextAccount = accountStore.nextSwitchableAccount() else { return }
-        Haptics.selection()
-        switchAccount(nextAccount, keepingCurrentTab: keepingCurrentTab)
     }
 
     private func switchAccount(_ account: AppAccount, keepingCurrentTab: Bool = false) {
@@ -392,6 +346,7 @@ struct RootView: View {
         case .info: InfoView()
         case .settings: SettingsView()
         case .account: AccountTabView()
+        case .more: MoreHubView()
         }
     }
 
@@ -400,7 +355,7 @@ struct RootView: View {
     /// Sidebar destination selection backed by the persisted workspace tab.
     private var sidebarSelection: Binding<WorkspaceTab?> {
         Binding(
-            get: { workspaceStore.selectedTab },
+            get: { activeTabSlot },
             set: { newValue in
                 guard let newValue else { return }
                 if newValue == workspaceStore.selectedTab, newValue == .moderation {
@@ -500,42 +455,18 @@ struct RootView: View {
 
     /// The floating Liquid Glass tab bar. Slots are sized to the available width and slide
     /// horizontally whenever they no longer fit (small device, large Dynamic Type).
+    ///
+    /// Exactly five destinations are shown; account switching lives in the More hub's account
+    /// card, the account switcher sheet and the iPad sidebar footer.
     private var floatingTabBar: some View {
         FloatingGlassToolbar(
-            itemCount: tabBarItems.count + 1,
-            selectedID: workspaceStore.selectedTab.rawValue
+            itemCount: tabBarItems.count,
+            selectedID: activeTabSlot.rawValue
         ) { itemWidth in
             ForEach(tabBarItems) { item in
                 tabBarButton(for: item, itemWidth: itemWidth)
                     .id(item.tab.rawValue)
             }
-
-            accountSwitcherButton
-                .frame(width: slotWidth(for: .account, itemWidth: itemWidth))
-                .frame(maxHeight: .infinity)
-                .contentShape(Capsule())
-                .appHoverLift()
-                .background {
-                    if workspaceStore.selectedTab == .account {
-                        selectionIndicator
-                            .matchedGeometryEffect(id: "tabSelection", in: tabSelectionNamespace)
-                    }
-                }
-                // The slot is a tap/long-press gesture pair, not a SwiftUI Button, so SwiftUI
-                // never infers the button trait on its own. Collapse the avatar + caption into
-                // ONE element and declare label, hint, trait and identifier on it — otherwise
-                // the descendants inherit the trait and XCUITest finds several matches for
-                // `app.buttons["tab-accounts"]`.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(loc("account.switcher.label"))
-                .accessibilityHint(loc(
-                    accountStore.accounts.count > 1
-                        ? "account.switcher.toolbar_hint_cycle"
-                        : "account.switcher.toolbar_hint"
-                ))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("tab-accounts")
-                .id(WorkspaceTab.account.rawValue)
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
@@ -543,7 +474,7 @@ struct RootView: View {
 
     /// A single tab slot in the floating bar.
     private func tabBarButton(for item: TabBarItem, itemWidth: CGFloat) -> some View {
-        let isSelected = workspaceStore.selectedTab == item.tab
+        let isSelected = activeTabSlot == item.tab
 
         return Button {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
@@ -586,30 +517,16 @@ struct RootView: View {
             .padding(.vertical, 5)
     }
 
-    /// The avatar (or placeholder) shown in the account tab slot.
-    @ViewBuilder
-    private func avatarSlot(tint: Color, isSelected: Bool) -> some View {
-        if let account = accountStore.activeAccount {
-            AccountAvatarView(account: account, tint: .accountTint(account.tintColor), size: 24)
-                .overlay {
-                    Circle()
-                        .stroke(tint.opacity(isSelected ? 1 : 0.3), lineWidth: 2)
-                }
-        } else {
-            Image(systemName: "person.crop.circle")
-                .font(.system(size: 22))
-        }
-    }
-
     /// Slot width in the floating tab bar: the selected slot grows into a labelled capsule and
-    /// the remaining slots share the rest of the bar, so all seven destinations still fit.
+    /// the remaining four slots share the rest of the bar, so all five destinations still fit.
     /// At accessibility sizes every slot keeps the uniform icon-only width.
     private func slotWidth(for tab: WorkspaceTab, itemWidth: CGFloat) -> CGFloat {
         guard !dynamicTypeSize.isAccessibilitySize else { return itemWidth }
-        let total = itemWidth * CGFloat(tabBarItems.count + 1)
+        let slotCount = CGFloat(tabBarItems.count)
+        let total = itemWidth * slotCount
         let selectedWidth = min(112, max(itemWidth, total * 0.32))
-        let otherWidth = max(30, (total - selectedWidth) / CGFloat(tabBarItems.count))
-        return workspaceStore.selectedTab == tab ? selectedWidth : otherWidth
+        let otherWidth = max(30, (total - selectedWidth) / max(slotCount - 1, 1))
+        return activeTabSlot == tab ? selectedWidth : otherWidth
     }
 
     /// A centered, animated overlay shown while an account switch is in progress.

@@ -41,24 +41,44 @@ struct ProfileEditView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 if isLoading {
-                    Section {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                                .scaleEffect(1.2)
-                            Spacer()
-                        }
+                    HStack(spacing: RulyxSpacing.xs) {
+                        Spacer()
+                        ProgressView()
+                            .controlSize(.small)
+                        Spacer()
                     }
+                    .padding(.vertical, 20)
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } else {
                     avatarSection
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+
                     bannerSection
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+
                     textFieldsSection
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+
                     saveSection
+                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 16, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("profile.edit.title"))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -78,12 +98,15 @@ struct ProfileEditView: View {
                     Color.black.opacity(0.15)
                         .ignoresSafeArea()
                         .overlay {
-                            VStack(spacing: 16) {
+                            HStack(spacing: RulyxSpacing.xs) {
                                 ProgressView()
-                                    .scaleEffect(1.5)
+                                    .controlSize(.small)
                                 Text(loc("profile.edit.saving"))
                                     .font(.subheadline.weight(.medium))
                             }
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 12)
+                            .rulyxCard(cornerRadius: RulyxRadius.button, hasShadow: false)
                         }
                 }
             }
@@ -96,81 +119,103 @@ struct ProfileEditView: View {
     // MARK: - Sections
 
     @MainActor private var avatarSection: some View {
-        Section {
-            VStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: RulyxSpacing.md) {
                 // Preview
                 Group {
                     if removeAvatar {
-                        avatarPlaceholder(size: 96)
+                        avatarPlaceholder(size: 64)
                     } else if let avatarImageData,
                               let uiImage = UIImage(data: avatarImageData)
                     {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 96, height: 96)
+                            .frame(width: 64, height: 64)
                             .clipShape(Circle())
                     } else if let avatarURL = account.avatarURL ?? accountStore.activeAccount?.avatarURL {
-                        ThumbnailImageView(url: avatarURL, maxPixelSize: 192) {
-                            avatarPlaceholder(size: 96)
+                        ThumbnailImageView(url: avatarURL, maxPixelSize: 160) {
+                            avatarPlaceholder(size: 64)
                         }
                         .scaledToFill()
-                        .frame(width: 96, height: 96)
+                        .frame(width: 64, height: 64)
                         .clipShape(Circle())
                     } else {
-                        avatarPlaceholder(size: 96)
+                        avatarPlaceholder(size: 64)
                     }
                 }
                 .overlay {
                     Circle()
-                        .stroke(Color.white.opacity(0.2), lineWidth: 1)
+                        .stroke(Color.rulyxCardBorder, lineWidth: 1)
                 }
 
-                Text(loc("profile.edit.avatar.label"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(loc("profile.edit.avatar.label"))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
 
-                HStack(spacing: 16) {
-                    // `loc` is resolved here (MainActor) because PhotosPicker's
-                    // label closure is nonisolated in the SDK.
-                    let changeAvatarTitle = loc("profile.edit.avatar.change")
-                    PhotosPicker(
-                        selection: $avatarPickerItem,
-                        matching: .images,
-                        photoLibrary: .shared()
-                    ) {
-                        Label(changeAvatarTitle, systemImage: "photo")
-                            .font(.subheadline)
-                    }
-                    .onChange(of: avatarPickerItem) { _, newItem in
-                        Task { await loadAvatar(from: newItem) }
-                    }
-
-                    if currentAvatarBlob != nil || avatarImageData != nil, !removeAvatar {
-                        Button(role: .destructive) {
-                            removeAvatar = true
-                            avatarImageData = nil
-                        } label: {
-                            Label(loc("profile.edit.avatar.remove"), systemImage: "trash")
-                                .font(.subheadline)
+                    HStack(spacing: RulyxSpacing.md) {
+                        // `loc` is resolved here (MainActor) because PhotosPicker's
+                        // label closure is nonisolated in the SDK.
+                        let changeAvatarTitle = loc("profile.edit.avatar.change")
+                        PhotosPicker(
+                            selection: $avatarPickerItem,
+                            matching: .images,
+                            photoLibrary: .shared()
+                        ) {
+                            Label(changeAvatarTitle, systemImage: "photo")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.skyPrimary)
                         }
-                    }
-
-                    if removeAvatar {
-                        Button(loc("actions.cancel")) {
-                            removeAvatar = false
+                        .buttonStyle(.plain)
+                        .onChange(of: avatarPickerItem) { _, newItem in
+                            Task { await loadAvatar(from: newItem) }
                         }
-                        .font(.subheadline)
                     }
                 }
+
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 12)
+
+            if currentAvatarBlob != nil || avatarImageData != nil, !removeAvatar {
+                sectionDivider
+
+                Button(role: .destructive) {
+                    removeAvatar = true
+                    avatarImageData = nil
+                } label: {
+                    Label(loc("profile.edit.avatar.remove"), systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.errorRed)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if removeAvatar {
+                sectionDivider
+
+                Button(loc("actions.cancel")) {
+                    removeAvatar = false
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.skyPrimary)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, RulyxSpacing.md)
+                .buttonStyle(.plain)
+                .contentShape(Rectangle())
+            }
         }
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
     @MainActor private var bannerSection: some View {
-        Section {
-            VStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .center, spacing: RulyxSpacing.sm) {
                 // Preview
                 Group {
                     if removeBanner {
@@ -182,9 +227,9 @@ struct ProfileEditView: View {
                             .resizable()
                             .scaledToFill()
                             .frame(maxWidth: .infinity)
-                            .frame(height: 120)
+                            .frame(height: 96)
                             .clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
                     } else if let bannerURL = currentBannerURL {
                         AsyncImage(url: bannerURL) { phase in
                             switch phase {
@@ -197,19 +242,21 @@ struct ProfileEditView: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 120)
+                        .frame(height: 96)
                         .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
                     } else {
                         bannerPlaceholder
                     }
                 }
 
-                Text(loc("profile.edit.banner.label"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: RulyxSpacing.md) {
+                    Text(loc("profile.edit.banner.label"))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
 
-                HStack(spacing: 16) {
+                    Spacer(minLength: 0)
+
                     // `loc` is resolved here (MainActor) because PhotosPicker's
                     // label closure is nonisolated in the SDK.
                     let changeBannerTitle = loc("profile.edit.banner.change")
@@ -219,66 +266,104 @@ struct ProfileEditView: View {
                         photoLibrary: .shared()
                     ) {
                         Label(changeBannerTitle, systemImage: "photo")
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.skyPrimary)
                     }
+                    .buttonStyle(.plain)
                     .onChange(of: bannerPickerItem) { _, newItem in
                         Task { await loadBanner(from: newItem) }
                     }
-
-                    if currentBannerBlob != nil || bannerImageData != nil, !removeBanner {
-                        Button(role: .destructive) {
-                            removeBanner = true
-                            bannerImageData = nil
-                        } label: {
-                            Label(loc("profile.edit.banner.remove"), systemImage: "trash")
-                                .font(.subheadline)
-                        }
-                    }
-
-                    if removeBanner {
-                        Button(loc("actions.cancel")) {
-                            removeBanner = false
-                        }
-                        .font(.subheadline)
-                    }
                 }
             }
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 12)
+
+            if currentBannerBlob != nil || bannerImageData != nil, !removeBanner {
+                sectionDivider
+
+                Button(role: .destructive) {
+                    removeBanner = true
+                    bannerImageData = nil
+                } label: {
+                    Label(loc("profile.edit.banner.remove"), systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.errorRed)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if removeBanner {
+                sectionDivider
+
+                Button(loc("actions.cancel")) {
+                    removeBanner = false
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.skyPrimary)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, RulyxSpacing.md)
+                .buttonStyle(.plain)
+                .contentShape(Rectangle())
+            }
         }
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
     private var textFieldsSection: some View {
-        Section {
-            TextField(loc("profile.edit.display_name"), text: $displayName)
-                .textInputAutocapitalization(.words)
-                .disableAutocorrection(false)
-
-            TextEditor(text: $description)
-                .frame(minHeight: 100)
-        } header: {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
             Text(loc("profile.edit.text_fields"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                TextField(loc("profile.edit.display_name"), text: $displayName)
+                    .textInputAutocapitalization(.words)
+                    .disableAutocorrection(false)
+                    .font(.subheadline)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
+
+                sectionDivider
+
+                TextEditor(text: $description)
+                    .font(.subheadline)
+                    .frame(minHeight: 90)
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, RulyxSpacing.xs)
+                    .padding(.vertical, RulyxSpacing.xs)
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
     }
 
     private var saveSection: some View {
-        Section {
-            Button {
-                Task { await saveProfile() }
-            } label: {
-                HStack {
-                    Spacer()
-                    Text(loc("profile.edit.save"))
-                        .fontWeight(.semibold)
-                    Spacer()
-                }
+        Button {
+            Task { await saveProfile() }
+        } label: {
+            HStack {
+                Spacer()
+                Text(loc("profile.edit.save"))
+                Spacer()
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(isSaving)
-            .listRowBackground(Color.clear)
+            .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.rulyxPrimary)
+        .disabled(isSaving)
     }
 
     // MARK: - Helpers
+
+    private var sectionDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, RulyxSpacing.md)
+    }
 
     private func avatarPlaceholder(size: CGFloat) -> some View {
         Circle()
@@ -286,19 +371,19 @@ struct ProfileEditView: View {
             .frame(width: size, height: size)
             .overlay {
                 Text(account.displayName.prefix(1).uppercased())
-                    .font(.title.weight(.bold))
+                    .font(.title2.weight(.bold))
                     .foregroundStyle(Color.skyPrimary)
             }
     }
 
     private var bannerPlaceholder: some View {
-        RoundedRectangle(cornerRadius: 12)
-            .fill(Color(.systemGray5))
+        RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+            .fill(Color.rulyxInset)
             .frame(maxWidth: .infinity)
-            .frame(height: 120)
+            .frame(height: 96)
             .overlay {
                 Image(systemName: "photo.badge.plus")
-                    .font(.title2)
+                    .font(.title3)
                     .foregroundStyle(.secondary)
             }
     }

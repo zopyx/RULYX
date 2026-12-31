@@ -35,11 +35,11 @@ struct ActorScreenResult: Identifiable {
 
     var badgeColor: Color {
         if isToxic {
-            .red
+            .errorRed
         } else if isSpam {
-            .orange
+            .warningOrange
         } else {
-            .green
+            .successGreen
         }
     }
 
@@ -64,22 +64,45 @@ struct AIBatchScreenView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                Color.rulyxCanvas
+                    .ignoresSafeArea()
+
                 if isRunning {
-                    VStack(spacing: 16) {
+                    VStack(spacing: RulyxSpacing.sm) {
                         ProgressView()
+                            .controlSize(.small)
+                            .tint(.skyPrimary)
                         Text(loc("ai.screen.running"))
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .padding(.horizontal, RulyxSpacing.xl)
+                    .padding(.vertical, 20)
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                    .accessibilityElement(children: .combine)
                 } else {
-                    List {
-                        summarySection
-                        ForEach(results) { result in
-                            actorResultRow(result)
+                    ScrollView {
+                        LazyVStack(spacing: RulyxSpacing.sm) {
+                            summaryCard
+
+                            VStack(spacing: 0) {
+                                ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
+                                    actorResultRow(result)
+                                    if index < results.count - 1 {
+                                        Rectangle()
+                                            .fill(Color.rulyxSeparator)
+                                            .frame(height: 1)
+                                            .padding(.leading, 50)
+                                    }
+                                }
+                            }
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                        .padding(.bottom, RulyxSpacing.xl)
                     }
-                    .listStyle(.insetGrouped)
                 }
             }
             .pageTitle(loc("ai.screen.title"))
@@ -94,35 +117,57 @@ struct AIBatchScreenView: View {
         }
     }
 
-    private var summarySection: some View {
+    private var summaryCard: some View {
         let total = results.count
         let toxic = results.filter(\.isToxic).count
         let spam = results.filter(\.isSpam).count
         let safe = total - toxic - spam
-        return Section {
-            HStack {
-                summaryBadge(color: .red, icon: "exclamationmark.triangle.fill", count: toxic, label: loc("ai.screen.toxic"))
-                Spacer()
-                summaryBadge(color: .orange, icon: "ladybug.fill", count: spam, label: loc("ai.screen.spam"))
-                Spacer()
-                summaryBadge(color: .green, icon: "checkmark.circle.fill", count: safe, label: loc("ai.screen.safe"))
-            }
-            .padding(.vertical, 4)
-        } header: {
+        return VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
             Text(loc("ai.screen.summary").replacingOccurrences(of: "{total}", with: "\(total)"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            HStack(spacing: 0) {
+                summaryBadge(color: .errorRed, icon: "exclamationmark.triangle.fill", count: toxic, label: loc("ai.screen.toxic"))
+                Spacer(minLength: 0)
+                summaryBadge(color: .warningOrange, icon: "ladybug.fill", count: spam, label: loc("ai.screen.spam"))
+                Spacer(minLength: 0)
+                summaryBadge(color: .successGreen, icon: "checkmark.circle.fill", count: safe, label: loc("ai.screen.safe"))
+            }
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 10)
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
     }
 
     private func summaryBadge(color: Color, icon: String, count: Int, label: String) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             Image(systemName: icon)
-                .font(.title3)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(color)
+                .accessibilityHidden(true)
             Text("\(count)")
                 .font(.title3.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(minWidth: 70)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(count)")
+    }
+
+    private func tone(for result: ActorScreenResult) -> RulyxPill.Tone {
+        if result.isToxic {
+            .red
+        } else if result.isSpam {
+            .orange
+        } else {
+            .green
         }
     }
 
@@ -134,23 +179,24 @@ struct AIBatchScreenView: View {
         } else {
             loc("ai.screen.safe")
         }
-        return HStack(spacing: 10) {
-            Image(systemName: result.badgeIcon)
-                .font(.title3)
-                .foregroundStyle(result.badgeColor)
-            VStack(alignment: .leading, spacing: 2) {
+        return HStack(spacing: RulyxSpacing.sm) {
+            RulyxIconTile(systemImage: result.badgeIcon, tint: result.badgeColor, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(result.displayName)
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
                 Text("@\(result.handle)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer()
-            Text(label)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(result.badgeColor)
+            Spacer(minLength: RulyxSpacing.xxs)
+            RulyxPill(text: label, tone: tone(for: result))
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 
     private func run() async {

@@ -84,14 +84,14 @@ struct ConversationDetailView: View {
                     Button(loc("state.error.retry")) {
                         Task { await chatStore.loadMessages(convoId: conversation.id) }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.rulyxSecondary)
                     if AppError.isAuthenticationFailure(error) {
                         Button {
                             ReauthenticationPromptState.shared.presentReauthentication()
                         } label: {
                             Label(loc("account.reauth.relogin"), systemImage: "person.crop.circle.badge.exclamationmark")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.rulyxPrimary)
                     }
                 }
                 .padding()
@@ -127,7 +127,7 @@ struct ConversationDetailView: View {
                         showProfile = true
                     } label: {
                         HStack(spacing: 6) {
-                            avatarView(url: member.avatarURL, size: 32)
+                            avatarView(url: member.avatarURL, size: 28)
                             Text(displayName)
                                 .font(.headline)
                                 .lineLimit(1)
@@ -213,8 +213,12 @@ struct ConversationDetailView: View {
                             Button {
                                 showProfile = false
                             } label: {
-                                Image(systemName: "chevron.down.circle.fill")
+                                Image(systemName: "xmark")
+                                    .font(.body.weight(.semibold))
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                             .accessibilityLabel(loc("actions.done"))
                         }
                     }
@@ -238,8 +242,12 @@ struct ConversationDetailView: View {
                         Button {
                             mentionProfileActor = nil
                         } label: {
-                            Image(systemName: "chevron.down.circle.fill")
+                            Image(systemName: "xmark")
+                                .font(.body.weight(.semibold))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityLabel(loc("actions.done"))
                     }
                 }
@@ -336,13 +344,16 @@ struct ConversationDetailView: View {
                         showScrollToBottom = false
                     } label: {
                         Image(systemName: "arrow.down")
-                            .font(.title3.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.skyPrimary)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(.bar))
-                            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+                            .frame(width: 36, height: 36)
+                            .background(Color.rulyxCard, in: Circle())
+                            .overlay(Circle().strokeBorder(Color.rulyxCardBorder, lineWidth: 1))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.trailing, 16)
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 12)
                     .padding(.bottom, 8)
                     .transition(.scale.combined(with: .opacity))
                 }
@@ -354,29 +365,34 @@ struct ConversationDetailView: View {
     /// rounded surface, an attachment picker button, and a circular send button that turns
     /// brand-blue only when there is something to send.
     private var sendBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
             if hasAttachment {
                 attachmentPreview
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: RulyxSpacing.xs + 2) {
                 attachmentMenu
 
                 TextField(loc("chat.message.placeholder"), text: $messageText, axis: .vertical)
                     .lineLimit(1 ... 5)
                     .focused($isFocused)
                     .disabled(chatStore.isSendingMessage)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
+                    .font(.subheadline)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, RulyxSpacing.sm)
                     .background(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(Color(.secondarySystemBackground))
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.rulyxInset)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5)
                     )
 
                 sendButton
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs + 1)
         .background(.bar)
     }
 
@@ -396,11 +412,16 @@ struct ConversationDetailView: View {
                 let isDisabled = messageText.trimmingCharacters(in: .whitespaces).isEmpty || hasAttachment
                 Image(systemName: "arrow.up")
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(isDisabled ? Color.secondary : Color(red: 0.02, green: 0.067, blue: 0.11))
                     .frame(width: 34, height: 34)
-                    .background(
-                        Circle().fill(isDisabled ? Color(.systemGray3) : Color.skyPrimary)
-                    )
+                    .background {
+                        if isDisabled {
+                            Circle().fill(Color.rulyxInset)
+                        } else {
+                            Circle().fill(LinearGradient.skyPrimaryGradient)
+                        }
+                    }
+                    .overlay(Circle().strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5))
             }
         }
         .disabled(messageText.trimmingCharacters(in: .whitespaces).isEmpty || hasAttachment || chatStore.isSendingMessage)
@@ -451,10 +472,16 @@ struct ConversationDetailView: View {
                 Button {
                     clearAttachment()
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(Color.black.opacity(0.65)))
+                        .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(loc("chat.attach.remove"))
             }
 
@@ -462,10 +489,14 @@ struct ConversationDetailView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
-        .padding(10)
+        .padding(RulyxSpacing.sm)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(.secondarySystemBackground))
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .fill(Color.rulyxInset)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5)
         )
     }
 
@@ -626,10 +657,11 @@ struct ConversationDetailView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
-                .background(Capsule().fill(Color(.tertiarySystemFill)))
+                .background(Color.rulyxInset, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5))
             Spacer()
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, RulyxSpacing.xs + 1)
     }
 
     /// Thin divider marking where the unread messages start.
@@ -702,8 +734,8 @@ struct ConversationDetailView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 4)
-                .padding(.horizontal, 12)
-                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.horizontal, RulyxSpacing.md)
+                .background(Color.rulyxInset, in: Capsule())
             Spacer()
         }
         .padding(.vertical, 4)

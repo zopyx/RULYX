@@ -69,27 +69,20 @@ struct DirectRepliesView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             } else if let error = viewModel.errorMessage, viewModel.entries.isEmpty {
-                HStack {
-                    Spacer()
-                    ContentUnavailableView(
-                        loc("directreplies.error_title"),
-                        systemImage: "exclamationmark.bubble",
-                        description: Text(error)
-                    )
-                    Spacer()
-                }
+                EmptyStatePanel(
+                    title: loc("directreplies.error_title"),
+                    message: error,
+                    systemImage: "exclamationmark.bubble",
+                    tint: .errorRed
+                )
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             } else if viewModel.entries.isEmpty, !isFetchingLikers {
-                HStack {
-                    Spacer()
-                    ContentUnavailableView(
-                        loc("directreplies.empty"),
-                        systemImage: "arrowshape.turn.up.left",
-                        description: Text(loc: "directreplies.empty_desc")
-                    )
-                    Spacer()
-                }
+                EmptyStatePanel(
+                    title: loc("directreplies.empty"),
+                    message: loc("directreplies.empty_desc"),
+                    systemImage: "arrowshape.turn.up.left"
+                )
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             } else {
@@ -163,10 +156,12 @@ struct DirectRepliesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .refreshable {
             await refresh()
         }
-        .pageTitle(Text(loc: "directreplies.title"))
+        .pageTitle(Text(loc("directreplies.title")))
         .sheet(item: $selectedPostURI) { uri in
             NavigationStack {
                 ThreadView(postURI: uri, searchAccount: searchAccount)
@@ -273,11 +268,7 @@ struct DirectRepliesView: View {
                 searchAccountRow(searchAccount)
             }
             if let searchFallbackNotice {
-                Text(searchFallbackNotice)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 4)
+                RulyxBanner(message: searchFallbackNotice, style: .warning)
             }
         }
         .listRowInsets(EdgeInsets(top: -4, leading: 0, bottom: 0, trailing: 0))
@@ -286,45 +277,46 @@ struct DirectRepliesView: View {
     }
 
     private func searchAccountRow(_ account: AppAccount) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: RulyxSpacing.sm + 2) {
             if let avatarURL = account.avatarURL {
                 ThumbnailImageView(url: avatarURL, maxPixelSize: 64) {
                     avatarPlaceholder(for: account)
                 }
                 .scaledToFill()
-                .frame(width: 32, height: 32)
+                .frame(width: 30, height: 30)
                 .clipShape(Circle())
             } else {
                 avatarPlaceholder(for: account)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(loc: "directreplies.searching_as")
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.secondary)
                 Text(account.displayName)
-                    .font(.body.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 0)
+            RulyxPill(text: account.handle, tone: .neutral)
+                .lineLimit(1)
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.skyPrimary.opacity(0.06))
-        )
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs + 1)
+        .frame(minHeight: 44)
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.skyPrimary.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
         )
     }
 
     private func avatarPlaceholder(for account: AppAccount) -> some View {
         Circle()
             .fill(Color.skyPrimary.opacity(0.25))
-            .frame(width: 32, height: 32)
+            .frame(width: 30, height: 30)
             .overlay {
                 Text(account.displayName.prefix(1).uppercased())
                     .font(.caption.weight(.semibold))

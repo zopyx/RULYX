@@ -28,28 +28,30 @@ extension ListDetailView {
 
         var body: some View {
             Section {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: RulyxSpacing.sm) {
                     headerRow
 
                     if let owner = ownerDisplay {
-                        Divider()
-                            .overlay(Color.rulyxSeparator)
+                        Rectangle()
+                            .fill(Color.rulyxSeparator)
+                            .frame(height: 1)
                         ownerRow(owner)
                     }
                 }
-                .padding(14)
-                .rulyxCard()
+                .padding(RulyxSpacing.md)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
 
         // MARK: - Header Row
 
-        /// List identity: avatar, title (with member count) and description.
+        /// List identity: avatar, compact title (with member count) and description, plus the
+        /// list's kind as a state badge.
         private var headerRow: some View {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: RulyxSpacing.md) {
                 if let avatarURL = currentList.avatarURL {
                     Button {
                         imagePreview = ImagePreviewCollection(urls: [avatarURL], initialIndex: 0)
@@ -57,10 +59,10 @@ extension ListDetailView {
                         ThumbnailImageView(url: avatarURL, maxPixelSize: 96) {
                             avatarPlaceholder
                         }
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
                                 .stroke(Color.white.opacity(0.18), lineWidth: 1)
                         }
                     }
@@ -69,12 +71,24 @@ extension ListDetailView {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .appFont(.title)
-                        .lineLimit(3)
+                        .font(.headline)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                    HStack(spacing: RulyxSpacing.xs) {
+                        RulyxPill(
+                            text: currentList.kind.title,
+                            tone: currentList.kind == .moderation ? .accent : .neutral,
+                            systemImage: currentList.kind.symbolName
+                        )
+                        if let memberCount = currentList.memberCount {
+                            RulyxCountPill(count: memberCount)
+                        }
+                    }
                     if !currentList.description.isEmpty, currentList.description != currentList.name {
                         Text(currentList.description)
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -96,7 +110,7 @@ extension ListDetailView {
                     list: nil
                 )
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: RulyxSpacing.sm) {
                     ownerAvatar(owner)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(ownerTitle(owner))
@@ -108,8 +122,9 @@ extension ListDetailView {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
-                    Spacer(minLength: 8)
+                    Spacer(minLength: RulyxSpacing.xs)
                 }
+                .frame(minHeight: 32)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -155,7 +170,7 @@ extension ListDetailView {
 
         /// Placeholder shown while the list avatar is loading or missing.
         private var avatarPlaceholder: some View {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
                 .fill(Color.skyPrimary.opacity(0.12))
                 .overlay {
                     Image(systemName: currentList.kind.symbolName)

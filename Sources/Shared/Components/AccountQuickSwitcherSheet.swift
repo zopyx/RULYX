@@ -25,8 +25,9 @@ struct AccountQuickSwitcherSheet: View {
         NavigationStack {
             List {
                 Text(loc("account.switcher.title"))
-                    .font(.title2.weight(.bold))
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 2, trailing: 20))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
 
@@ -34,40 +35,65 @@ struct AccountQuickSwitcherSheet: View {
                     Button {
                         switchAccount(to: account)
                     } label: {
-                        HStack {
+                        HStack(spacing: RulyxSpacing.sm) {
                             AccountRowView(
                                 account: account,
                                 isActive: account.id == accountStore.activeAccountID,
                                 isDeactivated: accountStore.isDeactivated(account)
                             )
                             if switchingAccountID == account.id {
-                                Spacer()
+                                Spacer(minLength: 0)
                                 ProgressView()
-                                    .scaleEffect(0.7)
+                                    .controlSize(.small)
                             }
                         }
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                     }
                     .buttonStyle(.plain)
                     .disabled(switchingAccountID != nil)
                     .accessibilityHint("Switches to \(account.label ?? account.handle)")
+                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
 
-                Section {
-                    Button {
-                        isPresented = false
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(250))
-                            onManageAccounts()
-                        }
-                    } label: {
-                        Label(loc("account.switcher.manage"), systemImage: "slider.horizontal.3")
+                Button {
+                    isPresented = false
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(250))
+                        onManageAccounts()
                     }
-                    .accessibilityHint("Opens the full account management screen")
+                } label: {
+                    HStack(spacing: RulyxSpacing.sm) {
+                        RulyxIconTile(systemImage: "slider.horizontal.3", tint: .skyPrimary, size: 28)
+                        Text(loc("account.switcher.manage"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .flipsForRightToLeftLayoutDirection(true)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the full account management screen")
+                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
-            .listSectionSpacing(.compact)
-            .environment(\.defaultMinListHeaderHeight, 0)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .toolbar(.hidden)
         }
         .presentationDetents([.height(360), .medium])

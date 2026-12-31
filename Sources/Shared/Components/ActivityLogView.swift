@@ -30,60 +30,122 @@ struct ActivityLogView: View {
             }
             return entry.title.lowercased().contains(q) ||
                 entry.summary.lowercased().contains(q) ||
-                entry.succeededHandles.contains(where: { $0.lowercased().contains(q) }) ||
-                entry.failedHandles.contains(where: { $0.lowercased().contains(q) })
+                entry.succeededHandles.contains { $0.lowercased().contains(q) } ||
+                entry.failedHandles.contains { $0.lowercased().contains(q) }
         }
     }
 
     var body: some View {
-        List {
-            Section {
-                TextField(loc("activity.search"), text: $searchQuery)
-                    .textInputAutocapitalization(.never)
-            }
+        ZStack {
+            Color.rulyxCanvas
+                .ignoresSafeArea()
 
-            if !types.isEmpty {
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            FilterChip(title: loc("activity.all"), isSelected: selectedType == nil) { selectedType = nil }
-                                .accessibilityHint("Shows all activity types")
-                            ForEach(types, id: \.self) { type in
-                                FilterChip(title: type, isSelected: selectedType == type) { selectedType = type }
-                                    .accessibilityHint("Filters activity by \(type)")
+            List {
+                // Search field
+                HStack(spacing: RulyxSpacing.xs) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    TextField(loc("activity.search"), text: $searchQuery)
+                        .textInputAutocapitalization(.never)
+                        .font(.subheadline)
+                }
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+
+                if !types.isEmpty {
+                    VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                        Text(loc("activity.filter_by_type"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 4)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: RulyxSpacing.xs) {
+                                FilterChip(title: loc("activity.all"), isSelected: selectedType == nil) { selectedType = nil }
+                                    .accessibilityHint("Shows all activity types")
+                                ForEach(types, id: \.self) { type in
+                                    FilterChip(title: type, isSelected: selectedType == type) { selectedType = type }
+                                        .accessibilityHint("Filters activity by \(type)")
+                                }
+                            }
+                            .padding(.horizontal, 4)
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                }
+
+                if filtered.isEmpty {
+                    EmptyStatePanel(
+                        title: loc("activity.no_matches"),
+                        message: loc("activity.no_matches_desc"),
+                        systemImage: "magnifyingglass"
+                    )
+                    .listRowInsets(EdgeInsets(top: 24, leading: 16, bottom: 16, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(filtered.enumerated()), id: \.element.id) { item in
+                            logRow(item.element)
+                            if item.offset < filtered.count - 1 {
+                                Rectangle()
+                                    .fill(Color.rulyxSeparator)
+                                    .frame(height: 1)
+                                    .padding(.leading, RulyxSpacing.md)
                             }
                         }
-                        .padding(.horizontal, 4)
                     }
-                    .listRowInsets(EdgeInsets())
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
+                    .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                } header: {
-                    Text(loc: "activity.filter_by_type")
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
+        }
+        .pageTitle(loc("activity.title"))
+    }
 
-            if filtered.isEmpty {
-                ContentUnavailableView(loc("activity.no_matches"), systemImage: "magnifyingglass", description: Text(loc: "activity.no_matches_desc"))
-            } else {
-                ForEach(filtered) { entry in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(entry.title).font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(entry.createdAt, style: .date).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Text(entry.summary).font(.caption).foregroundStyle(.secondary)
-                        if !entry.failedHandles.isEmpty {
-                            Text(verbatim: loc("activity.failed_format").replacingOccurrences(of: "{handles}", with: entry.failedHandles.joined(separator: ", ")))
-                                .font(.caption2).foregroundStyle(Color.errorRed)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
+    /// A dense log entry: title, tabular date, summary and failed handles.
+    private func logRow(_ entry: ModerationOperationLogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: RulyxSpacing.xs) {
+                Text(entry.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: RulyxSpacing.xxs)
+                Text(entry.createdAt, style: .date)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Text(entry.summary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            if !entry.failedHandles.isEmpty {
+                Text(verbatim: loc("activity.failed_format").replacingOccurrences(of: "{handles}", with: entry.failedHandles.joined(separator: ", ")))
+                    .font(.caption2)
+                    .foregroundStyle(Color.errorRed)
+                    .lineLimit(2)
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle(loc: "activity.title")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
     }
 }
 
@@ -104,13 +166,21 @@ private struct FilterChip: View {
         Button(action: action) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : Color.skyPrimary)
+                .lineLimit(1)
+                .foregroundStyle(isSelected ? Color(red: 0.02, green: 0.067, blue: 0.11) : Color.secondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(isSelected ? Color.skyPrimary : Color.skyPrimary.opacity(0.12))
-                .clipShape(Capsule())
+                .background(
+                    isSelected ? Color.skyPrimary : Color.rulyxInset,
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isSelected ? Color.clear : Color.rulyxCardBorder, lineWidth: 1)
+                )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

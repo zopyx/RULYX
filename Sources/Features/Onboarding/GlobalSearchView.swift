@@ -89,29 +89,37 @@ struct GlobalSearchView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if isQueryEmpty {
-                    Section {
-                        Text(loc("search.global.prompt"))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    accountsSection
-                    listsSection
-                    activitySection
+            ZStack {
+                Color.rulyxCanvas
+                    .ignoresSafeArea()
 
-                    if !hasResults, !isLoadingRemoteAccounts, !isLoadingLists {
-                        Section {
-                            ContentUnavailableView {
-                                Label(loc("search.global.empty"), systemImage: "magnifyingglass")
-                            }
+                List {
+                    if isQueryEmpty {
+                        promptRow
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    } else {
+                        accountsSection
+                        listsSection
+                        activitySection
+
+                        if !hasResults, !isLoadingRemoteAccounts, !isLoadingLists {
+                            EmptyStatePanel(
+                                title: loc("search.global.empty"),
+                                systemImage: "magnifyingglass"
+                            )
+                            .listRowInsets(EdgeInsets(top: 24, leading: 16, bottom: 16, trailing: 16))
+                            .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                         }
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
             }
-            .listStyle(.insetGrouped)
             .searchable(
                 text: $query,
                 placement: .navigationBarDrawer(displayMode: .always),
@@ -135,53 +143,65 @@ struct GlobalSearchView: View {
 
     // MARK: - Sections
 
+    private var promptRow: some View {
+        HStack(spacing: RulyxSpacing.sm) {
+            RulyxIconTile(systemImage: "magnifyingglass", tint: .skyPrimary, size: 28)
+            Text(loc("search.global.prompt"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: RulyxSpacing.xxs)
+        }
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+    }
+
     @ViewBuilder
     private var accountsSection: some View {
         let saved = matchingSavedAccounts
         let remote = matchingRemoteAccounts
         if !saved.isEmpty || !remote.isEmpty || isLoadingRemoteAccounts {
-            Section {
-                ForEach(saved) { account in
+            sectionCard(loc("search.global.section.accounts")) {
+                ForEach(Array(saved.enumerated()), id: \.element.id) { item in
                     Button {
-                        copyToPasteboard(account.handle)
+                        copyToPasteboard(item.element.handle)
                     } label: {
                         resultRow(
                             icon: "person.crop.circle.fill",
                             tint: .skyPrimary,
-                            title: account.displayName,
-                            subtitle: account.handle,
+                            title: item.element.displayName,
+                            subtitle: item.element.handle,
                             showsCopyHint: true
                         )
                     }
                     .buttonStyle(.plain)
+                    if item.offset < saved.count - 1 || !remote.isEmpty || isLoadingRemoteAccounts {
+                        searchDivider
+                    }
                 }
 
-                ForEach(remote) { actor in
+                ForEach(Array(remote.enumerated()), id: \.element.id) { item in
                     Button {
-                        copyToPasteboard(actor.handle)
+                        copyToPasteboard(item.element.handle)
                     } label: {
                         resultRow(
                             icon: "person.crop.circle",
                             tint: .skyAccent,
-                            title: actor.displayName ?? actor.handle,
-                            subtitle: actor.handle,
+                            title: item.element.displayName ?? item.element.handle,
+                            subtitle: item.element.handle,
                             showsCopyHint: true
                         )
                     }
                     .buttonStyle(.plain)
+                    if item.offset < remote.count - 1 || isLoadingRemoteAccounts {
+                        searchDivider
+                    }
                 }
 
                 if isLoadingRemoteAccounts, remote.isEmpty {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                        Text(loc("search.global.searching"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    searchingRow
                 }
-            } header: {
-                Text(loc("search.global.section.accounts"))
             }
         }
     }
@@ -190,28 +210,23 @@ struct GlobalSearchView: View {
     private var listsSection: some View {
         let remoteLists = matchingUserLists
         if !remoteLists.isEmpty || isLoadingLists {
-            Section {
-                ForEach(remoteLists) { list in
+            sectionCard(loc("search.global.section.lists")) {
+                ForEach(Array(remoteLists.enumerated()), id: \.element.id) { item in
                     resultRow(
-                        icon: list.kind.symbolName,
-                        tint: list.kind == .moderation ? .warningOrange : .skyPrimary,
-                        title: list.name,
-                        subtitle: list.description,
+                        icon: item.element.kind.symbolName,
+                        tint: item.element.kind == .moderation ? .warningOrange : .skyPrimary,
+                        title: item.element.name,
+                        subtitle: item.element.description,
                         showsCopyHint: false
                     )
+                    if item.offset < remoteLists.count - 1 || isLoadingLists {
+                        searchDivider
+                    }
                 }
 
                 if isLoadingLists, remoteLists.isEmpty {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                        Text(loc("search.global.searching"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    searchingRow
                 }
-            } header: {
-                Text(loc("search.global.section.lists"))
             }
         }
     }
@@ -220,24 +235,76 @@ struct GlobalSearchView: View {
     private var activitySection: some View {
         let entries = matchingActivity
         if !entries.isEmpty {
-            Section {
-                ForEach(entries) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title)
+            sectionCard(loc("search.global.section.activity")) {
+                ForEach(Array(entries.enumerated()), id: \.element.id) { item in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.element.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text(entry.summary)
+                            .lineLimit(1)
+                        Text(item.element.summary)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(entry.createdAt.formatted(date: .abbreviated, time: .shortened))
+                            .lineLimit(2)
+                        Text(item.element.createdAt.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption2)
+                            .monospacedDigit()
                             .foregroundStyle(.tertiary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 10)
+                    if item.offset < entries.count - 1 {
+                        searchDivider
+                    }
                 }
-            } header: {
-                Text(loc("search.global.section.activity"))
             }
         }
+    }
+
+    // MARK: - Layout Building Blocks
+
+    /// A compact section: footnote header above a single rounded card of dense rows.
+    private func sectionCard(
+        _ title: String,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    /// Hairline divider inside a result card.
+    private var searchDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, 50)
+    }
+
+    private var searchingRow: some View {
+        HStack(spacing: RulyxSpacing.xs) {
+            ProgressView()
+                .controlSize(.small)
+            Text(loc("search.global.searching"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
     }
 
     // MARK: - Row
@@ -249,7 +316,7 @@ struct GlobalSearchView: View {
         subtitle: String,
         showsCopyHint: Bool
     ) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: RulyxSpacing.sm) {
             RulyxIconTile(systemImage: icon, tint: tint, size: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -263,7 +330,7 @@ struct GlobalSearchView: View {
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: RulyxSpacing.xxs)
             if showsCopyHint {
                 Image(systemName: "doc.on.doc")
                     .font(.caption)
@@ -271,6 +338,10 @@ struct GlobalSearchView: View {
                     .accessibilityHidden(true)
             }
         }
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     // MARK: - Actions

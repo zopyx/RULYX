@@ -20,37 +20,50 @@ struct AutoBlockListPickerView: View {
     var body: some View {
         Group {
             if isLoading {
-                ProgressView(loc("rel.loading_lists"))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: RulyxSpacing.sm) {
+                    ProgressView()
+                    Text(loc("rel.loading_lists"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if allLists.isEmpty {
-                ContentUnavailableView(
-                    loc("rel.no_lists_title"),
-                    systemImage: "tray",
-                    description: Text(loc: "rel.no_lists_desc")
+                EmptyStatePanel(
+                    title: loc("rel.no_lists_title"),
+                    message: loc("rel.no_lists_desc"),
+                    systemImage: "tray"
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     let moderationLists = allLists.filter { $0.kind == .moderation }
                     if !moderationLists.isEmpty {
-                        Section(loc("lists.moderation_lists")) {
+                        Section {
                             ForEach(moderationLists) { list in
                                 listRow(list)
                             }
+                        } header: {
+                            RulyxSectionHeader(loc("lists.moderation_lists"), count: moderationLists.count)
                         }
                     }
 
                     let regularLists = allLists.filter { $0.kind == .regular }
                     if !regularLists.isEmpty {
-                        Section(loc("lists.lists")) {
+                        Section {
                             ForEach(regularLists) { list in
                                 listRow(list)
                             }
+                        } header: {
+                            RulyxSectionHeader(loc("lists.lists"), count: regularLists.count)
                         }
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Color.rulyxCanvas)
             }
         }
+        .background(Color.rulyxCanvas.ignoresSafeArea())
         .pageTitle(loc("settings.autoblock.lists"))
         .task {
             await loadLists()
@@ -62,35 +75,46 @@ struct AutoBlockListPickerView: View {
 
     // MARK: - Helpers
 
+    private func listSubtitle(_ list: BlueskyList) -> String {
+        var parts = [list.kind.title]
+        if let count = list.memberCount {
+            parts.append(loc("lists.members.count").replacingOccurrences(of: "{n}", with: "\(count)"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private func listRow(_ list: BlueskyList) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
+        let isSelected = selectedIDs.contains(list.id)
+        return HStack(spacing: RulyxSpacing.sm + 2) {
+            RulyxIconTile(
+                systemImage: list.kind.symbolName,
+                tint: list.kind == .moderation ? .skyPrimary : .skyAccent,
+                size: 30
+            )
+            VStack(alignment: .leading, spacing: 1) {
                 Text(list.name)
-                    .font(.subheadline.weight(.medium))
-                Text(list.kind.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(listSubtitle(list))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if let count = list.memberCount {
-                    Text(loc("lists.members.count").replacingOccurrences(of: "{n}", with: "\(count)"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+                    .lineLimit(1)
             }
-            Spacer()
-            if selectedIDs.contains(list.id) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.skyPrimary)
-                    .font(.title3)
-            } else {
-                Image(systemName: "circle")
-                    .foregroundStyle(.secondary)
-                    .font(.title3)
-            }
+            Spacer(minLength: RulyxSpacing.xs)
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(isSelected ? Color.skyPrimary : Color.secondary.opacity(0.45))
+                .font(.title3)
+                .accessibilityHidden(true)
         }
+        .padding(.vertical, 2)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .onTapGesture {
             toggle(list.id)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     private func toggle(_ id: String) {

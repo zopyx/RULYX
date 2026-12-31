@@ -79,8 +79,12 @@ struct ThreadView: View {
                             entry: RichFeedEntry(threadPost: thread.post),
                             style: .full,
                             callbacks: threadCallbacks(for: thread.post),
-                            avatarSize: 40
+                            avatarSize: 36
                         )
+                        .padding(.vertical, RulyxSpacing.xs)
+                        .padding(.horizontal, RulyxSpacing.sm + 2)
+                        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
 
@@ -96,7 +100,7 @@ struct ThreadView: View {
                                     )
                                 }
                             } header: {
-                                Text(loc: "profile.posts.replying_to")
+                                threadSectionHeader(loc("profile.posts.replying_to"))
                             }
                         }
 
@@ -106,11 +110,13 @@ struct ThreadView: View {
                                     replyTreeNode(reply, depth: 0, isLast: index == replies.count - 1)
                                 }
                             } header: {
-                                Text(loc: "profile.posts.replies")
+                                threadSectionHeader(loc("profile.posts.replies"))
                             }
                         }
                     }
                     .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.rulyxCanvas)
                 }
             }
         }
@@ -264,9 +270,20 @@ struct ThreadView: View {
                 callbacks: threadCallbacks(for: node.post),
                 avatarSize: 28
             )
+            .padding(.vertical, 2)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
+        .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
         .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    /// Compact secondary section header used above ancestor and reply groups.
+    private func threadSectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(nil)
     }
 
     @ViewBuilder

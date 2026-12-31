@@ -17,6 +17,7 @@ import SwiftUI
 /// **Expanded mode** (tap to toggle): scrollable list of last 20 requests with full details.
 struct PerformanceMonitorOverlay: View {
     @EnvironmentObject private var debugStore: HTTPRequestDebugStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
     /// Polling timer for live updates.
     @State private var refreshTimer: Timer?
@@ -30,20 +31,30 @@ struct PerformanceMonitorOverlay: View {
     var body: some View {
         VStack(spacing: 0) {
             compactHUD
-                .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() } }
+                .onTapGesture {
+                    if reduceMotion {
+                        isExpanded.toggle()
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
+                    }
+                }
 
             if isExpanded {
                 expandedDetail
             }
         }
         .background {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(.ultraThinMaterial)
-                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .fill(Color.rulyxCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                        .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
         }
         .padding(.horizontal, 8)
         .padding(.top, 4)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         .onAppear {
             refreshTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { _ in
                 Task { @MainActor in refreshTick += 1 }
@@ -88,7 +99,9 @@ struct PerformanceMonitorOverlay: View {
 
     private var expandedDetail: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Divider()
+            Rectangle()
+                .fill(Color.rulyxSeparator)
+                .frame(height: 1)
 
             // Session summary
             HStack {
@@ -115,7 +128,10 @@ struct PerformanceMonitorOverlay: View {
             // Endpoint breakdown
             if !endpointStats.isEmpty {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Endpoints").font(.caption2.weight(.semibold)).padding(.horizontal, 10)
+                    Text("Endpoints")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
                     ForEach(endpointStats.prefix(8), id: \.endpoint) { stat in
                         HStack {
                             Text(stat.endpoint)
@@ -134,11 +150,14 @@ struct PerformanceMonitorOverlay: View {
             // Last requests
             if !recentEntries.isEmpty {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Recent").font(.caption2.weight(.semibold)).padding(.horizontal, 10)
+                    Text("Recent")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
                     ForEach(recentEntries) { entry in
                         HStack {
                             Circle()
-                                .fill(entry.state == .succeeded ? Color.green : entry.state == .failed ? Color.red : Color.orange)
+                                .fill(entry.state == .succeeded ? Color.successGreen : entry.state == .failed ? Color.errorRed : Color.warningOrange)
                                 .frame(width: 5, height: 5)
                             Text(entry.method)
                                 .font(.caption2)

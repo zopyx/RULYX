@@ -56,7 +56,7 @@ struct ChatMessageBubble: View {
 
             VStack(alignment: isOutgoing ? .trailing : .leading, spacing: 2) {
                 Text(mentionAttributedString(from: message.text, isOutgoing: isOutgoing))
-                    .font(.body)
+                    .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
                     .environment(\.openURL, OpenURLAction { url in
                         if let handle = MentionLink.target(from: url) {
@@ -93,24 +93,26 @@ struct ChatMessageBubble: View {
                                     if grouped[emoji]!.count > 1 {
                                         Text("\(grouped[emoji]!.count)")
                                             .font(.caption2.weight(.semibold))
+                                            .monospacedDigit()
                                     }
                                 }
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(.ultraThinMaterial))
+                                .background(Color.rulyxInset, in: Capsule())
                             }
                         }
 
                         if showsTimestamp {
                             Text(timeString)
                                 .font(.caption2)
+                                .monospacedDigit()
                                 .foregroundStyle(isOutgoing ? .white.opacity(0.9) : Color(.secondaryLabel))
                         }
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
             .background(isOutgoing ? Color.chatBubbleOutgoing : Color(.systemGray5))
             .opacity(isPending ? 0.6 : 1.0)
             .clipShape(bubbleShape)
@@ -138,10 +140,10 @@ struct ChatMessageBubble: View {
     /// Modern iMessage-style bubble: generously rounded with a small corner on the sender's side.
     private var bubbleShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
-            topLeadingRadius: 18,
-            bottomLeadingRadius: isOutgoing ? 18 : 6,
-            bottomTrailingRadius: isOutgoing ? 6 : 18,
-            topTrailingRadius: 18,
+            topLeadingRadius: 16,
+            bottomLeadingRadius: isOutgoing ? 16 : 5,
+            bottomTrailingRadius: isOutgoing ? 5 : 16,
+            topTrailingRadius: 16,
             style: .continuous
         )
     }
@@ -185,7 +187,11 @@ struct ChatMessageBubble: View {
             .foregroundStyle(Color.skyPrimary)
             .padding(.bottom, 8)
         }
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+        )
         .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
     }
 

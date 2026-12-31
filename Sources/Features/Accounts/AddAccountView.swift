@@ -17,6 +17,15 @@ enum ProviderOption: String, CaseIterable, Identifiable {
         case .other: URL.bskySocial
         }
     }
+
+    /// Localization key of the provider's display name.
+    var titleKey: String {
+        switch self {
+        case .bluesky: "account.add.bluesky"
+        case .eurosky: "account.add.eurosky"
+        case .other: "account.add.other"
+        }
+    }
 }
 
 /// Form view for adding a new Bluesky account — select PDS provider
@@ -37,66 +46,118 @@ struct AddAccountView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 if needsAuthFactorToken {
-                    Section {
+                    formGroup(loc("account.add.2fa.title")) {
                         Text(loc: "account.add.2fa.description")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+
+                        formDivider
 
                         TextField(loc("account.add.2fa.code_placeholder"), text: $authFactorToken)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.asciiCapable)
-                    } header: {
-                        Text(loc: "account.add.2fa.title")
+                            .font(.subheadline)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
                     }
                 } else {
-                    Section {
-                        Picker(selection: $selectedProvider) {
+                    formGroup(loc("account.add.provider")) {
+                        Menu {
                             ForEach(ProviderOption.allCases) { option in
-                                if option == .bluesky {
-                                    Text(loc: "account.add.bluesky").tag(option)
-                                } else if option == .eurosky {
-                                    Text(loc: "account.add.eurosky").tag(option)
-                                } else {
-                                    Text(loc: "account.add.other").tag(option)
+                                Button {
+                                    selectedProvider = option
+                                } label: {
+                                    if option == selectedProvider {
+                                        Label {
+                                            Text(loc(option.titleKey))
+                                        } icon: {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    } else {
+                                        Text(loc(option.titleKey))
+                                    }
                                 }
                             }
                         } label: {
-                            Text(loc: "account.add.provider")
+                            HStack(spacing: RulyxSpacing.sm) {
+                                RulyxIconTile(systemImage: "server.rack", tint: .skyPrimary, size: 28)
+                                Text(loc("account.add.provider"))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(loc(selectedProvider.titleKey))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityHint(loc("account.select_pds.hint"))
 
                         if selectedProvider == .other {
+                            formDivider
+
                             TextField(loc("account.add.placeholder.url"), text: $customPDS)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
+                                .font(.subheadline)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .padding(.vertical, 10)
+                                .frame(minHeight: 44)
                         }
-                    } header: {
-                        Text(loc: "account.add.provider")
                     }
 
-                    Section {
+                    formGroup(loc("account.add.credentials")) {
                         TextField(loc("account.add.placeholder.handle"), text: $handle)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .font(.subheadline)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
+
+                        formDivider
 
                         SecureField(loc("account.add.placeholder.password"), text: $appPassword)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                    } header: {
-                        Text(loc: "account.add.credentials")
+                            .font(.subheadline)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
                     }
 
-                    Section {
+                    formGroup(loc("account.add.why_password")) {
                         Text(loc: "account.add.password_hint")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
-                    } header: {
-                        Text(loc: "account.add.why_password")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
                     }
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(Text(loc: "account.add.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -163,14 +224,49 @@ struct AddAccountView: View {
             .overlay {
                 if accountStore.isAddingAccount {
                     ZStack {
-                        Color.black.opacity(0.08).ignoresSafeArea()
-                        ProgressView(loc("account.add.validating"))
-                            .padding(20)
-                            .glassBackground(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        Color.black.opacity(0.12).ignoresSafeArea()
+                        HStack(spacing: RulyxSpacing.xs) {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text(loc("account.add.validating"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 10)
+                        .rulyxCard(cornerRadius: RulyxRadius.button, hasShadow: false)
                     }
                 }
             }
         }
+    }
+
+    // MARK: - Layout Building Blocks
+
+    /// A compact section card with a footnote header.
+    private func formGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    /// Hairline divider inside a form card.
+    private var formDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, RulyxSpacing.md)
     }
 }
 

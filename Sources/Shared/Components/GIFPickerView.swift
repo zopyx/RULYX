@@ -12,9 +12,9 @@ struct GIFPickerView: View {
     @State private var errorMessage: String?
 
     private let columns = [
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 4),
+        GridItem(.flexible(), spacing: 4),
+        GridItem(.flexible(), spacing: 4),
     ]
 
     private var query: String {
@@ -38,6 +38,7 @@ struct GIFPickerView: View {
                 }
             }
             .pageTitle(loc("gif.title"))
+            .background(Color.rulyxCanvas)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ToolbarCloseButton()
@@ -50,21 +51,27 @@ struct GIFPickerView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: RulyxSpacing.sm) {
             Image(systemName: "magnifyingglass")
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField(loc("gif.search_placeholder"), text: $searchText)
+                .font(.subheadline)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .accessibilityLabel(loc("gif.search_placeholder"))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.sm)
+        .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5)
+        )
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs)
     }
 
     private var content: some View {
@@ -80,7 +87,7 @@ struct GIFPickerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 8) {
+                    LazyVGrid(columns: columns, spacing: 4) {
                         ForEach(results) { gif in
                             Button {
                                 AppHaptics.selection()
@@ -93,16 +100,19 @@ struct GIFPickerView: View {
                             .accessibilityLabel(gif.title.isEmpty ? loc("compose.add_gif") : gif.title)
                         }
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, RulyxSpacing.xxs)
                     .padding(.top, isLoading ? 44 : 0)
+                    .padding(.bottom, RulyxSpacing.md)
                 }
             }
 
             if isLoading {
                 ProgressView(loc("state.loading"))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.regularMaterial, in: Capsule())
+                    .font(.caption)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 6)
+                    .background(Color.rulyxCard, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5))
                     .padding(.top, 4)
             }
         }
@@ -152,7 +162,7 @@ struct GIFPickerView: View {
 private struct GIFTile: View {
     let gif: GIFResult
 
-    @ScaledMetric(relativeTo: .body) private var tileHeight: CGFloat = 120
+    @ScaledMetric(relativeTo: .body) private var tileHeight: CGFloat = 112
 
     var body: some View {
         AsyncImage(url: URL(string: gif.previewURL)) { phase in
@@ -179,6 +189,10 @@ private struct GIFTile: View {
         .aspectRatio(1, contentMode: .fill)
         .frame(height: min(tileHeight, 160))
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 0.5)
+        )
     }
 }

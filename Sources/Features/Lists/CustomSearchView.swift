@@ -29,6 +29,8 @@ struct CustomSearchView: View {
     var body: some View {
         listContent
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("customsearch.title"))
             .modifier(SearchSheetsModifier(
                 selectedPostURI: $selectedPostURI,
@@ -99,45 +101,46 @@ struct CustomSearchView: View {
     }
 
     private func searchAccountRow(_ account: AppAccount) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: RulyxSpacing.sm + 2) {
             if let avatarURL = account.avatarURL {
                 ThumbnailImageView(url: avatarURL, maxPixelSize: 64) {
                     avatarPlaceholder(for: account)
                 }
                 .scaledToFill()
-                .frame(width: 32, height: 32)
+                .frame(width: 30, height: 30)
                 .clipShape(Circle())
             } else {
                 avatarPlaceholder(for: account)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(loc: "customsearch.searching_as")
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.secondary)
                 Text(account.displayName)
-                    .font(.body.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 0)
+            RulyxPill(text: account.handle, tone: .neutral)
+                .lineLimit(1)
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.skyPrimary.opacity(0.06))
-        )
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, RulyxSpacing.xs + 1)
+        .frame(minHeight: 44)
+        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.skyPrimary.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
         )
     }
 
     private func avatarPlaceholder(for account: AppAccount) -> some View {
         Circle()
             .fill(Color.skyPrimary.opacity(0.25))
-            .frame(width: 32, height: 32)
+            .frame(width: 30, height: 30)
             .overlay {
                 Text(account.displayName.prefix(1).uppercased())
                     .font(.caption.weight(.semibold))
@@ -147,9 +150,11 @@ struct CustomSearchView: View {
 
     private var searchFieldSection: some View {
         Section {
-            HStack(spacing: 10) {
+            HStack(spacing: RulyxSpacing.xs) {
                 Image(systemName: "magnifyingglass")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 TextField(loc("customsearch.placeholder"), text: $viewModel.query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -166,6 +171,7 @@ struct CustomSearchView: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(loc("actions.clear_search"))
                 }
             }
         }
@@ -179,21 +185,17 @@ struct CustomSearchView: View {
     private var recentSearchesSection: some View {
         Section {
             ForEach(viewModel.searchHistory, id: \.self) { query in
-                HStack {
+                HStack(spacing: RulyxSpacing.xs) {
                     Button {
                         viewModel.query = query
                         searchFocused = false
                         performSearch()
                     } label: {
-                        HStack {
-                            Image(systemName: "clock.arrow.circlepath")
-                                .foregroundStyle(.secondary)
-                            Text(query)
-                                .lineLimit(1)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
+                        RulyxListRow(
+                            title: query,
+                            systemImage: "clock.arrow.circlepath",
+                            showsChevron: false
+                        )
                     }
                     .buttonStyle(.plain)
 
@@ -201,22 +203,22 @@ struct CustomSearchView: View {
                         viewModel.deleteHistoryItem(query)
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.caption.weight(.medium))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(loc("actions.remove"))
                 }
             }
         } header: {
-            HStack {
-                Text(loc: "customsearch.recent")
-                Spacer()
+            RulyxSectionHeader(loc("customsearch.recent")) {
                 if !viewModel.searchHistory.isEmpty {
                     Button(loc("customsearch.clear_recent"), role: .destructive) {
                         viewModel.clearHistory()
                     }
-                    .font(.caption)
+                    .font(.caption.weight(.semibold))
                     .buttonStyle(.plain)
                 }
             }
@@ -284,29 +286,22 @@ struct CustomSearchView: View {
     }
 
     private func errorRow(_ error: String) -> some View {
-        HStack {
-            Spacer()
-            ContentUnavailableView(
-                loc("list.detail.alert_title"),
-                systemImage: "exclamationmark.bubble",
-                description: Text(error)
-            )
-            Spacer()
-        }
+        EmptyStatePanel(
+            title: loc("list.detail.alert_title"),
+            message: error,
+            systemImage: "exclamationmark.bubble",
+            tint: .errorRed
+        )
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
     }
 
     private var emptyRow: some View {
-        HStack {
-            Spacer()
-            ContentUnavailableView(
-                loc("customsearch.empty"),
-                systemImage: "magnifyingglass",
-                description: Text(loc: "customsearch.empty_desc")
-            )
-            Spacer()
-        }
+        EmptyStatePanel(
+            title: loc("customsearch.empty"),
+            message: loc("customsearch.empty_desc"),
+            systemImage: "magnifyingglass"
+        )
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
     }
@@ -387,15 +382,11 @@ struct CustomSearchView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if viewModel.users.isEmpty {
-            HStack {
-                Spacer()
-                ContentUnavailableView(
-                    loc("customsearch.empty_users"),
-                    systemImage: "person.slash",
-                    description: Text(loc: "customsearch.empty_users_desc")
-                )
-                Spacer()
-            }
+            EmptyStatePanel(
+                title: loc("customsearch.empty_users"),
+                message: loc("customsearch.empty_users_desc"),
+                systemImage: "person.slash"
+            )
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else {
@@ -403,13 +394,13 @@ struct CustomSearchView: View {
                 Button {
                     showProfileFor = actor
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        BlueskyActorRow(actor: actor) {
-                            EmptyView()
-                        }
+                    VStack(alignment: .leading, spacing: RulyxSpacing.xxs) {
+                        CompactActorRow(actor: actor, avatarSize: 30)
                         MemberFollowBadgesView(viewerState: actor.viewerState)
-                            .padding(.leading, 46)
+                            .padding(.leading, 40)
                     }
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }

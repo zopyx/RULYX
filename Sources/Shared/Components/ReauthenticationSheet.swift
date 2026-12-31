@@ -113,66 +113,112 @@ struct ReauthenticationSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    AccountRowView(
-                        account: request.account,
-                        isActive: true,
-                        isDeactivated: false
-                    )
-                }
+            List {
+                // Account row
+                AccountRowView(
+                    account: request.account,
+                    isActive: true,
+                    isDeactivated: false
+                )
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
 
-                Section {
-                    if let reason = request.reason, !reason.isEmpty {
-                        Text(reason)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.warningOrange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    Text(loc("account.reauth.message"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    SecureField(loc("account.add.placeholder.password"), text: $appPassword)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-
-                    if needsAuthFactorToken {
-                        Text(loc: "account.add.2fa.description")
-                            .foregroundStyle(.secondary)
-
-                        TextField(loc("account.add.2fa.code_placeholder"), text: $authFactorToken)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .keyboardType(.asciiCapable)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                guard !authFactorToken.isEmpty, !isSubmitting else { return }
-                                Task { await submit() }
-                            }
-
-                        Button(loc("account.add.2fa.resend")) {
-                            Task { await submit(forceResend: true) }
-                        }
-                        .disabled(isSubmitting)
-                    }
-                } header: {
+                // Message and credential card
+                VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
                     if needsAuthFactorToken {
                         Text(loc("account.add.2fa.title"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 4)
                     }
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let reason = request.reason, !reason.isEmpty {
+                            RulyxBanner(message: reason, style: .warning)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .padding(.top, 10)
+                        }
+
+                        Text(loc("account.reauth.message"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+
+                        formDivider
+
+                        SecureField(loc("account.add.placeholder.password"), text: $appPassword)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.subheadline)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
+
+                        if needsAuthFactorToken {
+                            formDivider
+
+                            Text(loc("account.add.2fa.description"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .padding(.vertical, 8)
+
+                            formDivider
+
+                            TextField(loc("account.add.2fa.code_placeholder"), text: $authFactorToken)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.asciiCapable)
+                                .submitLabel(.done)
+                                .font(.subheadline)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .padding(.vertical, 10)
+                                .frame(minHeight: 44)
+                                .onSubmit {
+                                    guard !authFactorToken.isEmpty, !isSubmitting else { return }
+                                    Task { await submit() }
+                                }
+
+                            formDivider
+
+                            Button(loc("account.add.2fa.resend")) {
+                                Task { await submit(forceResend: true) }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.skyPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .buttonStyle(.plain)
+                            .contentShape(Rectangle())
+                            .disabled(isSubmitting)
+                        }
+                    }
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                 }
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
 
                 if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.warningOrange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    RulyxBanner(message: errorMessage, style: .error)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("account.reauth.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -201,6 +247,16 @@ struct ReauthenticationSheet: View {
         }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(isSubmitting)
+    }
+
+    // MARK: - Layout
+
+    /// Hairline divider inside the credential card.
+    private var formDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, RulyxSpacing.md)
     }
 
     // MARK: - Private Helpers

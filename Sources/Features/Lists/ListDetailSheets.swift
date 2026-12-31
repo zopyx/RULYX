@@ -157,23 +157,48 @@ struct ImportPreviewSheet: View {
     @ViewBuilder
     private func previewSection(_ title: String, items: [ImportPreviewItem]) -> some View {
         if !items.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(items) { item in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.displayHandle)
-                        if let actor = item.actor, let displayName = actor.displayName, !displayName.isEmpty {
-                            Text(displayName)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    HStack(spacing: RulyxSpacing.sm + 2) {
+                        RulyxIconTile(
+                            systemImage: item.actor == nil ? "questionmark" : "person.fill",
+                            tint: tileTint(for: item.classification),
+                            size: 28
+                        )
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.displayHandle)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if let actor = item.actor, let displayName = actor.displayName, !displayName.isEmpty {
+                                Text(displayName)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            if let message = item.message {
+                                Text(message)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
                         }
-                        if let message = item.message {
-                            Text(message)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        Spacer(minLength: RulyxSpacing.xxs)
                     }
+                    .padding(.vertical, 2)
                 }
+            } header: {
+                RulyxSectionHeader(title, count: items.count)
             }
+        }
+    }
+
+    private func tileTint(for classification: ImportPreviewItem.Classification) -> Color {
+        switch classification {
+        case .ready: .successGreen
+        case .alreadyPresent: .skyPrimary
+        case .duplicate: .warningOrange
+        case .unresolved: .errorRed
         }
     }
 }

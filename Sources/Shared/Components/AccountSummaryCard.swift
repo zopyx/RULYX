@@ -2,60 +2,44 @@ import SwiftUI
 
 // MARK: - AccountSummaryCard
 
-/// A larger, prominent card showing an account's avatar, display name, and handle
-/// with an accent gradient background and disclosure chevron.
-/// Used in account detail / profile summary areas.
+/// A compact card showing an account's avatar, display name, and handle with a
+/// disclosure chevron. Used in account detail / profile summary areas.
 struct AccountSummaryCard: View {
     /// The account to display.
     let account: AppAccount
     /// Optional URL for the account's avatar image.
     let avatarURL: URL?
-    @ScaledMetric(relativeTo: .title2) private var avatarSize = 60.0
+    @ScaledMetric(relativeTo: .body) private var avatarSize = 44.0
 
     // MARK: - Body
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: RulyxSpacing.md) {
             avatarView
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(account.displayName)
-                    .font(.headline.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
                 Text(account.handle)
-                    .font(.subheadline)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: RulyxSpacing.xxs)
 
             Image(systemName: "chevron.right")
                 .flipsForRightToLeftLayoutDirection(true)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.skyPrimary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.rulyxCard)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.skyPrimary.opacity(0.13), Color.clear],
-                        startPoint: .topLeading,
-                        endPoint: .center
-                    )
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.rulyxCardBorder, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.05), radius: 10, y: 6)
+        .padding(.horizontal, RulyxSpacing.md + 2)
+        .padding(.vertical, 10)
+        .frame(minHeight: 48)
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         .accessibilityLabel("\(account.displayName), \(account.handle)")
         .accessibilityHint(loc("lists.account_summary.hint"))
         .accessibilityAddTraits(.isButton)
@@ -73,7 +57,7 @@ struct AccountSummaryCard: View {
             .clipShape(Circle())
             .overlay {
                 Circle()
-                    .stroke(Color.white.opacity(0.24), lineWidth: 1)
+                    .stroke(Color.rulyxCardBorder, lineWidth: 1)
             }
         } else {
             avatarPlaceholder
@@ -82,18 +66,12 @@ struct AccountSummaryCard: View {
 
     private var avatarPlaceholder: some View {
         Circle()
-            .fill(
-                LinearGradient(
-                    colors: [.skyPrimary, .skyAccent],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
+            .fill(Color.skyPrimary)
             .frame(width: avatarSize, height: avatarSize)
             .overlay {
                 Text(account.displayName.prefix(1).uppercased())
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(Color(red: 0.02, green: 0.067, blue: 0.11))
             }
     }
 }

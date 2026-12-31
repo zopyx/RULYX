@@ -19,7 +19,6 @@ struct InfoView: View {
     // MARK: - Properties
 
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @Environment(\.colorScheme) private var colorScheme
 
     /// The currently selected info tab (overview / features / legal).
     @State private var selectedTab: InfoTab = .overview
@@ -41,9 +40,7 @@ struct InfoView: View {
 
     var body: some View {
         ZStack {
-            // MARK: Background Gradient
-
-            background
+            Color.rulyxCanvas
                 .ignoresSafeArea()
 
             NavigationStack {
@@ -58,27 +55,26 @@ struct InfoView: View {
                         Text(verbatim: localizationManager.localized("info.section"))
                     }
                     .pickerStyle(.segmented)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 8)
 
                     // MARK: Tab Content
 
                     ScrollView {
-                        VStack(spacing: 16) {
+                        VStack(spacing: RulyxSpacing.md) {
                             switch selectedTab {
                             case .overview: overviewTab
                             case .features: featuresTab
                             case .legal: legalTab
                             }
                         }
-                        .padding(16)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+                        .padding(.bottom, RulyxSpacing.xl)
                     }
                 }
                 // Suppresses the navigation bar title since the view provides its
-                // own visual identity via the logo and background gradient.
+                // own visual identity via the logo and segmented tabs.
                 .navigationTitle("")
                 .toolbarTitleDisplayMode(.inline)
                 .toolbarBackground(.hidden, for: .navigationBar)
@@ -106,7 +102,7 @@ struct InfoView: View {
     // MARK: - Overview Tab
 
     private var overviewTab: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: RulyxSpacing.md) {
             heroCard
             claimsGrid
             openSourceCard
@@ -114,26 +110,26 @@ struct InfoView: View {
 
             // MARK: Version / Build Row
 
-            HStack(spacing: 12) {
-                Image(systemName: "clock")
-                    .font(.title)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40, height: 40)
-                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack(spacing: RulyxSpacing.sm) {
+                RulyxIconTile(systemImage: "clock", tint: .skyPrimary, size: 30)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: versionString)
-                        .appFont(.subheading)
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
                         .foregroundStyle(.primary)
                     Text(buildDate)
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: RulyxSpacing.xxs)
             }
-            .padding(16)
-            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
     }
 
@@ -160,11 +156,11 @@ struct InfoView: View {
     /// - **Triple-tap** replays the splash screen.
     /// - **Quadruple-tap** opens the hidden debug diagnostics sheet.
     private var heroCard: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: RulyxSpacing.sm) {
             Image("RulyxLogo")
                 .resizable()
                 .scaledToFit()
-                .frame(height: 128)
+                .frame(height: 96)
                 .onTapGesture(count: 3) { showSplashReplay = true }
                 // Hidden easter egg: quadruple-tap opens debug diagnostics.
                 // Uses `highPriorityGesture` to ensure it takes precedence over
@@ -172,26 +168,17 @@ struct InfoView: View {
                 .highPriorityGesture(TapGesture(count: 4).onEnded { showDebugInfo = true })
 
             Text(verbatim: localizationManager.localized("onboarding.title"))
-                .font(.body)
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: heroGradientColors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
+        .padding(.vertical, RulyxSpacing.xl)
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
     /// 2×2 grid of claim tiles: free, open-source, no tracking, no ads.
     private var claimsGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: RulyxSpacing.sm) {
             claimTile(icon: "dollarsign.circle.fill", text: localizationManager.localized("info.claim.free"), color: .skyPrimary)
             claimTile(icon: "swift", text: localizationManager.localized("info.claim.opensource"), color: .skyAccent)
             claimTile(icon: "hand.raised.slash.fill", text: localizationManager.localized("info.claim.notracking"), color: Color(red: 0.05, green: 0.70, blue: 0.60))
@@ -202,30 +189,30 @@ struct InfoView: View {
     /// Card linking to the GitHub repository.
     private var openSourceCard: some View {
         Link(destination: URL(string: "https://github.com/zopyx/RULYX")!) {
-            HStack(spacing: 14) {
-                Image(systemName: "chevron.left.forwardslash.chevron.right")
-                    .font(.title)
-                    .foregroundStyle(.primary)
-                    .frame(width: 40, height: 40)
-                    .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack(spacing: RulyxSpacing.sm) {
+                RulyxIconTile(systemImage: "chevron.left.forwardslash.chevron.right", tint: .skyPrimary, size: 30)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: localizationManager.localized("info.view_github"))
-                        .appFont(.subheading)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
+                        .lineLimit(1)
                     Text(verbatim: localizationManager.localized("info.github_url"))
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: RulyxSpacing.xxs)
 
                 Image(systemName: "arrow.up.right")
-                    .appFont(.label)
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .padding(16)
-            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
         .tint(.primary)
         .accessibilityLabel(loc: "info.github.label")
@@ -234,33 +221,32 @@ struct InfoView: View {
 
     /// Note explaining that credentials are stored in the Keychain, not UserDefaults.
     private var securityNote: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "lock.shield")
-                .font(.title)
-                .foregroundStyle(Color.skyPrimary)
-                .frame(width: 40, height: 40)
-                .background(Color.skyPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        HStack(alignment: .top, spacing: RulyxSpacing.sm) {
+            RulyxIconTile(systemImage: "lock.shield", tint: .skyPrimary, size: 30)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: localizationManager.localized("info.keychain.title"))
-                    .appFont(.subheading)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                 Text(verbatim: localizationManager.localized("info.keychain.desc"))
-                    .appFont(.label)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
-            Spacer()
+            Spacer(minLength: RulyxSpacing.xxs)
         }
-        .padding(16)
-        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
     // MARK: - Features Tab
 
     /// Feature cards describing moderation lists, data export, and block management.
     private var featuresTab: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: RulyxSpacing.sm) {
             featureCard(
                 icon: "checklist.checked",
                 color: .skyPrimary,
@@ -302,47 +288,61 @@ struct InfoView: View {
     /// Legal info: author, website, imprint, privacy, license, third-party
     /// services, and data classification.
     private var legalTab: some View {
-        VStack(spacing: 12) {
-            legalRow(icon: "person.crop.square", title: localizationManager.localized("info.legal.author"), value: "Andreas Jung")
+        VStack(spacing: RulyxSpacing.sm) {
+            VStack(spacing: 0) {
+                legalRow(icon: "person.crop.square", title: localizationManager.localized("info.legal.author"), value: "Andreas Jung")
 
-            Link(destination: URL(string: "https://www.py-consultant.com/")!) {
-                legalRow(icon: "globe", title: localizationManager.localized("info.legal.website"), value: "py-consultant.com", link: true)
+                rowDivider
+
+                Link(destination: URL(string: "https://www.py-consultant.com/")!) {
+                    legalRow(icon: "globe", title: localizationManager.localized("info.legal.website"), value: "py-consultant.com", link: true)
+                }
+                .tint(.primary)
+                .accessibilityLabel(loc: "info.website.label")
+                .accessibilityHint(loc: "info.website.hint")
+
+                rowDivider
+
+                Link(destination: URL(string: "https://www.py-consultant.com/imprint-privacy.html")!) {
+                    legalRow(icon: "doc.text", title: localizationManager.localized("info.legal.imprint"), link: true)
+                }
+                .tint(.primary)
+                .accessibilityLabel(loc: "info.imprint.label")
+                .accessibilityHint(loc: "info.imprint.hint")
+
+                rowDivider
+
+                Link(destination: URL(string: "https://www.py-consultant.com/imprint-privacy.html")!) {
+                    legalRow(icon: "hand.raised", title: localizationManager.localized("info.legal.privacy"), link: true)
+                }
+                .tint(.primary)
+                .accessibilityLabel(loc: "info.privacy.label")
+                .accessibilityHint(loc: "info.privacy.hint")
+
+                rowDivider
+
+                legalRow(icon: "doc.text.magnifyingglass", title: localizationManager.localized("info.legal.license"), value: localizationManager.localized("info.legal.license_value"))
+
+                rowDivider
+
+                Link(destination: URL(string: "https://github.com/zopyx/RULYX")!) {
+                    legalRow(icon: "chevron.left.forwardslash.chevron.right", title: localizationManager.localized("info.view_github"), value: "github.com/zopyx/RULYX", link: true)
+                }
+                .tint(.primary)
+                .accessibilityLabel(loc: "info.github.label")
+                .accessibilityHint(loc: "info.github.hint")
             }
-            .tint(.primary)
-            .accessibilityLabel(loc: "info.website.label")
-            .accessibilityHint(loc: "info.website.hint")
-
-            Link(destination: URL(string: "https://www.py-consultant.com/imprint-privacy.html")!) {
-                legalRow(icon: "doc.text", title: localizationManager.localized("info.legal.imprint"), link: true)
-            }
-            .tint(.primary)
-            .accessibilityLabel(loc: "info.imprint.label")
-            .accessibilityHint(loc: "info.imprint.hint")
-
-            Link(destination: URL(string: "https://www.py-consultant.com/imprint-privacy.html")!) {
-                legalRow(icon: "hand.raised", title: localizationManager.localized("info.legal.privacy"), link: true)
-            }
-            .tint(.primary)
-            .accessibilityLabel(loc: "info.privacy.label")
-            .accessibilityHint(loc: "info.privacy.hint")
-
-            legalRow(icon: "doc.text.magnifyingglass", title: localizationManager.localized("info.legal.license"), value: localizationManager.localized("info.legal.license_value"))
-
-            Link(destination: URL(string: "https://github.com/zopyx/RULYX")!) {
-                legalRow(icon: "chevron.left.forwardslash.chevron.right", title: localizationManager.localized("info.view_github"), value: "github.com/zopyx/RULYX", link: true)
-            }
-            .tint(.primary)
-            .accessibilityLabel(loc: "info.github.label")
-            .accessibilityHint(loc: "info.github.hint")
-
-            legalDivider
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
 
             // MARK: Third-Party Services
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: localizationManager.localized("info.third_party"))
-                    .appFont(.subheading)
-                    .foregroundStyle(.primary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.top, 10)
+                    .padding(.bottom, 4)
 
                 Link(destination: URL(string: "https://constellation.microcosm.blue")!) {
                     legalRow(
@@ -355,6 +355,8 @@ struct InfoView: View {
                 .tint(.primary)
                 .accessibilityLabel(loc("info.constellation.label"))
                 .accessibilityHint(loc("info.constellation.hint"))
+
+                rowDivider
 
                 Link(destination: URL(string: "https://public.api.bsky.app")!) {
                     legalRow(
@@ -369,30 +371,38 @@ struct InfoView: View {
                 .accessibilityHint(loc("info.appview.hint"))
 
                 Text(verbatim: localizationManager.localized("info.sources.desc"))
-                    .appFont(.label)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 50)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.top, 4)
+                    .padding(.bottom, 10)
             }
-            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
-
-            legalDivider
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
 
             // MARK: Data Classification
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: localizationManager.localized("info.data_classification"))
-                    .appFont(.subheading)
-                    .foregroundStyle(.primary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.top, 10)
+                    .padding(.bottom, 4)
 
                 dataRow(label: localizationManager.localized("info.data.account"), value: localizationManager.localized("info.data.account_value"))
+
+                rowDivider
+
                 dataRow(label: localizationManager.localized("info.data.api"), value: localizationManager.localized("info.data.api_value"))
+
+                rowDivider
+
                 dataRow(label: localizationManager.localized("info.data.audit"), value: localizationManager.localized("info.data.audit_value"))
             }
-            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         }
     }
 
@@ -400,166 +410,111 @@ struct InfoView: View {
 
     /// A single tile in the 2×2 claims grid (free, open-source, no tracking, no ads).
     private func claimTile(icon: String, text: String, color: Color) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.title)
-                .foregroundStyle(color)
+        HStack(spacing: RulyxSpacing.xs) {
+            RulyxIconTile(systemImage: icon, tint: color, size: 26)
             Text(text)
-                .appFont(.subheading)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, minHeight: 80)
-        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+        .padding(.horizontal, RulyxSpacing.xs + 2)
+        .padding(.vertical, RulyxSpacing.sm)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
     /// A feature card with a title and bullet-pointed list of capabilities.
     private func featureCard(icon: String, color: Color, title: String, items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.headline)
-                    .foregroundStyle(color)
-                    .frame(width: 32, height: 32)
-                    .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            HStack(spacing: RulyxSpacing.sm) {
+                RulyxIconTile(systemImage: icon, tint: color, size: 28)
 
                 Text(title)
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 ForEach(items, id: \.self) { item in
                     HStack(alignment: .top, spacing: 8) {
                         Circle()
                             .fill(color)
-                            .frame(width: 5, height: 5)
-                            .padding(.top, 7)
+                            .frame(width: 4, height: 4)
+                            .padding(.top, 5)
 
                         Text(item)
-                            .font(.body)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-
-            Spacer(minLength: 0)
+            .padding(.leading, 2)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
-    /// A row in the legal tab: icon, title, optional value, and optional external-link arrow.
+    /// A dense legal row: icon tile, title, optional value, and optional external-link arrow.
     private func legalRow(icon: String, title: String, value: String? = nil, link: Bool = false) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.body)
-                .foregroundStyle(Color.skyAccent)
-                .frame(width: 36, height: 36)
-                .background(Color.skyAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        HStack(spacing: RulyxSpacing.sm) {
+            RulyxIconTile(systemImage: icon, tint: .skyAccent, size: 28)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .appFont(.subheading)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
                 if let value {
                     Text(value)
-                        .font(.subheadline)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: RulyxSpacing.xxs)
 
             if link {
                 Image(systemName: "arrow.up.right")
-                    .appFont(.label)
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
         }
-        .padding(14)
-        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.rulyxCardBorder, lineWidth: 1))
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
-    /// A thin horizontal divider used to separate sections within the legal tab.
-    private var legalDivider: some View {
-        Color.appDivider.opacity(colorScheme == .dark ? 0.6 : 0.35)
+    /// Hairline divider between rows, inset past the leading icon tile.
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
             .frame(height: 1)
-            .padding(.vertical, 4)
+            .padding(.leading, 50)
     }
 
     /// A label + value row used in the data classification section.
     private func dataRow(label: String, value: String) -> some View {
-        HStack {
+        HStack(spacing: RulyxSpacing.sm) {
             Text(label)
-                .font(.subheadline)
+                .font(.caption)
                 .foregroundStyle(.secondary)
-            Spacer()
+            Spacer(minLength: RulyxSpacing.xs)
             Text(value)
-                .appFont(.subheading)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
+                .multilineTextAlignment(.trailing)
         }
-    }
-
-    // MARK: - Background
-
-    /// Full-screen background gradient with decorative blurred circles.
-    /// Uses different colors for light and dark mode.
-    private var background: some View {
-        ZStack {
-            LinearGradient(
-                colors: backgroundGradientColors,
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            Circle()
-                .fill(Color.skyPrimary.opacity(0.22))
-                .frame(width: 280, height: 280)
-                .blur(radius: 44)
-                .offset(x: 140, y: -220)
-
-            Circle()
-                .fill(Color.skyAccent.opacity(0.16))
-                .frame(width: 260, height: 260)
-                .blur(radius: 54)
-                .offset(x: -150, y: 240)
-        }
-        .ignoresSafeArea()
-    }
-
-    /// Gradient colors for the hero card, adapted for light/dark mode.
-    private var heroGradientColors: [Color] {
-        if colorScheme == .dark {
-            return [
-                Color(red: 0.04, green: 0.20, blue: 0.50),
-                Color(red: 0.05, green: 0.30, blue: 0.55),
-                Color(red: 0.03, green: 0.45, blue: 0.42),
-            ]
-        }
-        return [
-            Color(red: 0.06, green: 0.36, blue: 0.80),
-            Color(red: 0.08, green: 0.55, blue: 0.98),
-            Color(red: 0.05, green: 0.77, blue: 0.73),
-        ]
-    }
-
-    /// Gradient colors for the full-screen background, adapted for light/dark mode.
-    private var backgroundGradientColors: [Color] {
-        if colorScheme == .dark {
-            return [
-                Color(red: 0.04, green: 0.06, blue: 0.11),
-                Color(red: 0.06, green: 0.09, blue: 0.16),
-                Color(red: 0.04, green: 0.11, blue: 0.19),
-            ]
-        }
-
-        return [
-            Color(red: 0.95, green: 0.97, blue: 0.99),
-            Color(red: 0.90, green: 0.95, blue: 0.99),
-            Color(red: 0.93, green: 0.97, blue: 0.96),
-        ]
+        .padding(.horizontal, RulyxSpacing.md)
+        .padding(.vertical, 10)
+        .frame(minHeight: 40)
     }
 }
 
@@ -580,12 +535,38 @@ private struct DebugInfoView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(diagnostics.indices, id: \.self) { i in
-                    let item = diagnostics[i]
-                    LabeledContent(item.0, value: item.1)
-                        .font(.caption.monospaced())
+                VStack(spacing: 0) {
+                    ForEach(diagnostics.indices, id: \.self) { i in
+                        let item = diagnostics[i]
+                        HStack(spacing: RulyxSpacing.sm) {
+                            Text(item.0)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer(minLength: RulyxSpacing.xs)
+                            Text(item.1)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        .padding(.horizontal, RulyxSpacing.md)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 40)
+                        if i != diagnostics.count - 1 {
+                            Rectangle()
+                                .fill(Color.rulyxSeparator)
+                                .frame(height: 1)
+                                .padding(.leading, RulyxSpacing.md)
+                        }
+                    }
                 }
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(localizationManager.localized("debug.diagnostics"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

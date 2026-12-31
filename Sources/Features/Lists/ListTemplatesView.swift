@@ -29,31 +29,70 @@ struct ListTemplatesView: View {
     @State private var isCreating = false
 
     var body: some View {
-        List(templates) { template in
-            Button {
-                create(template)
-            } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(template.name).font(.headline)
-                        Spacer()
-                        StatusChip(text: template.kind.title, style: template.kind == .moderation ? .warning : .info)
+        ZStack {
+            Color.rulyxCanvas
+                .ignoresSafeArea()
+
+            List(templates) { template in
+                Button {
+                    create(template)
+                } label: {
+                    HStack(spacing: RulyxSpacing.sm) {
+                        RulyxIconTile(
+                            systemImage: template.kind.symbolName,
+                            tint: template.kind == .moderation ? .warningOrange : .skyPrimary,
+                            size: 28
+                        )
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(template.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(template.presetDescription)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+
+                        Spacer(minLength: RulyxSpacing.xxs)
+
+                        RulyxPill(
+                            text: template.kind.title,
+                            tone: template.kind == .moderation ? .orange : .accent
+                        )
                     }
-                    Text(template.presetDescription).font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.horizontal, RulyxSpacing.md)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                    .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                 }
-                .padding(.vertical, 4)
+                .disabled(isCreating)
+                .buttonStyle(.plain)
+                .accessibilityHint(loc("list_templates.create.hint"))
+                .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
-            .disabled(isCreating)
-            .buttonStyle(.plain)
-            .accessibilityHint(loc("list_templates.create.hint"))
-        }
-        .listStyle(.insetGrouped)
-        .pageTitle(Text(loc: "list_templates.title"))
-        .overlay {
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
+
             if isCreating {
-                ProgressView(loc("list_templates.creating"))
+                HStack(spacing: RulyxSpacing.xs) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(loc("list_templates.creating"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, 10)
+                .rulyxCard(cornerRadius: RulyxRadius.button, hasShadow: false)
             }
         }
+        .pageTitle(Text(loc("list_templates.title")))
     }
 
     private func create(_ template: ListTemplate) {

@@ -26,68 +26,83 @@ struct AccountSwitcherSheet: View {
         NavigationStack {
             List {
                 if accountStore.accounts.isEmpty {
-                    ContentUnavailableView(
-                        loc("account.no_accounts.title"),
-                        systemImage: "person.crop.circle.badge.plus",
-                        description: Text(loc: "account.no_accounts.desc")
+                    EmptyStatePanel(
+                        title: loc("account.no_accounts.title"),
+                        message: loc("account.no_accounts.desc"),
+                        systemImage: "person.crop.circle.badge.plus"
                     )
+                    .listRowInsets(EdgeInsets(top: 24, leading: 16, bottom: 16, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 } else {
-                    Section {
-                        ForEach(accountStore.accounts) { account in
-                            Button {
-                                switchAccount(to: account)
-                            } label: {
-                                HStack {
-                                    AccountRowView(
-                                        account: account,
-                                        isActive: account.id == accountStore.activeAccountID,
-                                        isDeactivated: accountStore.isDeactivated(account)
-                                    )
-                                    if switchingAccountID == account.id {
-                                        Spacer()
-                                        ProgressView()
-                                            .scaleEffect(0.7)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(switchingAccountID != nil)
-                            .accessibilityHint("Switches the active account to \(account.label ?? account.handle)")
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    accountStore.removeAccount(account, client: container.authenticating)
-                                } label: {
-                                    Label(loc("account.remove"), systemImage: "trash")
-                                }
-                                .accessibilityHint("Permanently removes this saved account")
+                    HStack(spacing: RulyxSpacing.xxs) {
+                        Text(loc("account.manage.saved"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        HelpInfoButton(action: { showAccountHelp = true }, accessibilityLabel: loc("account.manage.saved"))
+                        Spacer(minLength: 0)
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 2, trailing: 20))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
 
-                                Button {
-                                    editLabelText = account.label ?? ""
-                                    editingLabelAccount = account
-                                } label: {
-                                    Label(loc("account.edit_label"), systemImage: "tag")
+                    ForEach(accountStore.accounts) { account in
+                        Button {
+                            switchAccount(to: account)
+                        } label: {
+                            HStack(spacing: RulyxSpacing.sm) {
+                                AccountRowView(
+                                    account: account,
+                                    isActive: account.id == accountStore.activeAccountID,
+                                    isDeactivated: accountStore.isDeactivated(account)
+                                )
+                                if switchingAccountID == account.id {
+                                    Spacer(minLength: 0)
+                                    ProgressView()
+                                        .controlSize(.small)
                                 }
-                                .accessibilityHint("Sets a custom label to help identify this account")
                             }
+                            .padding(.horizontal, RulyxSpacing.md)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                         }
-                        .onMove(perform: accountStore.moveAccount)
-                        .onDelete { indexSet in
-                            for index in indexSet {
-                                let account = accountStore.accounts[index]
+                        .buttonStyle(.plain)
+                        .disabled(switchingAccountID != nil)
+                        .accessibilityHint("Switches the active account to \(account.label ?? account.handle)")
+                        .contextMenu {
+                            Button(role: .destructive) {
                                 accountStore.removeAccount(account, client: container.authenticating)
+                            } label: {
+                                Label(loc("account.remove"), systemImage: "trash")
                             }
+                            .accessibilityHint("Permanently removes this saved account")
+
+                            Button {
+                                editLabelText = account.label ?? ""
+                                editingLabelAccount = account
+                            } label: {
+                                Label(loc("account.edit_label"), systemImage: "tag")
+                            }
+                            .accessibilityHint("Sets a custom label to help identify this account")
                         }
-                    } header: {
-                        HStack {
-                            Text(loc("account.manage.saved"))
-                            HelpInfoButton(action: { showAccountHelp = true }, accessibilityLabel: loc("account.manage.saved"))
+                        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                    }
+                    .onMove(perform: accountStore.moveAccount)
+                    .onDelete { indexSet in
+                        for index in indexSet {
+                            let account = accountStore.accounts[index]
+                            accountStore.removeAccount(account, client: container.authenticating)
                         }
                     }
                 }
             }
             .listStyle(.plain)
-            .listSectionSpacing(.compact)
-            .environment(\.defaultMinListHeaderHeight, 0)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("account.manage.title"))
             .task {
                 await accountStore.refreshAccountProfiles(using: container.profile)
@@ -108,7 +123,7 @@ struct AccountSwitcherSheet: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel(loc: "account.manage.add")
+                    .accessibilityLabel(loc("account.manage.add"))
                     .accessibilityHint("Opens the form to add a new Bluesky account")
                 }
             }
@@ -118,13 +133,20 @@ struct AccountSwitcherSheet: View {
             }
             .sheet(isPresented: $showAccountHelp) {
                 NavigationStack {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(loc("account.manage.saved.info"))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    ZStack {
+                        Color.rulyxCanvas.ignoresSafeArea()
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(loc("account.manage.saved.info"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(RulyxSpacing.md)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+                        .padding(16)
+                        .frame(maxHeight: .infinity, alignment: .top)
                     }
-                    .padding()
                     .pageTitle(loc("account.manage.saved"))
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -144,32 +166,89 @@ struct AccountSwitcherSheet: View {
             .sheet(item: $editingLabelAccount) { account in
                 NavigationStack {
                     List {
-                        Section(loc("account.edit_label.section")) {
-                            TextField(loc("account.edit_label.placeholder"), text: $editLabelText)
-                                .textInputAutocapitalization(.never)
-                            Button(loc("account.edit_label.clear"), role: .destructive) {
-                                accountStore.setLabel(for: account, label: nil)
-                                editingLabelAccount = nil
+                        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                            Text(loc("account.edit_label.section"))
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 4)
+
+                            VStack(spacing: 0) {
+                                TextField(loc("account.edit_label.placeholder"), text: $editLabelText)
+                                    .textInputAutocapitalization(.never)
+                                    .font(.subheadline)
+                                    .padding(.horizontal, RulyxSpacing.md)
+                                    .padding(.vertical, 10)
+                                    .frame(minHeight: 44)
+
+                                Rectangle()
+                                    .fill(Color.rulyxSeparator)
+                                    .frame(height: 1)
+                                    .padding(.leading, RulyxSpacing.md)
+
+                                Button(loc("account.edit_label.clear"), role: .destructive) {
+                                    accountStore.setLabel(for: account, label: nil)
+                                    editingLabelAccount = nil
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.errorRed)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.horizontal, RulyxSpacing.md)
+                                .contentShape(Rectangle())
+                                .accessibilityHint("Removes the current label from this account")
                             }
-                            .accessibilityHint("Removes the current label from this account")
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                         }
-                        Section(loc("account.edit_label.suggestions")) {
-                            ForEach(["Work", "Personal", "Community", "Testing"], id: \.self) { option in
-                                Button {
-                                    editLabelText = option
-                                } label: {
-                                    HStack {
-                                        Text(loc: "account.edit_label.\(option.lowercased())").foregroundStyle(.primary)
-                                        if editLabelText == option {
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+
+                        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+                            Text(loc("account.edit_label.suggestions"))
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 4)
+
+                            VStack(spacing: 0) {
+                                ForEach(["Work", "Personal", "Community", "Testing"], id: \.self) { option in
+                                    Button {
+                                        editLabelText = option
+                                    } label: {
+                                        HStack {
+                                            Text(loc: "account.edit_label.\(option.lowercased())")
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(.primary)
                                             Spacer()
-                                            Image(systemName: "checkmark")
+                                            if editLabelText == option {
+                                                Image(systemName: "checkmark")
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(Color.skyPrimary)
+                                            }
                                         }
+                                        .padding(.horizontal, RulyxSpacing.md)
+                                        .padding(.vertical, 10)
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityHint("Sets the label to \(option)")
+
+                                    if option != "Testing" {
+                                        Rectangle()
+                                            .fill(Color.rulyxSeparator)
+                                            .frame(height: 1)
+                                            .padding(.leading, RulyxSpacing.md)
                                     }
                                 }
-                                .accessibilityHint("Sets the label to \(option)")
                             }
+                            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                         }
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.rulyxCanvas)
                     .pageTitle(loc("account.edit_label.title"))
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {

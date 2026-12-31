@@ -1,6 +1,10 @@
 import Foundation
 
 /// The available tabs in the main workspace. Persisted across app launches.
+///
+/// The unified shell shows five tabs (`.moderation`, `.timeline`, `.chat`, `.notifications`,
+/// `.more`). The legacy cases `.info`, `.settings` and `.account` stay in the enum so saved
+/// selections and deep links keep resolving; the shell renders them as More-hub destinations.
 enum WorkspaceTab: String, Hashable {
     case moderation
     case account
@@ -9,6 +13,7 @@ enum WorkspaceTab: String, Hashable {
     case timeline
     case notifications
     case chat
+    case more
 }
 
 /// A saved profile search query with metadata for sorting by recency.

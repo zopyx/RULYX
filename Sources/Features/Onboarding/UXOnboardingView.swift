@@ -13,6 +13,7 @@ struct UXOnboardingView: View {
 
     /// Currently visible page index.
     @State private var page = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Step: Identifiable {
         let id: Int
@@ -48,7 +49,7 @@ struct UXOnboardingView: View {
 
     var body: some View {
         ZStack {
-            background
+            Color.rulyxCanvas
                 .ignoresSafeArea()
 
             VStack(spacing: 8) {
@@ -59,8 +60,9 @@ struct UXOnboardingView: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
                     .accessibilityLabel(loc("ux_onboarding.skip"))
                     .accessibilityIdentifier("ux-onboarding-skip")
                 }
@@ -80,11 +82,9 @@ struct UXOnboardingView: View {
                     advance()
                 } label: {
                     Text(isLastPage ? loc("ux_onboarding.get_started") : loc("ux_onboarding.continue"))
-                        .font(.headline)
                         .frame(maxWidth: .infinity)
-                        .padding()
                 }
-                .glassProminentButton()
+                .buttonStyle(.rulyxPrimary)
                 .padding(.horizontal)
                 .padding(.bottom, 12)
                 .accessibilityIdentifier("ux-onboarding-continue")
@@ -96,14 +96,10 @@ struct UXOnboardingView: View {
 
     /// A single step card.
     private func stepCard(_ step: Step) -> some View {
-        VStack(spacing: 20) {
+        VStack(spacing: RulyxSpacing.md) {
             Spacer(minLength: 0)
 
-            Image(systemName: step.icon)
-                .font(.system(size: 56, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(step.tint)
-                .accessibilityHidden(true)
+            RulyxIconTile(systemImage: step.icon, tint: step.tint, size: 56)
 
             Text(loc(step.titleKey))
                 .font(.title2.weight(.bold))
@@ -111,19 +107,16 @@ struct UXOnboardingView: View {
                 .foregroundStyle(.primary)
 
             Text(loc(step.bodyKey))
-                .font(.body)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 0)
         }
-        .padding(28)
+        .padding(24)
         .frame(maxWidth: .infinity)
-        .glassBackground(
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous),
-            opaqueFallback: Color(uiColor: .secondarySystemBackground)
-        )
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
         .padding(.horizontal, 20)
         .padding(.bottom, 32)
     }
@@ -134,8 +127,12 @@ struct UXOnboardingView: View {
             finish()
         } else {
             AppHaptics.selection()
-            withAnimation(.snappy(duration: 0.28)) {
+            if reduceMotion {
                 page += 1
+            } else {
+                withAnimation(.snappy(duration: 0.28)) {
+                    page += 1
+                }
             }
         }
     }
@@ -144,18 +141,6 @@ struct UXOnboardingView: View {
     private func finish() {
         AppHaptics.selection()
         onFinish()
-    }
-
-    /// Soft gradient backdrop behind the cards.
-    private var background: some View {
-        LinearGradient(
-            colors: [
-                Color.skyPrimary.opacity(0.18),
-                Color(uiColor: .systemBackground),
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
     }
 }
 

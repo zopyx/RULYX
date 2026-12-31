@@ -24,21 +24,23 @@ struct ManagePostsView: View {
                 if viewModel.isLoading, viewModel.posts.isEmpty {
                     LoadingPanel(message: loc("profile.posts.loading"))
                 } else if let error = viewModel.errorMessage, viewModel.posts.isEmpty {
-                    ContentUnavailableView(
-                        loc("profile.manage_posts.error_title"),
+                    EmptyStatePanel(
+                        title: loc("profile.manage_posts.error_title"),
+                        message: error,
                         systemImage: "exclamationmark.bubble",
-                        description: Text(error)
+                        tint: .errorRed
                     )
                 } else if viewModel.posts.isEmpty {
-                    ContentUnavailableView(
-                        loc("profile.posts.empty"),
-                        systemImage: "bubble.left",
-                        description: Text(loc: "profile.manage_posts.empty_hint")
+                    EmptyStatePanel(
+                        title: loc("profile.posts.empty"),
+                        message: loc("profile.manage_posts.empty_hint"),
+                        systemImage: "bubble.left"
                     )
                 } else {
                     listContent
                 }
             }
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("profile.manage_posts.title"))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -276,6 +278,8 @@ struct ManagePostsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.rulyxCanvas)
         .searchable(text: $viewModel.searchText, prompt: Text(loc("profile.manage_posts.search")))
         .safeAreaInset(edge: .bottom) {
             if viewModel.isSelecting {
@@ -348,49 +352,16 @@ struct ManagePostsView: View {
         }
     }
 
-    /// Capsule chip: brand-blue gradient wash + rim when active, quiet fill otherwise.
+    /// Shared capsule filter chip (brand gradient wash + rim when active, quiet inset otherwise).
     private func filterChip(title: String, isActive: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.weight(isActive ? .semibold : .medium))
-                .foregroundStyle(isActive ? Color.white : Color.primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background {
-                    if isActive {
-                        Capsule(style: .continuous).fill(
-                            LinearGradient(
-                                colors: [Color.skyPrimary, Color.skyAccent],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    } else {
-                        Capsule(style: .continuous).fill(Color(.tertiarySystemFill))
-                    }
-                }
-                .overlay {
-                    Capsule(style: .continuous)
-                        .strokeBorder(isActive ? Color.white.opacity(0.25) : Color.primary.opacity(0.08), lineWidth: 0.5)
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isActive ? .isSelected : [])
+        RulyxFilterChip(title: title, isActive: isActive, action: action)
     }
 
     /// Bottom action bar shown while selecting: selection count plus the destructive bulk-delete
     /// action. The "delete all" option lives in the top-right menu.
     private var selectionBar: some View {
-        HStack(spacing: 12) {
-            Text("\(viewModel.selectedURIs.count)")
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Color.skyPrimary.opacity(0.16)))
-                .foregroundStyle(Color.skyPrimary)
-                .accessibilityHidden(true)
+        HStack(spacing: RulyxSpacing.md) {
+            RulyxCountPill(count: viewModel.selectedURIs.count)
 
             Button(role: .destructive) {
                 viewModel.showBulkConfirm = true
@@ -405,12 +376,11 @@ struct ManagePostsView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.errorRed)
+            .buttonStyle(.rulyxDanger)
             .disabled(viewModel.selectedURIs.isEmpty)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, RulyxSpacing.lg)
+        .padding(.vertical, RulyxSpacing.sm)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
@@ -459,7 +429,7 @@ struct ManagePostsView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
         .padding(.bottom, 2)
     }
 
@@ -527,9 +497,9 @@ struct ManagePostsView: View {
                 }
             }
             .padding(22)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: RulyxRadius.hero, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: RulyxRadius.hero, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
             }
             .shadow(color: .black.opacity(0.25), radius: 18, y: 8)

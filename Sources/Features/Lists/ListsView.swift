@@ -27,6 +27,15 @@ struct ListsView: View {
     @State private var showModerationListsHelp = false
     @State private var showListsHelp = false
     @State private var showAdvancedHelp = false
+    @State private var kindFilter: ListKindFilter = .all
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Segmented filter applied to the dashboard's list sections.
+    enum ListKindFilter: String, CaseIterable, Hashable {
+        case all
+        case moderation
+        case regular
+    }
 
     // MARK: - Body
 
@@ -41,199 +50,7 @@ struct ListsView: View {
                 } else if viewModel.isLoading, !viewModel.isRefreshing, viewModel.listsByKind.isEmpty {
                     LoadingPanel(message: localizationManager.localized("lists.loading"))
                 } else {
-                    List {
-                        if let activeAccount = accountStore.activeAccount {
-                            Section {
-                                Button {
-                                    presentationState.showProfile = true
-                                } label: {
-                                    AccountSummaryCard(
-                                        account: activeAccount,
-                                        avatarURL: viewModel.activeProfile?.avatarURL
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                                .listRowBackground(Color.clear)
-                            }
-                        }
-
-                        Section {
-                            metricCard
-                        }
-                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .listSectionSeparator(.hidden)
-
-                        Section {
-                            if let lists = viewModel.listsByKind[.moderation], !lists.isEmpty {
-                                ForEach(lists) { list in
-                                    NavigationLink {
-                                        ListDetailView(list: list, onListUpdated: { updatedList in
-                                            viewModel.updateList(updatedList)
-                                        }, onListDeleted: { deletedList in
-                                            viewModel.removeList(deletedList)
-                                        })
-                                    } label: {
-                                        ListRowView(list: list)
-                                            .accessibilityLabel(String.localized("list.row.label", replacements: ["name": list.name, "count": "\(list.memberCount ?? 0)"]))
-                                    }
-                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                                    .buttonStyle(.plain)
-                                }
-                            } else {
-                                Button {
-                                    presentationState.createListKind = .moderation
-                                    presentationState.isShowingCreateList = true
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "plus.circle")
-                                            .font(.body)
-                                            .foregroundStyle(.secondary)
-                                        Text(loc: "lists.create_first_mod")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                            }
-                        } header: {
-                            HStack(spacing: 8) {
-                                Text(loc: "lists.moderation_lists")
-                                HelpInfoButton(
-                                    action: { showModerationListsHelp = true },
-                                    accessibilityLabel: loc("lists.moderation_lists")
-                                )
-                                Spacer()
-                                Button {
-                                    presentationState.createListKind = .moderation
-                                    presentationState.isShowingCreateList = true
-                                } label: {
-                                    Image(systemName: "plus")
-                                }
-                                .accessibilityLabel(loc("lists.create_moderation"))
-                            }
-                        }
-
-                        Section {
-                            if let lists = viewModel.listsByKind[.regular], !lists.isEmpty {
-                                ForEach(lists) { list in
-                                    NavigationLink {
-                                        ListDetailView(list: list, onListUpdated: { updatedList in
-                                            viewModel.updateList(updatedList)
-                                        }, onListDeleted: { deletedList in
-                                            viewModel.removeList(deletedList)
-                                        })
-                                    } label: {
-                                        ListRowView(list: list)
-                                            .accessibilityLabel(String.localized("list.row.label", replacements: ["name": list.name, "count": "\(list.memberCount ?? 0)"]))
-                                    }
-                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                                    .buttonStyle(.plain)
-                                }
-                            } else {
-                                Button {
-                                    presentationState.createListKind = .regular
-                                    presentationState.isShowingCreateList = true
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "plus.circle")
-                                            .font(.body)
-                                            .foregroundStyle(.secondary)
-                                        Text(loc: "lists.create_first")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                            }
-                        } header: {
-                            HStack(spacing: 8) {
-                                Text(loc: "lists.lists")
-                                HelpInfoButton(
-                                    action: { showListsHelp = true },
-                                    accessibilityLabel: loc("lists.lists")
-                                )
-                                Spacer()
-                                Button {
-                                    presentationState.createListKind = .regular
-                                    presentationState.isShowingCreateList = true
-                                } label: {
-                                    Image(systemName: "plus")
-                                }
-                                .accessibilityLabel(loc("lists.create_regular"))
-                            }
-                        }
-
-                        Section {
-                            Button {
-                                presentationState.showMentionsSearch = true
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(loc: "lists.advanced.mentions_button")
-                                        .font(.subheadline)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .flipsForRightToLeftLayoutDirection(true)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.vertical, 3)
-                            }
-                            Button {
-                                presentationState.showCustomSearch = true
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(loc: "lists.advanced.customsearch_button")
-                                        .font(.subheadline)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .flipsForRightToLeftLayoutDirection(true)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.vertical, 3)
-                            }
-                            Button {
-                                presentationState.showDirectReplies = true
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(loc: "lists.advanced.directreplies_button")
-                                        .font(.subheadline)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .flipsForRightToLeftLayoutDirection(true)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.vertical, 3)
-                            }
-                        } header: {
-                            HStack(spacing: 8) {
-                                Text(loc: "lists.advanced")
-                                HelpInfoButton(
-                                    action: { showAdvancedHelp = true },
-                                    accessibilityLabel: loc("lists.advanced")
-                                )
-                            }
-                        }
-
-                        if let errorMessage = viewModel.errorMessage {
-                            ErrorRetryBanner(message: errorMessage) {
-                                viewModel.errorMessage = nil
-                                Task {
-                                    await reload()
-                                }
-                            }
-                        }
-                    }
-                    .listStyle(.insetGrouped)
-                    .listSectionSpacing(.compact)
-                    .refreshable {
-                        await reload()
-                    }
+                    dashboardContent
                 }
             }
             .navigationTitle("")
@@ -383,6 +200,323 @@ struct ListsView: View {
         }
     }
 
+    // MARK: - Dashboard content
+
+    private var dashboardContent: some View {
+        ScrollView {
+            LazyVStack(spacing: RulyxSpacing.sm) {
+                heroStrip
+
+                if let activeAccount = accountStore.activeAccount {
+                    accountCard(activeAccount)
+                }
+
+                metricCard
+
+                kindSegmentedRow
+
+                if let errorMessage = viewModel.errorMessage {
+                    RulyxBanner(message: errorMessage, style: .error, actionTitle: loc("actions.retry")) {
+                        viewModel.errorMessage = nil
+                        Task {
+                            await reload()
+                        }
+                    }
+                }
+
+                if kindFilter != .regular {
+                    moderationListsSection
+                }
+
+                if kindFilter != .moderation {
+                    regularListsSection
+                }
+
+                advancedToolsSection
+            }
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.top, RulyxSpacing.xs)
+            .padding(.bottom, RulyxSpacing.xl)
+        }
+        .scrollIndicators(.hidden)
+        .background(Color.rulyxCanvas.ignoresSafeArea())
+        .refreshable {
+            await reload()
+        }
+    }
+
+    private var moderationLists: [BlueskyList] {
+        viewModel.listsByKind[.moderation] ?? []
+    }
+
+    private var regularLists: [BlueskyList] {
+        viewModel.listsByKind[.regular] ?? []
+    }
+
+    private var visibleListsCount: Int {
+        switch kindFilter {
+        case .all: moderationLists.count + regularLists.count
+        case .moderation: moderationLists.count
+        case .regular: regularLists.count
+        }
+    }
+
+    private func filterTitle(_ filter: ListKindFilter) -> String {
+        switch filter {
+        case .all: loc("rel.filter.all")
+        case .moderation: loc("lists.moderation")
+        case .regular: loc("lists.regular")
+        }
+    }
+
+    private var heroLabel: String {
+        switch kindFilter {
+        case .all: loc("sidebar.all_lists")
+        case .moderation: loc("lists.moderation_lists")
+        case .regular: loc("lists.lists")
+        }
+    }
+
+    /// Compact hero strip: count of the lists shown for the active filter, plus progress while
+    /// the dashboard is refreshing.
+    private var heroStrip: some View {
+        RulyxHeroStrip(
+            value: "\(visibleListsCount)",
+            label: heroLabel,
+            systemImage: "list.bullet.rectangle.portrait.fill",
+            progressText: viewModel.isRefreshing ? loc("lists.loading") : nil,
+            isLoading: viewModel.isRefreshing
+        )
+    }
+
+    /// Dense segmented filter: All · Moderation · Regular.
+    private var kindSegmentedRow: some View {
+        HStack(spacing: 2) {
+            ForEach(ListKindFilter.allCases, id: \.self) { filter in
+                let isActive = kindFilter == filter
+                Button {
+                    withAnimation(reduceMotion ? nil : RulyxMotion.standard) {
+                        kindFilter = filter
+                    }
+                } label: {
+                    Text(filterTitle(filter))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isActive ? Color(red: 0.02, green: 0.067, blue: 0.11) : Color.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background {
+                            if isActive {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(LinearGradient.skyPrimaryGradient)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isActive ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RulyxRadius.button, style: .continuous)
+                .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+        )
+    }
+
+    /// Compact account card: avatar, display name and handle; taps through to the own profile.
+    private func accountCard(_ account: AppAccount) -> some View {
+        Button {
+            presentationState.showProfile = true
+        } label: {
+            HStack(spacing: RulyxSpacing.sm + 2) {
+                accountAvatar(url: viewModel.activeProfile?.avatarURL, name: account.displayName)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(account.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(account.handle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: RulyxSpacing.xxs)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, RulyxSpacing.md)
+            .padding(.vertical, RulyxSpacing.sm)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        .accessibilityLabel("\(account.displayName), \(account.handle)")
+        .accessibilityHint(loc("lists.account_summary.hint"))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    @ViewBuilder
+    private func accountAvatar(url: URL?, name: String) -> some View {
+        if url != nil {
+            FreshAvatarImage(url: url) {
+                accountAvatarPlaceholder(name: name)
+            }
+            .frame(width: 30, height: 30)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
+            .accessibilityHidden(true)
+        } else {
+            accountAvatarPlaceholder(name: name)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func accountAvatarPlaceholder(name: String) -> some View {
+        Circle()
+            .fill(Color.skyPrimary.opacity(0.16))
+            .frame(width: 30, height: 30)
+            .overlay {
+                Text(name.prefix(1).uppercased())
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.skyPrimary)
+            }
+    }
+
+    private var moderationListsSection: some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            RulyxSectionHeader(
+                loc("lists.moderation_lists"),
+                count: moderationLists.count,
+                helpAction: { showModerationListsHelp = true }
+            ) {
+                createListButton(kind: .moderation, label: loc("lists.create_moderation"))
+            }
+            listCard(moderationLists, emptyKey: "lists.create_first_mod", kind: .moderation)
+        }
+    }
+
+    private var regularListsSection: some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            RulyxSectionHeader(
+                loc("lists.lists"),
+                count: regularLists.count,
+                helpAction: { showListsHelp = true }
+            ) {
+                createListButton(kind: .regular, label: loc("lists.create_regular"))
+            }
+            listCard(regularLists, emptyKey: "lists.create_first", kind: .regular)
+        }
+    }
+
+    private func createListButton(kind: BlueskyList.Kind, label: String) -> some View {
+        Button {
+            presentationState.createListKind = kind
+            presentationState.isShowingCreateList = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.skyPrimary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    @ViewBuilder
+    private func listCard(_ lists: [BlueskyList], emptyKey: String, kind: BlueskyList.Kind) -> some View {
+        if lists.isEmpty {
+            Button {
+                presentationState.createListKind = kind
+                presentationState.isShowingCreateList = true
+            } label: {
+                HStack(spacing: RulyxSpacing.sm + 2) {
+                    RulyxIconTile(systemImage: "plus", tint: .skyPrimary, size: 30)
+                    Text(loc(emptyKey))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: RulyxSpacing.xxs)
+                }
+                .padding(.horizontal, RulyxSpacing.md)
+                .padding(.vertical, RulyxSpacing.xs + 1)
+                .frame(minHeight: 44)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
+        } else {
+            cardContainer {
+                ForEach(Array(lists.enumerated()), id: \.element.id) { index, list in
+                    if index > 0 {
+                        rowSeparator
+                    }
+                    NavigationLink {
+                        ListDetailView(list: list, onListUpdated: { updatedList in
+                            viewModel.updateList(updatedList)
+                        }, onListDeleted: { deletedList in
+                            viewModel.removeList(deletedList)
+                        })
+                    } label: {
+                        ListRowView(list: list)
+                            .accessibilityLabel(String.localized("list.row.label", replacements: ["name": list.name, "count": "\(list.memberCount ?? 0)"]))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var advancedToolsSection: some View {
+        VStack(alignment: .leading, spacing: RulyxSpacing.xs) {
+            RulyxSectionHeader(loc("lists.advanced"), helpAction: { showAdvancedHelp = true })
+            cardContainer {
+                advancedRow(icon: "at", title: loc("lists.advanced.mentions_button")) {
+                    presentationState.showMentionsSearch = true
+                }
+                rowSeparator
+                advancedRow(icon: "magnifyingglass", title: loc("lists.advanced.customsearch_button")) {
+                    presentationState.showCustomSearch = true
+                }
+                rowSeparator
+                advancedRow(icon: "arrowshape.turn.up.left", title: loc("lists.advanced.directreplies_button")) {
+                    presentationState.showDirectReplies = true
+                }
+            }
+        }
+    }
+
+    private func advancedRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            RulyxListRow(title: title, systemImage: icon, tint: .skyPrimary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Card container for a group of dense rows: card fill, hairline border, 12 pt radius.
+    private func cardContainer(@ViewBuilder content: () -> some View) -> some View {
+        VStack(spacing: 0, content: content)
+            .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous)
+                    .strokeBorder(Color.rulyxCardBorder, lineWidth: 1)
+            )
+    }
+
+    private var rowSeparator: some View {
+        Rectangle()
+            .fill(Color.rulyxSeparator)
+            .frame(height: 1)
+            .padding(.leading, 54)
+    }
+
     // MARK: - Helpers
 
     private func helpSheet(title: String, text: String) -> some View {
@@ -459,13 +593,8 @@ struct ListsView: View {
                 isLoading: blockedByLoading
             ) { presentationState.showBlockedBy = true }
         }
-        .background(Color.rulyxCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.rulyxCardBorder, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 10, y: 6)
+        .clipShape(RoundedRectangle(cornerRadius: RulyxRadius.card, style: .continuous))
+        .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
     }
 
     private func metricButton(

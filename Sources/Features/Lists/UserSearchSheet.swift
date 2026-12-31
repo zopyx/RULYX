@@ -27,26 +27,35 @@ struct UserSearchSheet: View {
         NavigationStack {
             List {
                 Section {
-                    TextField(loc("usersearch.placeholder"), text: $searchQuery)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($searchFocused)
+                    HStack(spacing: RulyxSpacing.xs) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        TextField(loc("usersearch.placeholder"), text: $searchQuery)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($searchFocused)
+                    }
                 }
 
                 if results.isEmpty, !searchQuery.isEmpty, !isSearching {
-                    ContentUnavailableView(
-                        loc("usersearch.no_results"),
-                        systemImage: "magnifyingglass",
-                        description: Text(loc: "usersearch.no_results_desc")
+                    EmptyStatePanel(
+                        title: loc("usersearch.no_results"),
+                        message: loc("usersearch.no_results_desc"),
+                        systemImage: "magnifyingglass"
                     )
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
 
                 ForEach(results) { actor in
-                    VStack(alignment: .leading, spacing: 2) {
-                        BlueskyActorRow(actor: actor)
+                    VStack(alignment: .leading, spacing: RulyxSpacing.xxs) {
+                        CompactActorRow(actor: actor, avatarSize: 30)
                         MemberFollowBadgesView(viewerState: effectiveViewerState(for: actor))
-                            .padding(.leading, 46)
+                            .padding(.leading, 40)
                     }
+                    .padding(.vertical, 2)
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) {
                         Task { await toggleFollow(actor: actor) }
@@ -65,6 +74,8 @@ struct UserSearchSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.rulyxCanvas)
             .pageTitle(loc("usersearch.title"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

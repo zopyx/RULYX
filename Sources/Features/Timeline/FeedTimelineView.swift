@@ -19,6 +19,7 @@ struct FeedTimelineView: View {
     @State private var initialLoadTask: Task<Void, Never>?
     @State private var loadMoreTask: Task<Void, Never>?
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var composeContext: ComposeContext?
     @State private var showFeedPicker = false
     @State private var showNewPostComposer = false
@@ -314,7 +315,7 @@ struct FeedTimelineView: View {
                 }
                 ForEach(displayedEntries, id: \.post.uri) { entry in
                     timelineRow(for: entry)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                        .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                         .id(entry.post.uri)
@@ -438,12 +439,12 @@ struct FeedTimelineView: View {
                 mutedChip(word: word, uri: entry.post.uri, isRevealed: isRevealed)
             }
             postRowView(for: entry)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 10)
-                .rulyxCard()
+                .padding(.vertical, RulyxSpacing.xs + 1)
+                .padding(.horizontal, RulyxSpacing.sm + 2)
+                .rulyxCard(cornerRadius: RulyxRadius.card, hasShadow: false)
                 .opacity(isDimmed ? 0.4 : 1)
                 .saturation(isDimmed ? 0.45 : 1)
-                .animation(.easeInOut(duration: 0.2), value: isDimmed)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isDimmed)
         }
     }
 
@@ -654,7 +655,7 @@ struct FeedTimelineView: View {
                     }
                     .frame(minWidth: 190)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.rulyxPrimary)
 
                 Button {
                     showFeedPicker = true
@@ -666,7 +667,7 @@ struct FeedTimelineView: View {
                     }
                     .frame(minWidth: 190)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.rulyxSecondary)
             }
             .padding(.top, 4)
             Spacer()
@@ -797,7 +798,6 @@ struct FeedTimelineView: View {
             .padding(.vertical, 8)
             .glassBackground(in: Capsule(), opaqueFallback: Color(.secondarySystemBackground))
             .overlay(Capsule().strokeBorder(Color.skyPrimary.opacity(0.25), lineWidth: 0.5))
-            .shadow(color: Color.skyPrimary.opacity(0.18), radius: 10, y: 4)
         }
         .buttonStyle(.plain)
         .padding(.top, 8)

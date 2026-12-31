@@ -36,22 +36,12 @@ struct ModerationReportDetailView: View {
 
             if let errorMessage {
                 Section {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.warningOrange)
-                            .accessibilityHidden(true)
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(loc("actions.retry")) {
-                            Task { await load(force: true) }
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Color.skyPrimary)
+                    RulyxBanner(message: errorMessage, style: .error, actionTitle: loc("actions.retry")) {
+                        Task { await load(force: true) }
                     }
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             subjectSection
@@ -130,7 +120,7 @@ struct ModerationReportDetailView: View {
                 detailRow(loc("profile.moderation.detail.action"), value: action)
             }
         } header: {
-            Text(loc("profile.moderation.detail.details"))
+            RulyxSectionHeader(loc("profile.moderation.detail.details"))
         }
     }
 
@@ -153,7 +143,7 @@ struct ModerationReportDetailView: View {
                 detailRow(loc("profile.moderation.detail.message_id"), value: messageId, monospaced: true)
             }
         } header: {
-            Text(loc("profile.moderation.detail.subject"))
+            RulyxSectionHeader(loc("profile.moderation.detail.subject"))
         }
     }
 
@@ -164,7 +154,7 @@ struct ModerationReportDetailView: View {
                 detailRow(loc("profile.moderation.detail.hosting"), value: hostingTitle(hosting))
             }
         } header: {
-            Text(loc("profile.moderation.detail.account_status"))
+            RulyxSectionHeader(loc("profile.moderation.detail.account_status"))
         }
     }
 
@@ -175,7 +165,7 @@ struct ModerationReportDetailView: View {
                 detailRow(loc("profile.moderation.detail.deleted"), value: yesNo(deleted))
             }
         } header: {
-            Text(loc("profile.moderation.detail.record_status"))
+            RulyxSectionHeader(loc("profile.moderation.detail.record_status"))
         }
     }
 
@@ -189,7 +179,7 @@ struct ModerationReportDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.rulyxInset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         } header: {
-            Text(loc("profile.moderation.detail.record"))
+            RulyxSectionHeader(loc("profile.moderation.detail.record"))
         }
     }
 
@@ -204,9 +194,7 @@ struct ModerationReportDetailView: View {
             }
             detailRow(loc("profile.moderation.detail.resolved_at"), value: formattedDate(resolution.resolvedAt))
         } header: {
-            HStack(spacing: 8) {
-                Text(loc("profile.moderation.detail.resolution"))
-                Spacer()
+            RulyxSectionHeader(loc("profile.moderation.detail.resolution")) {
                 RulyxPill(text: outcomeTitle(resolution.outcome), tone: outcomeTone(resolution.outcome))
             }
         }
