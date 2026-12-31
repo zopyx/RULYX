@@ -116,38 +116,13 @@ struct ListedOnListsView: View {
     // MARK: - Hero
 
     private var heroCard: some View {
-        let gradient = LinearGradient(
-            colors: [Color.skyPrimary, Color.skyAccent],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
+        RulyxHeroStrip(
+            value: "\(sortedEntries.count)",
+            label: loc("lists.lists_on_profile"),
+            systemImage: "list.bullet.rectangle.portrait.fill",
+            progressText: isLoading ? progressCaption : nil,
+            isLoading: isLoading
         )
-        return HStack(spacing: 12) {
-            Image(systemName: "list.bullet.rectangle.portrait.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text("\(sortedEntries.count)")
-                    .font(.system(size: 26, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                Text(loc("lists.lists_on_profile"))
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            if isLoading {
-                ProgressView()
-                    .tint(.white)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
     /// Sits above the entries while the walk is still running, so a partial screen still

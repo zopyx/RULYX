@@ -179,6 +179,7 @@
 		6BB42169303728BA73067AAE /* AccountSummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19F8289064A8E2ED734F301 /* AccountSummaryCard.swift */; };
 		6BC845D443638044F0B78600 /* Text+Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E72FCCBFC99F97EE9776A02 /* Text+Localization.swift */; };
 		6C052B32660F20E8E8F04A54 /* BulkProfileLookupViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ACC01757A043BDAEEE26F55 /* BulkProfileLookupViewModel.swift */; };
+		6C6C37FDFB6B5E99C99691D7 /* UnifiedDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 679F3DBE5ACFDE3B9FD3AE7A /* UnifiedDesignSystem.swift */; };
 		6CE509BD1D1CB94B5F20C43E /* BlueskyProfileActionsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3A1037F26DBBCB58FD4674 /* BlueskyProfileActionsViewModelTests.swift */; };
 		6D6A697D4BDA1A7B6CAF985E /* ListDetailSearchSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F5400EB8D8AD12B3EF3DFD /* ListDetailSearchSection.swift */; };
 		6DF57E39A4ECB784C69894E8 /* ConstellationDTOs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C3A05621E887223E6D31ADD /* ConstellationDTOs.swift */; };
@@ -513,6 +514,7 @@
 		64F6BF1B58BC5CD685E5EAD9 /* HTTPRequestDebugStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPRequestDebugStoreTests.swift; sourceTree = "<group>"; };
 		6578B3A3E0D7B991826A37B9 /* ProfileInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileInspectorView.swift; sourceTree = "<group>"; };
 		678D0031FC923D1451B284B2 /* GIFServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GIFServiceTests.swift; sourceTree = "<group>"; };
+		679F3DBE5ACFDE3B9FD3AE7A /* UnifiedDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedDesignSystem.swift; sourceTree = "<group>"; };
 		67BAF95DBA686753FF29171E /* RULYXUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RULYXUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		68C97F905D78C83E4BE674AB /* FeedPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedPickerView.swift; sourceTree = "<group>"; };
 		6985787B48F34828FA3F53BD /* ModerationAuditStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModerationAuditStore.swift; sourceTree = "<group>"; };
@@ -775,6 +777,7 @@
 				4CCB252A8C35FED1D6EA1C08 /* Color+RULYX.swift */,
 				39F61BCB9190AF1129AAC662 /* GlassSupport.swift */,
 				E705D6B2A15551BF21DF22CB /* RulyxDesign.swift */,
+				679F3DBE5ACFDE3B9FD3AE7A /* UnifiedDesignSystem.swift */,
 			);
 			path = Theme;
 			sourceTree = "<group>";
@@ -1865,6 +1868,7 @@
 				83DB81FCAD1811D068953F6D /* URL+Bluesky.swift in Sources */,
 				DE859216B18BFB7E035EA791 /* UXOnboardingView.swift in Sources */,
 				A1878A4A8BF11BC3DA8461AD /* UndoBar.swift in Sources */,
+				6C6C37FDFB6B5E99C99691D7 /* UnifiedDesignSystem.swift in Sources */,
 				FFE68C17EC3D06F5DCDCBDAD /* UserAgentProvider.swift in Sources */,
 				823A2F5A48FDB8086416F071 /* UserPostsView.swift in Sources */,
 				A07DAC356FBAA1E2CCECB868 /* UserPostsViewModel.swift in Sources */,
