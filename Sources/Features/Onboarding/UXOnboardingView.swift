@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - UX Onboarding View
 
-/// Three-step paged explainer for the app's account model: active account,
-/// preferred search account, and internal lists.
+/// Two-step paged explainer for the app's account model: active account and
+/// preferred search account.
 ///
 /// Shown once on first launch after the main onboarding (`hasSeenOnboarding`
 /// is set) and persisted under the UserDefaults key `hasSeenUXOnboarding`.
@@ -36,13 +36,6 @@ struct UXOnboardingView: View {
             tint: .skyAccent,
             titleKey: "ux_onboarding.search.title",
             bodyKey: "ux_onboarding.search.body"
-        ),
-        Step(
-            id: 2,
-            icon: "list.bullet.rectangle",
-            tint: .successGreen,
-            titleKey: "ux_onboarding.internal.title",
-            bodyKey: "ux_onboarding.internal.body"
         ),
     ]
 

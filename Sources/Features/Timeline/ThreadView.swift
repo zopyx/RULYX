@@ -28,7 +28,6 @@ struct ThreadView: View {
     @ObservedObject private var reauthenticationState = ReauthenticationPromptState.shared
 
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject private var internalListStore: InternalListStore
 
     // MARK: - Body
 
@@ -191,7 +190,7 @@ struct ThreadView: View {
         .task {
             guard let account = accountStore.activeAccount,
                   let appPassword = accountStore.appPassword(for: account) else { return }
-            await likerActions.loadAvailableTargetLists(using: container.liveClient, internalListStore: internalListStore, account: account, appPassword: appPassword)
+            await likerActions.loadAvailableTargetLists(using: container.liveClient, account: account, appPassword: appPassword)
         }
         .postLikerActions(manager: likerActions)
     }
@@ -324,7 +323,7 @@ struct ThreadView: View {
     // MARK: - Callbacks
 
     private func threadCallbacks(for post: ThreadPostNode) -> PostRowCallbacks {
-        let authorCB = makeAuthorCallbacks(author: post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let authorCB = makeAuthorCallbacks(author: post.author, accountStore: accountStore, blueskyClient: container.liveClient)
         let entry = RichFeedEntry(threadPost: post)
         let isOwnAuthor = post.uri != nil && accountStore.activeAccount?.did != nil
             && post.author?.did == accountStore.activeAccount?.did
@@ -378,7 +377,7 @@ struct ThreadView: View {
                 guard let account = accountStore.activeAccount,
                       let appPassword = accountStore.appPassword(for: account),
                       let uri = post.uri else { return }
-                likerActions.handleAddAllLikersToList(postURI: uri, list: list, using: container.liveClient, fetchAccount: account, fetchPassword: appPassword, activeAccount: account, activePassword: appPassword, internalListStore: internalListStore)
+                likerActions.handleAddAllLikersToList(postURI: uri, list: list, using: container.liveClient, fetchAccount: account, fetchPassword: appPassword, activeAccount: account, activePassword: appPassword)
             },
             onClassify: {
                 likerActions.postToClassify = RichFeedEntry(threadPost: post)

@@ -123,7 +123,22 @@ final class BlueskyListTests: XCTestCase {
     }
 
     func testKindAllCases() {
-        XCTAssertEqual(BlueskyList.Kind.allCases, [.moderation, .internal, .regular])
+        XCTAssertEqual(BlueskyList.Kind.allCases, [.moderation, .regular])
+    }
+
+    func testListPurposeDecodesReferenceAndFuturePurposes() throws {
+        let reference = try JSONDecoder().decode(ListPurpose.self, from: Data("\"app.bsky.graph.defs#referencelist\"".utf8))
+        XCTAssertEqual(reference, .reference)
+        XCTAssertEqual(reference.kind, .regular)
+
+        let future = try JSONDecoder().decode(ListPurpose.self, from: Data("\"app.bsky.graph.defs#futurelist\"".utf8))
+        XCTAssertEqual(future.kind, .regular)
+
+        let json = """
+        {"items": [], "list": {"uri": "at://did:plc:x/app.bsky.graph.list/1", "name": "Ref", "purpose": "app.bsky.graph.defs#referencelist"}}
+        """
+        let response = try JSONDecoder().decode(GetListResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(response.list?.purpose, .reference)
     }
 
     func testCodableRoundTrip() throws {

@@ -11,7 +11,6 @@ struct DirectRepliesView: View {
     @State private var viewModel: DirectRepliesViewModel
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var container: BlueskyServiceContainerWrapper
-    @EnvironmentObject private var internalListStore: InternalListStore
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPostURI: String?
     @State private var imagePreview: ImagePreviewCollection?
@@ -95,7 +94,7 @@ struct DirectRepliesView: View {
                 .listRowBackground(Color.clear)
             } else {
                 ForEach(viewModel.entries, id: \.post.uri) { entry in
-                    let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+                    let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient)
                     let entryCallbacks = PostRowCallbacks(
                         onTapThread: { selectedPostURI = entry.post.uri },
                         onTapImage: { index in
@@ -360,23 +359,11 @@ struct DirectRepliesView: View {
     }
 
     private func handleAddAllLikersToList(postURI: String, list: BlueskyList) {
-        if list.kind == .internal {
-            Task {
-                guard let targets = await fetchLikerTargets(for: postURI) else { return }
-                for target in targets {
-                    let stripped = list.id.replacingOccurrences(of: "internal:", with: "")
-                    if let listID = UUID(uuidString: stripped) {
-                        internalListStore.addMember(did: target.did, handle: target.handle ?? target.did, to: listID)
-                    }
-                }
-            }
-        } else {
-            Task {
-                guard let targets = await fetchLikerTargets(for: postURI),
-                      let account = accountStore.activeAccount,
-                      let appPassword = accountStore.appPassword(for: account) else { return }
-                addLikers(targets, to: list, account: account, appPassword: appPassword)
-            }
+        Task {
+            guard let targets = await fetchLikerTargets(for: postURI),
+                  let account = accountStore.activeAccount,
+                  let appPassword = accountStore.appPassword(for: account) else { return }
+            addLikers(targets, to: list, account: account, appPassword: appPassword)
         }
     }
 
@@ -464,17 +451,6 @@ struct DirectRepliesView: View {
             availableTargetLists = []
             AppLogger.moderation.error("Failed to load available target lists: \(error.localizedDescription, privacy: .public)")
         }
-        let internalLists = internalListStore.lists.map { internalList in
-            BlueskyList(
-                id: "internal:\(internalList.id.uuidString)",
-                name: internalList.name,
-                description: "Internal",
-                memberCount: internalList.memberCount,
-                kind: .internal,
-                cid: nil
-            )
-        }
-        lists.append(contentsOf: internalLists)
         availableTargetLists = lists.sorted { lhs, rhs in
             if lhs.kind != rhs.kind {
                 return lhs.kind.sortOrder < rhs.kind.sortOrder

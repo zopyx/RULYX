@@ -5,7 +5,7 @@ import UIKit
 
 /// Lightweight global search sheet across:
 /// - saved accounts and Bluesky accounts (remote actor search)
-/// - internal lists and the active account's Bluesky lists
+/// - the active account's Bluesky lists
 /// - the local moderation activity log
 ///
 /// Tapping an account or list row copies its handle/name to the clipboard and
@@ -14,7 +14,6 @@ struct GlobalSearchView: View {
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var container: BlueskyServiceContainerWrapper
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
-    @EnvironmentObject private var internalListStore: InternalListStore
     @EnvironmentObject private var localizationManager: LocalizationManager
     @Environment(\.dismiss) private var dismiss
 
@@ -61,11 +60,6 @@ struct GlobalSearchView: View {
         return remoteAccounts.filter { !savedHandles.contains($0.handle) }
     }
 
-    private var matchingInternalLists: [InternalList] {
-        guard !isQueryEmpty else { return [] }
-        return internalListStore.lists.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
-    }
-
     private var matchingUserLists: [BlueskyList] {
         guard !isQueryEmpty else { return [] }
         return userLists.filter {
@@ -87,7 +81,6 @@ struct GlobalSearchView: View {
     private var hasResults: Bool {
         !matchingSavedAccounts.isEmpty ||
             !matchingRemoteAccounts.isEmpty ||
-            !matchingInternalLists.isEmpty ||
             !matchingUserLists.isEmpty ||
             !matchingActivity.isEmpty
     }
@@ -195,20 +188,9 @@ struct GlobalSearchView: View {
 
     @ViewBuilder
     private var listsSection: some View {
-        let internalLists = matchingInternalLists
         let remoteLists = matchingUserLists
-        if !internalLists.isEmpty || !remoteLists.isEmpty || isLoadingLists {
+        if !remoteLists.isEmpty || isLoadingLists {
             Section {
-                ForEach(internalLists) { list in
-                    resultRow(
-                        icon: "list.bullet.rectangle",
-                        tint: .successGreen,
-                        title: list.name,
-                        subtitle: loc("internal.list.member_count").replacingOccurrences(of: "{n}", with: "\(list.members.count)"),
-                        showsCopyHint: false
-                    )
-                }
-
                 ForEach(remoteLists) { list in
                     resultRow(
                         icon: list.kind.symbolName,
@@ -219,7 +201,7 @@ struct GlobalSearchView: View {
                     )
                 }
 
-                if isLoadingLists, remoteLists.isEmpty, internalLists.isEmpty {
+                if isLoadingLists, remoteLists.isEmpty {
                     HStack(spacing: 8) {
                         ProgressView()
                             .scaleEffect(0.7)
@@ -353,6 +335,5 @@ struct GlobalSearchView: View {
         .environmentObject(AccountStore(preview: true))
         .environmentObject(PreviewBlueskyClient())
         .environmentObject(ModerationWorkspaceStore(preview: true))
-        .environmentObject(InternalListStore())
         .environmentObject(LocalizationManager.shared)
 }

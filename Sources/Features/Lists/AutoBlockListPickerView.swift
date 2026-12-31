@@ -7,7 +7,6 @@ import SwiftUI
 struct AutoBlockListPickerView: View {
     @EnvironmentObject private var container: BlueskyServiceContainerWrapper
     @EnvironmentObject private var accountStore: AccountStore
-    @EnvironmentObject private var internalListStore: InternalListStore
     @EnvironmentObject private var localizationManager: LocalizationManager
 
     @AppStorage("autoBlockTargetListIDs") private var selectedIDsData: Data = .init()
@@ -35,15 +34,6 @@ struct AutoBlockListPickerView: View {
                     if !moderationLists.isEmpty {
                         Section(loc("lists.moderation_lists")) {
                             ForEach(moderationLists) { list in
-                                listRow(list)
-                            }
-                        }
-                    }
-
-                    let internalLists = allLists.filter { $0.kind == .internal }
-                    if !internalLists.isEmpty {
-                        Section(loc("lists.internal_lists")) {
-                            ForEach(internalLists) { list in
                                 listRow(list)
                             }
                         }
@@ -81,7 +71,7 @@ struct AutoBlockListPickerView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let count = list.memberCount {
-                    Text(loc("internal.list.member_count").replacingOccurrences(of: "{n}", with: "\(count)"))
+                    Text(loc("lists.members.count").replacingOccurrences(of: "{n}", with: "\(count)"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -137,18 +127,6 @@ struct AutoBlockListPickerView: View {
             }
         }
 
-        let internalLists = internalListStore.lists.map { internalList in
-            BlueskyList(
-                id: "internal:\(internalList.id.uuidString)",
-                name: internalList.name,
-                description: "Internal",
-                memberCount: internalList.memberCount,
-                kind: .internal,
-                cid: nil
-            )
-        }
-        lists.append(contentsOf: internalLists)
-
         allLists = lists.sorted { lhs, rhs in
             if lhs.kind != rhs.kind {
                 return lhs.kind.sortOrder < rhs.kind.sortOrder
@@ -165,7 +143,6 @@ struct AutoBlockListPickerView: View {
         AutoBlockListPickerView()
             .environmentObject(PreviewBlueskyClient())
             .environmentObject(AccountStore(preview: true))
-            .environmentObject(InternalListStore())
             .environmentObject(LocalizationManager.shared)
     }
 }

@@ -11,7 +11,6 @@ struct ListDetailView: View {
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var container: BlueskyServiceContainerWrapper
     @EnvironmentObject var workspaceStore: ModerationWorkspaceStore
-    @EnvironmentObject var internalListStore: InternalListStore
     @StateObject var viewModel = ListDetailViewModel()
     @StateObject var batchState = ListBatchProgressState()
     @State var currentList: BlueskyList
@@ -456,7 +455,6 @@ struct ListDetailView: View {
                 NavigationLink {
                     ListTimelineView(list: currentList)
                         .environmentObject(accountStore)
-                        .environmentObject(internalListStore)
                 } label: {
                     Label(loc("list.timeline.link"), systemImage: "clock.arrow.circlepath")
                 }

@@ -285,7 +285,7 @@ struct ProfileInspectorView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(item.name)
                                         if let count = item.memberCount {
-                                            Text(loc("internal.list.member_count").replacingOccurrences(of: "{n}", with: "\(count)"))
+                                            Text(loc("lists.members.count").replacingOccurrences(of: "{n}", with: "\(count)"))
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         } else {

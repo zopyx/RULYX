@@ -34,10 +34,6 @@ struct PostActionBar: View {
         callbacks.availableLikerTargetLists.filter { $0.kind == .moderation }
     }
 
-    private var internalLikerTargetLists: [BlueskyList] {
-        callbacks.availableLikerTargetLists.filter { $0.kind == .internal }
-    }
-
     private var regularLikerTargetLists: [BlueskyList] {
         callbacks.availableLikerTargetLists.filter { $0.kind == .regular }
     }
@@ -178,19 +174,6 @@ struct PostActionBar: View {
                             Text(loc: "lists.moderation_lists")
                         }
                     }
-                    if !internalLikerTargetLists.isEmpty {
-                        Menu {
-                            ForEach(internalLikerTargetLists) { list in
-                                Button {
-                                    onAddAuthorToList(list)
-                                } label: {
-                                    Label(list.name, systemImage: list.kind.symbolName)
-                                }
-                            }
-                        } label: {
-                            Text(loc: "lists.internal_lists")
-                        }
-                    }
                     if !regularLikerTargetLists.isEmpty {
                         Menu {
                             ForEach(regularLikerTargetLists) { list in
@@ -236,19 +219,6 @@ struct PostActionBar: View {
                             }
                         } label: {
                             Text(loc: "lists.moderation_lists")
-                        }
-                    }
-                    if !internalLikerTargetLists.isEmpty {
-                        Menu {
-                            ForEach(internalLikerTargetLists) { list in
-                                Button {
-                                    onAddAllLikersToList(list)
-                                } label: {
-                                    Label(list.name, systemImage: list.kind.symbolName)
-                                }
-                            }
-                        } label: {
-                            Text(loc: "lists.internal_lists")
                         }
                     }
                     if !regularLikerTargetLists.isEmpty {

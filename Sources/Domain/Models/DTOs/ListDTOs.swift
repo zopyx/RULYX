@@ -131,17 +131,38 @@ struct GetProfilesResponse: Decodable {
 
 // MARK: - List Purpose
 
-/// The purpose type of a Bluesky list (curation or moderation).
-enum ListPurpose: String, Decodable {
-    case curate = "app.bsky.graph.defs#curatelist"
-    case mod = "app.bsky.graph.defs#modlist"
+/// The purpose type of a Bluesky list (curation, moderation, reference or any future purpose).
+///
+/// Decoding is intentionally tolerant: Bluesky adds new list purposes (e.g. reference lists,
+/// `app.bsky.graph.defs#referencelist`) without notice, and an unknown purpose must never fail
+/// the whole `getList` response (which would surface as "Bluesky returned an unexpected
+/// response" on the members screen).
+enum ListPurpose: Equatable, Decodable {
+    case curate
+    case mod
+    case reference
+    case unknown(String)
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "app.bsky.graph.defs#curatelist":
+            self = .curate
+        case "app.bsky.graph.defs#modlist":
+            self = .mod
+        case "app.bsky.graph.defs#referencelist":
+            self = .reference
+        default:
+            self = .unknown(raw)
+        }
+    }
 
     var kind: BlueskyList.Kind {
         switch self {
-        case .curate:
-            .regular
         case .mod:
             .moderation
+        case .curate, .reference, .unknown:
+            .regular
         }
     }
 
@@ -151,6 +172,10 @@ enum ListPurpose: String, Decodable {
             "Curation list"
         case .mod:
             "Moderation list"
+        case .reference:
+            "Reference list"
+        case .unknown:
+            "List"
         }
     }
 }

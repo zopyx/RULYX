@@ -15,7 +15,6 @@ struct BlueskyProfileView: View {
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
     @EnvironmentObject private var chatStore: ChatStore
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject var internalListStore: InternalListStore
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = BlueskyProfileViewModel()
     @State private var actionsVM: BlueskyProfileActionsViewModel? = nil
@@ -46,9 +45,6 @@ struct BlueskyProfileView: View {
     @State private var showModerationListsHelp = false
     @State private var showListsHelp = false
     @State private var pendingCreateKind: BlueskyList.Kind?
-    @State private var showCreateInternalList = false
-    @State private var newInternalListName = ""
-    @State private var newInternalListColor = InternalListColor.blue
     @State private var showBlockingListsPanel = false
     @State private var showProfileEditor = false
     @State private var showUnfollowConfirmation = false
@@ -342,47 +338,6 @@ struct BlueskyProfileView: View {
                 }
                 .environmentObject(accountStore)
             }
-        }
-        .sheet(isPresented: $showCreateInternalList) {
-            NavigationStack {
-                Form {
-                    Section {
-                        TextField(loc("internal.lists.name"), text: $newInternalListName)
-                        Picker(loc("internal.lists.color"), selection: $newInternalListColor) {
-                            ForEach(InternalListColor.allCases, id: \.self) { color in
-                                HStack {
-                                    Circle()
-                                        .fill(color.colorValue)
-                                        .frame(width: 16, height: 16)
-                                    Text(color.rawValue.capitalized)
-                                }
-                                .tag(color)
-                            }
-                        }
-                        .pickerStyle(.navigationLink)
-                    }
-                }
-                .navigationTitle(loc("internal.lists.create"))
-                .toolbarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(loc("actions.save")) {
-                            internalListStore.addList(name: newInternalListName, color: newInternalListColor)
-                            newInternalListName = ""
-                            newInternalListColor = .blue
-                            showCreateInternalList = false
-                        }
-                        .disabled(newInternalListName.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(loc("actions.cancel")) {
-                            newInternalListName = ""
-                            showCreateInternalList = false
-                        }
-                    }
-                }
-            }
-            .presentationDetents([.medium])
         }
         .sheet(isPresented: $showModerationListsHelp) {
             helpSheet(
@@ -984,47 +939,6 @@ struct BlueskyProfileView: View {
                                     .accessibilityLabel(loc("profile.create_regular_list"))
                             }
                             .disabled(viewModel.isCreatingList)
-                        }
-                    }
-
-                    Section {
-                        let memberDID = member.actor.did
-                        let handle = member.actor.handle
-                        let name = member.actor.displayName
-                        let avatar = member.actor.avatarURL?.absoluteString
-                        if !internalListStore.lists.isEmpty {
-                            ForEach(internalListStore.lists) { list in
-                                let isOnList = internalListStore.isMember(did: memberDID, in: list.id)
-                                Toggle(isOn: Binding(
-                                    get: { isOnList },
-                                    set: { newValue in
-                                        if newValue {
-                                            internalListStore.addMember(did: memberDID, handle: handle, displayName: name, avatarURL: avatar, to: list.id)
-                                        } else {
-                                            internalListStore.removeMember(did: memberDID, from: list.id)
-                                        }
-                                    }
-                                )) {
-                                    HStack(spacing: 8) {
-                                        Circle()
-                                            .fill(list.color.colorValue)
-                                            .frame(width: 10, height: 10)
-                                        Text(list.name)
-                                    }
-                                }
-                            }
-                        }
-                    } header: {
-                        HStack {
-                            Text(loc("internal.profile.section"))
-                            Spacer()
-                            Button {
-                                showCreateInternalList = true
-                            } label: {
-                                Image(systemName: "plus")
-                                    .font(.subheadline.weight(.semibold))
-                                    .accessibilityLabel(loc("internal.lists.create"))
-                            }
                         }
                     }
                 }

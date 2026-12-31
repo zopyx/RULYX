@@ -32,7 +32,6 @@ struct FeedTimelineView: View {
     @State private var profileToShow: BlueskyActor?
     @State private var postToShare: RichFeedEntry?
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject private var internalListStore: InternalListStore
     @ObservedObject private var reauthenticationState = ReauthenticationPromptState.shared
     @StateObject private var likerActions = PostLikerActionsManager()
     @State private var aiClassifications: [String: [String: Double]] = [:]
@@ -244,7 +243,7 @@ struct FeedTimelineView: View {
         .task {
             guard let account = accountStore.activeAccount,
                   let appPassword = accountStore.appPassword(for: account) else { return }
-            await likerActions.loadAvailableTargetLists(using: container.liveClient, internalListStore: internalListStore, account: account, appPassword: appPassword)
+            await likerActions.loadAvailableTargetLists(using: container.liveClient, account: account, appPassword: appPassword)
         }
         .task(id: viewModel.entries.count, priority: .utility) {
             await classifyVisiblePosts()
@@ -519,7 +518,7 @@ struct FeedTimelineView: View {
     // MARK: - Post row
 
     private func postRowView(for entry: RichFeedEntry) -> some View {
-        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient)
         let immediateEdit = makeImmediateEditMenuState(
             post: entry.post,
             isOwnPost: isOwnPost(entry),
@@ -572,8 +571,7 @@ struct FeedTimelineView: View {
                     fetchAccount: fetchAccount,
                     fetchPassword: fetchPassword,
                     activeAccount: activeAccount,
-                    activePassword: activePassword,
-                    internalListStore: internalListStore
+                    activePassword: activePassword
                 )
             },
             onClassify: { likerActions.postToClassify = entry },

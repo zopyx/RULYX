@@ -62,7 +62,6 @@ struct RelationshipsView: View {
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var container: BlueskyServiceContainerWrapper
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject private var internalListStore: InternalListStore
     @AppStorage("debugMode") private var debugMode = false
     @AppStorage("showDangerousOperations") private var showDangerousOperations = false
     @AppStorage("showActorDescriptions") private var showActorDescriptions = false
@@ -977,32 +976,17 @@ struct RelationshipsView: View {
         String.localized("rel.bulk.result", replacements: ["success": "\(success)", "failed": "\(failed)"])
     }
 
-    /// Adds every selected actor to the chosen destination list. Internal lists get direct member
-    /// additions; Bluesky lists go through the existing batch progress UI.
+    /// Adds every selected actor to the chosen destination list via the batch progress UI.
     private func addSelectedActors(to list: BlueskyList) {
         let targets = selectedActors
-        guard !targets.isEmpty else { return }
-        if list.kind == .internal {
-            for actor in targets {
-                internalListStore.addMember(
-                    did: actor.did,
-                    handle: actor.handle,
-                    displayName: actor.displayName,
-                    avatarURL: actor.avatarURL?.absoluteString,
-                    to: internalListStore.listID(from: list.id)
-                )
-            }
-            statusMessage = String.localized("rel.bulk.added_to_list", replacements: ["count": "\(targets.count)", "name": list.name])
-            exitSelectionMode()
-        } else {
-            guard let account = accountStore.activeAccount,
-                  let appPassword = accountStore.appPassword(for: account) else { return }
-            batchOperationConfig = BatchOperationConfig(
-                targets: targets.map { PendingLikerTarget(did: $0.did, handle: $0.handle) },
-                mode: .addToList(list: list, account: account, appPassword: appPassword)
-            )
-            exitSelectionMode()
-        }
+        guard !targets.isEmpty,
+              let account = accountStore.activeAccount,
+              let appPassword = accountStore.appPassword(for: account) else { return }
+        batchOperationConfig = BatchOperationConfig(
+            targets: targets.map { PendingLikerTarget(did: $0.did, handle: $0.handle) },
+            mode: .addToList(list: list, account: account, appPassword: appPassword)
+        )
+        exitSelectionMode()
     }
 
     // MARK: - Helpers
@@ -1010,11 +994,6 @@ struct RelationshipsView: View {
     /// Moderation lists available as add-all targets.
     private var moderationTargetLists: [BlueskyList] {
         availableTargetLists.filter { $0.kind == .moderation }
-    }
-
-    /// Internal lists available as add-all targets.
-    private var internalTargetLists: [BlueskyList] {
-        availableTargetLists.filter { $0.kind == .internal }
     }
 
     /// Regular lists available as add-all targets.
@@ -1170,19 +1149,6 @@ struct RelationshipsView: View {
                 Text(loc: "rel.add_to_moderation_list")
             }
         }
-        if !internalTargetLists.isEmpty {
-            Menu {
-                ForEach(internalTargetLists) { list in
-                    Button {
-                        handleAddAllBlockers(to: list)
-                    } label: {
-                        Label(list.name, systemImage: list.kind.symbolName)
-                    }
-                }
-            } label: {
-                Text(loc: "rel.add_to_internal_list")
-            }
-        }
         if !regularTargetLists.isEmpty {
             Menu {
                 ForEach(regularTargetLists) { list in
@@ -1196,7 +1162,7 @@ struct RelationshipsView: View {
                 Text(loc: "rel.add_to_curation_list")
             }
         }
-        if !moderationTargetLists.isEmpty || !internalTargetLists.isEmpty || !regularTargetLists.isEmpty {
+        if !moderationTargetLists.isEmpty || !regularTargetLists.isEmpty {
             Divider()
         }
         Button {
@@ -1222,30 +1188,18 @@ struct RelationshipsView: View {
         }
     }
 
-    /// Handles adding all currently loaded actors to the selected list.
-    /// Internal lists get direct member additions; external lists use the batch progress UI.
+    /// Handles adding all currently loaded actors to the selected list using the batch progress UI.
     private func handleAddAllBlockers(to list: BlueskyList) {
         let targets = actors.map { actor in
             PendingLikerTarget(did: actor.did, handle: actor.handle)
         }
-        guard !targets.isEmpty else { return }
-
-        if list.kind == .internal {
-            for target in targets {
-                internalListStore.addMember(
-                    did: target.did,
-                    handle: target.handle ?? target.did,
-                    to: internalListStore.listID(from: list.id)
-                )
-            }
-        } else {
-            guard let account = accountStore.activeAccount,
-                  let appPassword = accountStore.appPassword(for: account) else { return }
-            batchOperationConfig = BatchOperationConfig(
-                targets: targets,
-                mode: .addToList(list: list, account: account, appPassword: appPassword)
-            )
-        }
+        guard !targets.isEmpty,
+              let account = accountStore.activeAccount,
+              let appPassword = accountStore.appPassword(for: account) else { return }
+        batchOperationConfig = BatchOperationConfig(
+            targets: targets,
+            mode: .addToList(list: list, account: account, appPassword: appPassword)
+        )
     }
 
     /// Reads a relationship JSON export and prepares its actors for add-to-list import.
@@ -1307,26 +1261,14 @@ struct RelationshipsView: View {
     /// Adds JSON-imported relationship targets to the selected destination list.
     private func importJSONTargets(to list: BlueskyList) {
         let targets = importedJSONTargets
-        guard !targets.isEmpty else { return }
-
-        if list.kind == .internal {
-            for target in targets {
-                internalListStore.addMember(
-                    did: target.did,
-                    handle: target.handle ?? target.did,
-                    to: internalListStore.listID(from: list.id)
-                )
-            }
-            importedJSONTargets = []
-        } else {
-            guard let account = accountStore.activeAccount,
-                  let appPassword = accountStore.appPassword(for: account) else { return }
-            batchOperationConfig = BatchOperationConfig(
-                targets: targets,
-                mode: .addToList(list: list, account: account, appPassword: appPassword)
-            )
-            importedJSONTargets = []
-        }
+        guard !targets.isEmpty,
+              let account = accountStore.activeAccount,
+              let appPassword = accountStore.appPassword(for: account) else { return }
+        batchOperationConfig = BatchOperationConfig(
+            targets: targets,
+            mode: .addToList(list: list, account: account, appPassword: appPassword)
+        )
+        importedJSONTargets = []
     }
 
     /// Fetches the count of unblocked blockers and presents the first confirmation dialog.
@@ -1420,7 +1362,7 @@ struct RelationshipsView: View {
         }
     }
 
-    /// Loads the user's moderation, internal, and regular lists for the bulk add-all menu.
+    /// Loads the user's moderation and regular lists for the bulk add-all menu.
     private func loadAvailableTargetLists() async {
         var lists: [BlueskyList] = []
         if let account = accountStore.activeAccount,
@@ -1429,20 +1371,9 @@ struct RelationshipsView: View {
             do {
                 lists = try await container.list.fetchLists(for: account, appPassword: appPassword)
             } catch {
-                AppLogger.moderation.error("Failed to load available target lists: \\(error.localizedDescription, privacy: .public)")
+                AppLogger.moderation.error("Failed to load available target lists: \(error.localizedDescription, privacy: .public)")
             }
         }
-        let internalLists = internalListStore.lists.map { internalList in
-            BlueskyList(
-                id: "internal:\\(internalList.id.uuidString)",
-                name: internalList.name,
-                description: "Internal",
-                memberCount: internalList.memberCount,
-                kind: .internal,
-                cid: nil
-            )
-        }
-        lists.append(contentsOf: internalLists)
         availableTargetLists = lists.sorted { lhs, rhs in
             if lhs.kind != rhs.kind {
                 return lhs.kind.sortOrder < rhs.kind.sortOrder

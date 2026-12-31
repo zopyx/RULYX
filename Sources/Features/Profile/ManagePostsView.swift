@@ -9,7 +9,6 @@ struct ManagePostsView: View {
     @State private var viewModel: ManagePostsViewModel
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var container: BlueskyServiceContainerWrapper
-    @EnvironmentObject private var internalListStore: InternalListStore
     @Environment(\.dismiss) private var dismiss
 
     init(did: String) {
@@ -467,7 +466,7 @@ struct ManagePostsView: View {
     /// A single post row with optional selection checkbox.
     private func postRow(for entry: RichFeedEntry) -> some View {
         let isSelected = viewModel.selectedURIs.contains(entry.post.uri)
-        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient)
         return HStack(spacing: 12) {
             if viewModel.isSelecting {
                 // Pure visual marker — the row-level tap gesture toggles the selection so a tap

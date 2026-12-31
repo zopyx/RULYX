@@ -4,8 +4,7 @@ import Foundation
 func makeAuthorCallbacks(
     author: RichAuthor?,
     accountStore: AccountStore,
-    blueskyClient: LiveBlueskyClient,
-    internalListStore: InternalListStore
+    blueskyClient: LiveBlueskyClient
 ) -> (onBlock: (() -> Void)?, onAddToList: ((BlueskyList) -> Void)?) {
     let onBlock: (() -> Void)? = {
         guard let authorDID = author?.did,
@@ -22,11 +21,7 @@ func makeAuthorCallbacks(
               let account = accountStore.activeAccount,
               let password = accountStore.appPassword(for: account) else { return }
         Task {
-            if list.kind == .internal {
-                internalListStore.addMember(did: authorDID, handle: author.handle ?? authorDID, displayName: author.displayName, avatarURL: author.avatar, to: internalListStore.listID(from: list.id))
-            } else {
-                _ = try? await blueskyClient.addActor(did: authorDID, to: list, account: account, appPassword: password)
-            }
+            _ = try? await blueskyClient.addActor(did: authorDID, to: list, account: account, appPassword: password)
         }
     }
 

@@ -17,6 +17,5 @@ extension ListsView {
         var showMentionsSearch = false // Navigation to MentionsSearchView
         var showCustomSearch = false // Navigation to CustomSearchView
         var showDirectReplies = false // Navigation to DirectRepliesView
-        var isShowingCreateInternalList = false // Internal list creation sheet
     }
 }

@@ -168,7 +168,7 @@ struct ListedOnListsView: View {
                         .lineLimit(2)
                 }
                 if let count = memberCounts[entry.url] {
-                    Text(loc("internal.list.member_count").replacingOccurrences(of: "{n}", with: "\(count)"))
+                    Text(loc("lists.members.count").replacingOccurrences(of: "{n}", with: "\(count)"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else if isLoadingCounts {

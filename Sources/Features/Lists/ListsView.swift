@@ -11,7 +11,6 @@ struct ListsView: View {
     @EnvironmentObject var container: BlueskyServiceContainerWrapper
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject var internalListStore: InternalListStore
     @State var viewModel = ListsViewModel()
 
     // MARK: - Properties
@@ -28,9 +27,6 @@ struct ListsView: View {
     @State private var showModerationListsHelp = false
     @State private var showListsHelp = false
     @State private var showAdvancedHelp = false
-    @State private var showInternalListsHelp = false
-    @State private var internalListName = ""
-    @State private var internalListColor = InternalListColor.blue
 
     // MARK: - Body
 
@@ -172,50 +168,6 @@ struct ListsView: View {
                         }
 
                         Section {
-                            if !internalListStore.lists.isEmpty {
-                                ForEach(internalListStore.lists.sorted { $0.createdAt > $1.createdAt }) { list in
-                                    NavigationLink {
-                                        InternalListDetailView(list: list)
-                                            .environmentObject(internalListStore)
-                                    } label: {
-                                        InternalListRowView(list: list)
-                                    }
-                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                                }
-                            } else {
-                                Button {
-                                    presentationState.isShowingCreateInternalList = true
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "plus.circle")
-                                            .font(.body)
-                                            .foregroundStyle(.secondary)
-                                        Text(loc: "lists.create_first_internal")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                            }
-                        } header: {
-                            HStack(spacing: 8) {
-                                Text(loc: "internal.lists.section")
-                                HelpInfoButton(
-                                    action: { showInternalListsHelp = true },
-                                    accessibilityLabel: loc("internal.lists.section")
-                                )
-                                Spacer()
-                                Button {
-                                    presentationState.isShowingCreateInternalList = true
-                                } label: {
-                                    Image(systemName: "plus")
-                                }
-                                .accessibilityLabel(loc("internal.lists.create"))
-                            }
-                        }
-
-                        Section {
                             Button {
                                 presentationState.showMentionsSearch = true
                             } label: {
@@ -315,44 +267,6 @@ struct ListsView: View {
                 }
                 .environmentObject(accountStore)
             }
-            .sheet(isPresented: $presentationState.isShowingCreateInternalList) {
-                NavigationStack {
-                    Form {
-                        Section {
-                            TextField(loc("internal.lists.name"), text: $internalListName)
-                            Picker(loc("internal.lists.color"), selection: $internalListColor) {
-                                ForEach(InternalListColor.allCases, id: \.self) { color in
-                                    HStack {
-                                        Circle()
-                                            .fill(color.colorValue)
-                                            .frame(width: 16, height: 16)
-                                        Text(color.rawValue.capitalized)
-                                    }
-                                    .tag(color)
-                                }
-                            }
-                            .pickerStyle(.navigationLink)
-                        }
-                    }
-                    .navigationTitle(loc("internal.lists.create"))
-                    .toolbarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("actions.save") {
-                                internalListStore.addList(name: internalListName, color: internalListColor)
-                                internalListName = ""
-                                internalListColor = .blue
-                                presentationState.isShowingCreateInternalList = false
-                            }
-                            .disabled(internalListName.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("actions.cancel") { presentationState.isShowingCreateInternalList = false }
-                        }
-                    }
-                }
-                .presentationDetents([.medium])
-            }
             .sheet(isPresented: $isShowingUserSearch) {
                 NavigationStack {
                     UserSearchSheet()
@@ -372,12 +286,6 @@ struct ListsView: View {
                 helpSheet(
                     title: loc("lists.lists"),
                     text: loc("lists.lists.help")
-                )
-            }
-            .sheet(isPresented: $showInternalListsHelp) {
-                helpSheet(
-                    title: loc("internal.lists.section"),
-                    text: loc("internal.lists.help")
                 )
             }
             .sheet(isPresented: $showAdvancedHelp) {

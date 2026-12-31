@@ -28,7 +28,6 @@ struct UserPostsView: View {
     @State private var viewModel: UserPostsViewModel
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var container: BlueskyServiceContainerWrapper
-    @EnvironmentObject private var internalListStore: InternalListStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var localizationManager: LocalizationManager
 
@@ -151,7 +150,7 @@ struct UserPostsView: View {
             .task {
                 guard let account = accountStore.activeAccount,
                       let appPassword = accountStore.appPassword(for: account) else { return }
-                await likerActions.loadAvailableTargetLists(using: container.liveClient, internalListStore: internalListStore, account: account, appPassword: appPassword)
+                await likerActions.loadAvailableTargetLists(using: container.liveClient, account: account, appPassword: appPassword)
             }
             .postLikerActions(manager: likerActions)
         }
@@ -299,7 +298,7 @@ struct UserPostsView: View {
     }
 
     private func postRowCallbacks(for entry: RichFeedEntry) -> PostRowCallbacks {
-        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient)
         let immediateEdit = makeImmediateEditMenuState(
             post: entry.post,
             isOwnPost: isOwnPost(entry),
@@ -347,8 +346,7 @@ struct UserPostsView: View {
                 likerActions.handleAddAllLikersToList(
                     postURI: entry.post.uri, list: list, using: container.liveClient,
                     fetchAccount: fetchAccount, fetchPassword: fetchPassword,
-                    activeAccount: activeAccount, activePassword: activePassword,
-                    internalListStore: internalListStore
+                    activeAccount: activeAccount, activePassword: activePassword
                 )
             },
             onClassify: { likerActions.postToClassify = entry },
@@ -725,8 +723,6 @@ struct ComposeSheetsModifier: ViewModifier {
     let accountStore: AccountStore
     let blueskyClient: LiveBlueskyClient
     let refresh: () async -> Void
-
-    @EnvironmentObject private var internalListStore: InternalListStore
 
     func body(content: Content) -> some View {
         content

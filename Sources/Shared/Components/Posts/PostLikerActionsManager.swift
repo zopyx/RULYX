@@ -24,26 +24,13 @@ class PostLikerActionsManager: ObservableObject {
     /// Non-nil after a successful submit; drives the confirmation alert.
     @Published var reportSuccessMessage: String?
 
-    /// Fetch the user's moderation, internal, and regular lists as potential targets for "add likers".
-    func loadAvailableTargetLists(using blueskyClient: LiveBlueskyClient, internalListStore: InternalListStore? = nil, account: AppAccount, appPassword: String) async {
+    /// Fetch the user's moderation and regular lists as potential targets for "add likers".
+    func loadAvailableTargetLists(using blueskyClient: LiveBlueskyClient, account: AppAccount, appPassword: String) async {
         var lists: [BlueskyList] = []
         do {
             lists = try await blueskyClient.fetchLists(for: account, appPassword: appPassword)
         } catch {
             AppLogger.moderation.error("Failed to load available target lists: \(error.localizedDescription, privacy: .public)")
-        }
-        if let internalListStore {
-            let internalLists = internalListStore.lists.map { internalList in
-                BlueskyList(
-                    id: "internal:\(internalList.id.uuidString)",
-                    name: internalList.name,
-                    description: "Internal",
-                    memberCount: internalList.memberCount,
-                    kind: .internal,
-                    cid: nil
-                )
-            }
-            lists.append(contentsOf: internalLists)
         }
         availableTargetLists = lists.sorted { lhs, rhs in
             if lhs.kind != rhs.kind {
@@ -77,8 +64,8 @@ class PostLikerActionsManager: ObservableObject {
         }
     }
 
-    /// Begin the "add all likers to list" flow: fetch likers, then either add to internal list
-    /// directly or set `batchOperationConfig` for external list addition.
+    /// Begin the "add all likers to list" flow: fetch likers, then set `batchOperationConfig`
+    /// for the list addition.
     func handleAddAllLikersToList(
         postURI: String,
         list: BlueskyList,
@@ -86,24 +73,14 @@ class PostLikerActionsManager: ObservableObject {
         fetchAccount: AppAccount,
         fetchPassword: String,
         activeAccount: AppAccount,
-        activePassword: String,
-        internalListStore: InternalListStore? = nil
+        activePassword: String
     ) {
-        if list.kind == .internal, let internalListStore {
-            Task {
-                guard let targets = await fetchLikerTargets(for: postURI, using: blueskyClient, fetchAccount: fetchAccount, fetchPassword: fetchPassword) else { return }
-                for target in targets {
-                    internalListStore.addMember(did: target.did, handle: target.handle ?? target.did, to: internalListID(from: list.id))
-                }
-            }
-        } else {
-            Task {
-                guard let targets = await fetchLikerTargets(for: postURI, using: blueskyClient, fetchAccount: fetchAccount, fetchPassword: fetchPassword), !targets.isEmpty else { return }
-                batchOperationConfig = BatchOperationConfig(
-                    targets: targets,
-                    mode: .addToList(list: list, account: activeAccount, appPassword: activePassword)
-                )
-            }
+        Task {
+            guard let targets = await fetchLikerTargets(for: postURI, using: blueskyClient, fetchAccount: fetchAccount, fetchPassword: fetchPassword), !targets.isEmpty else { return }
+            batchOperationConfig = BatchOperationConfig(
+                targets: targets,
+                mode: .addToList(list: list, account: activeAccount, appPassword: activePassword)
+            )
         }
     }
 
@@ -182,12 +159,6 @@ class PostLikerActionsManager: ObservableObject {
     }
 
     // MARK: - Private Helpers
-
-    /// Strip `"internal:"` prefix from composite ID to get a bare UUID.
-    private func internalListID(from compositeID: String) -> UUID {
-        let stripped = compositeID.replacingOccurrences(of: "internal:", with: "")
-        return UUID(uuidString: stripped) ?? UUID()
-    }
 
     /// Fetch all likers for a post (paginated) and return deduplicated `PendingLikerTarget` objects.
     private func fetchLikerTargets(for postURI: String, using blueskyClient: LiveBlueskyClient, fetchAccount: AppAccount, fetchPassword: String) async -> [PendingLikerTarget]? {

@@ -80,7 +80,6 @@ struct RULYXApp: App {
                     .environmentObject(deps.analyticsStore)
                     .environmentObject(deps.chatStore)
                     .environmentObject(deps.httpRequestDebugStore)
-                    .environmentObject(deps.internalListStore)
                     .environmentObject(deps.aiService)
                     .environmentObject(deps.autoBlockBackService)
                     .environmentObject(deps.serviceContainer)

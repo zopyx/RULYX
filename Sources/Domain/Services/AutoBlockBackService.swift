@@ -84,7 +84,6 @@ final class AutoBlockBackService: ObservableObject {
     private var listService: BlueskyListServicing?
     private var socialService: BlueskySocialServicing?
     private weak var accountStore: AccountStoreProtocol?
-    private weak var internalListStore: InternalListStore?
 
     // MARK: - Result
 
@@ -104,31 +103,27 @@ final class AutoBlockBackService: ObservableObject {
         profileService: BlueskyProfileInspecting,
         listService: BlueskyListServicing,
         socialService: BlueskySocialServicing,
-        accountStore: AccountStoreProtocol,
-        internalListStore: InternalListStore
+        accountStore: AccountStoreProtocol
     ) {
         self.blocklistService = blocklistService
         self.profileService = profileService
         self.listService = listService
         self.socialService = socialService
         self.accountStore = accountStore
-        self.internalListStore = internalListStore
         registerBGTask()
     }
 
     /// Convenience initializer using BlueskyServiceContainerWrapper (production use).
     convenience init(
         container: BlueskyServiceContainerWrapper,
-        accountStore: AccountStoreProtocol,
-        internalListStore: InternalListStore
+        accountStore: AccountStoreProtocol
     ) {
         self.init(
             blocklistService: container.blocklist,
             profileService: container.profile,
             listService: container.list,
             socialService: container.social,
-            accountStore: accountStore,
-            internalListStore: internalListStore
+            accountStore: accountStore
         )
         self.container = container
     }
@@ -347,7 +342,7 @@ final class AutoBlockBackService: ObservableObject {
 
         var result: [BlueskyList] = []
 
-        // Fetch remote lists and internal lists
+        // Fetch remote lists
         var allLists: [BlueskyList] = []
         do {
             allLists = try await listService.fetchLists(for: account, appPassword: appPassword)
@@ -355,19 +350,6 @@ final class AutoBlockBackService: ObservableObject {
             AppLogger.moderation.error(
                 "Auto-block-back: failed to fetch lists for target list matching: \(error.localizedDescription, privacy: .public)"
             )
-        }
-        if let store = internalListStore {
-            let internalLists = store.lists.map { il in
-                BlueskyList(
-                    id: "internal:\(il.id.uuidString)",
-                    name: il.name,
-                    description: "Internal",
-                    memberCount: il.memberCount,
-                    kind: .internal,
-                    cid: nil
-                )
-            }
-            allLists.append(contentsOf: internalLists)
         }
 
         // Filter to only configured IDs, preserving selection order
@@ -380,22 +362,16 @@ final class AutoBlockBackService: ObservableObject {
         return result
     }
 
-    /// Adds an actor to a target list. For internal lists, uses direct `InternalListStore` add;
-    /// for external lists, uses the Bluesky API.
+    /// Adds an actor to a target list via the Bluesky API.
     func addActorToTargetList(
         did: String,
-        handle: String,
+        handle _: String,
         list: BlueskyList,
         account: AppAccount,
         appPassword: String,
         using listService: BlueskyListServicing
     ) async throws {
-        if list.kind == .internal, let store = internalListStore {
-            let listID = store.listID(from: list.id)
-            store.addMember(did: did, handle: handle, to: listID)
-        } else {
-            _ = try await listService.addActor(did: did, to: list, account: account, appPassword: appPassword)
-        }
+        _ = try await listService.addActor(did: did, to: list, account: account, appPassword: appPassword)
     }
 
     private func sendNotification(

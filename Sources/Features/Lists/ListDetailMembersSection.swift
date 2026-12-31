@@ -17,7 +17,6 @@ extension ListDetailView {
         @EnvironmentObject var accountStore: AccountStore
         @EnvironmentObject var container: BlueskyServiceContainerWrapper
         @EnvironmentObject var workspaceStore: ModerationWorkspaceStore
-        @EnvironmentObject var internalListStore: InternalListStore
         @EnvironmentObject private var localizationManager: LocalizationManager
         /// At accessibility text sizes the compact one-line row is too cramped; the section falls
         /// back to the taller layout with full badge capsules instead.
@@ -43,9 +42,6 @@ extension ListDetailView {
         }
 
         @State private var memberFilter: MemberFilter = .newest
-        @State private var memberForInternalList: BlueskyListMember?
-        @State private var isChoosingInternalList = false
-        @State private var addToInternalMessage: String?
 
         /// Members passing both the search query and the active sort/filter chip.
         private var displayedMembers: [BlueskyListMember] {
@@ -67,9 +63,10 @@ extension ListDetailView {
         @State private var pendingUnfollowActions: Set<String> = []
         /// Follow record URIs captured from successful follow calls (needed for unfollow before next API reload).
         @State private var optimisticFollowRecordURIs: [String: String] = [:]
-        /// Tracks last tap for manual double-tap detection (member recordURI + timestamp).
-        @State private var lastTapMemberID: String?
-        @State private var lastTapTime: Date?
+        /// Member opened from the list; drives navigation to their profile. Taps are handled the
+        /// same way as the relationship lists (single tap → profile, double tap → follow toggle)
+        /// because a `NavigationLink` combined with a simultaneous tap gesture swallowed taps.
+        @State private var selectedMember: BlueskyListMember?
 
         private func effectiveViewerState(for member: BlueskyListMember) -> BlueskyViewerState? {
             guard var state = member.viewerState else { return nil }
@@ -97,29 +94,11 @@ extension ListDetailView {
         // MARK: - Body
 
         var body: some View {
-            Group {
-                findMembersSection
-                membersSection
-            }
-            .confirmationDialog(
-                loc("rel.add_to_internal_list"),
-                isPresented: $isChoosingInternalList,
-                titleVisibility: .visible
-            ) {
-                ForEach(internalListStore.lists) { list in
-                    Button {
-                        if let member = memberForInternalList {
-                            addToInternalList(member, list: list)
-                        }
-                        memberForInternalList = nil
-                    } label: {
-                        Label(list.name, systemImage: "list.bullet")
-                    }
+            findMembersSection
+            membersSection
+                .navigationDestination(item: $selectedMember) { member in
+                    BlueskyProfileView(member: member, list: currentList)
                 }
-                Button(loc("actions.cancel"), role: .cancel) {
-                    memberForInternalList = nil
-                }
-            }
         }
 
         @FocusState private var memberFilterFocused: Bool
@@ -142,13 +121,6 @@ extension ListDetailView {
                     Text(verbatim: loc("list.members.matching").replacingOccurrences(of: "{count}", with: "\(viewModel.filteredMembers.count)"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                }
-
-                if let addToInternalMessage {
-                    Label(addToInternalMessage, systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(Color.successGreen)
-                        .accessibilityElement(children: .combine)
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -193,9 +165,7 @@ extension ListDetailView {
                     EmptyStatePanel(title: loc("list.members.no_matches"), message: loc("list.members.no_matches_desc"))
                 } else {
                     ForEach(displayedMembers) { member in
-                        NavigationLink {
-                            BlueskyProfileView(member: member, list: currentList)
-                        } label: {
+                        Group {
                             if dynamicTypeSize.isAccessibilitySize {
                                 accessibleMemberRow(member)
                             } else {
@@ -206,32 +176,16 @@ extension ListDetailView {
                         // Start the separator at the text edge (inset + avatar + gap) instead of
                         // running under the avatar.
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 54 }
+                        .contentShape(Rectangle())
                         .accessibilityIdentifier("member-row-\(member.id)")
                         .appHoverLift()
-                        .simultaneousGesture(
-                            TapGesture().onEnded {
-                                let now = Date()
-                                let memberID = member.id
-                                if lastTapMemberID == memberID, let last = lastTapTime, now.timeIntervalSince(last) < 0.35 {
-                                    // Double-tap on same member → toggle follow
-                                    lastTapMemberID = nil
-                                    lastTapTime = nil
-                                    Task { await toggleFollow(member: member) }
-                                } else {
-                                    lastTapMemberID = memberID
-                                    lastTapTime = now
-                                }
-                            }
-                        )
+                        .onTapGesture(count: 2) {
+                            Task { await toggleFollow(member: member) }
+                        }
+                        .onTapGesture(count: 1) {
+                            selectedMember = member
+                        }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button {
-                                addMemberToInternalList(member)
-                            } label: {
-                                Label { Text(loc("rel.add_to_internal_list")) } icon: { Image(systemName: "text.badge.plus") }
-                            }
-                            .tint(Color.skyPrimary)
-                            .accessibilityHint(loc("list.members.add_to_internal.hint"))
-
                             Button(role: .destructive) {
                                 Task {
                                     await viewModel.remove(
@@ -301,45 +255,6 @@ extension ListDetailView {
                 }
                 memberFollowBadges(member: member)
                     .padding(.leading, 46)
-            }
-        }
-
-        // MARK: - Add to Internal List
-
-        /// Adds the member to the only internal list directly, or asks which list to use when
-        /// several exist.
-        private func addMemberToInternalList(_ member: BlueskyListMember) {
-            let lists = internalListStore.lists
-            if lists.isEmpty {
-                showAddToInternalMessage(loc("list.members.no_internal_lists"))
-                return
-            }
-            if lists.count == 1, let only = lists.first {
-                addToInternalList(member, list: only)
-                return
-            }
-            memberForInternalList = member
-            isChoosingInternalList = true
-        }
-
-        private func addToInternalList(_ member: BlueskyListMember, list: InternalList) {
-            internalListStore.addMember(
-                did: member.actor.did,
-                handle: member.actor.handle,
-                displayName: member.actor.displayName,
-                avatarURL: member.actor.avatarURL?.absoluteString,
-                to: list.id
-            )
-            showAddToInternalMessage(
-                String.localized("list.members.added_to_internal", replacements: ["name": list.name])
-            )
-        }
-
-        private func showAddToInternalMessage(_ message: String) {
-            addToInternalMessage = message
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(3))
-                addToInternalMessage = nil
             }
         }
 

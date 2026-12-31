@@ -46,30 +46,6 @@ struct ListRowView: View {
     }
 }
 
-// MARK: - InternalListRowView
-
-/// Compact row for an internal (local-only) list on the main view. Renders the same layout as
-/// `ListRowView` with the list's own colour on the count pill and no description line.
-struct InternalListRowView: View {
-    let list: InternalList
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(list.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            if list.memberCount > 0 {
-                RulyxCountPill(count: list.memberCount)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-}
-
 // MARK: - RulyxFilterChip
 
 /// Capsule filter chip shared by the relationship screens and the list-member section:
@@ -129,9 +105,6 @@ struct RulyxFilterChip: View {
                 memberCount: 121,
                 kind: .moderation
             )
-        )
-        InternalListRowView(
-            list: InternalList(name: "Watchlist", color: .blue)
         )
     }
 }

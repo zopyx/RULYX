@@ -22,7 +22,6 @@ struct CustomSearchView: View {
     @State private var hasAppeared = false
     @FocusState private var searchFocused: Bool
     @EnvironmentObject private var localizationManager: LocalizationManager
-    @EnvironmentObject private var internalListStore: InternalListStore
     @StateObject private var likerActions = PostLikerActionsManager()
 
     // MARK: - Body
@@ -67,7 +66,7 @@ struct CustomSearchView: View {
             .task {
                 guard let account = accountStore.activeAccount,
                       let appPassword = accountStore.appPassword(for: account) else { return }
-                await likerActions.loadAvailableTargetLists(using: container.liveClient, internalListStore: internalListStore, account: account, appPassword: appPassword)
+                await likerActions.loadAvailableTargetLists(using: container.liveClient, account: account, appPassword: appPassword)
             }
             .postLikerActions(manager: likerActions)
     }
@@ -336,7 +335,7 @@ struct CustomSearchView: View {
     }
 
     private func postRowView(entry: RichFeedEntry, entries: [RichFeedEntry], isLoadingMore: Bool, hasMore: Bool, loadMore: @escaping () async -> Void) -> some View {
-        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient)
         return CustomSearchPostRow(
             entry: entry,
             entries: entries,
@@ -363,8 +362,7 @@ struct CustomSearchView: View {
                     fetchAccount: account,
                     fetchPassword: appPassword,
                     activeAccount: account,
-                    activePassword: appPassword,
-                    internalListStore: internalListStore
+                    activePassword: appPassword
                 )
             },
             onClassify: { likerActions.postToClassify = entry },

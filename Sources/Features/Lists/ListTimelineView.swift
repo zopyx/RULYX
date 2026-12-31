@@ -11,7 +11,6 @@ struct ListTimelineView: View {
     @State private var viewModel: ListTimelineViewModel
     @EnvironmentObject var accountStore: AccountStore
     @EnvironmentObject var container: BlueskyServiceContainerWrapper
-    @EnvironmentObject private var internalListStore: InternalListStore
     @EnvironmentObject private var localizationManager: LocalizationManager
 
     @State private var navigationPath = NavigationPath()
@@ -227,7 +226,7 @@ struct ListTimelineView: View {
         .task {
             guard let account = accountStore.activeAccount,
                   let appPassword = accountStore.appPassword(for: account) else { return }
-            await likerActions.loadAvailableTargetLists(using: container.liveClient, internalListStore: internalListStore, account: account, appPassword: appPassword)
+            await likerActions.loadAvailableTargetLists(using: container.liveClient, account: account, appPassword: appPassword)
         }
         .postLikerActions(manager: likerActions)
         .task(id: viewModel.entries.count) {
@@ -333,7 +332,7 @@ struct ListTimelineView: View {
     // MARK: - Post row
 
     private func postRowView(for entry: RichFeedEntry) -> some View {
-        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore)
+        let authorCB = makeAuthorCallbacks(author: entry.post.author, accountStore: accountStore, blueskyClient: container.liveClient)
         let immediateEdit = makeImmediateEditMenuState(
             post: entry.post,
             isOwnPost: isOwnPost(entry),
@@ -382,8 +381,7 @@ struct ListTimelineView: View {
                 likerActions.handleAddAllLikersToList(
                     postURI: entry.post.uri, list: list, using: container.liveClient,
                     fetchAccount: fetchAccount, fetchPassword: fetchPassword,
-                    activeAccount: activeAccount, activePassword: activePassword,
-                    internalListStore: internalListStore
+                    activeAccount: activeAccount, activePassword: activePassword
                 )
             },
             onClassify: { likerActions.postToClassify = entry },

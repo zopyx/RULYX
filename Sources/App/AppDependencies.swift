@@ -55,7 +55,6 @@ final class AppDependencies: ObservableObject {
     let chatStore: ChatStore
     let pushNotificationCoordinator: PushNotificationCoordinator
     let httpRequestDebugStore: HTTPRequestDebugStore
-    let internalListStore: InternalListStore
     let aiService: LiveAIService
     let autoBlockBackService: AutoBlockBackService
     let serviceContainer: BlueskyServiceContainerWrapper
@@ -113,15 +112,13 @@ final class AppDependencies: ObservableObject {
         mutedWordsStore = MutedWordsStore()
         analyticsStore = AnalyticsStore()
         chatStore = ChatStore(chatService: ChatService(requestExecutor: requestExecutor, sessionService: sessionService))
-        internalListStore = InternalListStore()
         aiService = LiveAIService()
         autoBlockBackService = AutoBlockBackService(
             blocklistService: blueskyClient,
             profileService: blueskyClient,
             listService: blueskyClient,
             socialService: blueskyClient,
-            accountStore: accountStore,
-            internalListStore: internalListStore
+            accountStore: accountStore
         )
         pushNotificationCoordinator = PushNotificationCoordinator(
             pushService: BlueskyPushNotificationService(requestExecutor: requestExecutor, sessionService: sessionService),

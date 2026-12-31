@@ -26,7 +26,6 @@ struct SettingsView: View {
     @EnvironmentObject private var httpRequestDebugStore: HTTPRequestDebugStore
     @EnvironmentObject private var aiService: LiveAIService
     @EnvironmentObject private var accountStore: AccountStore
-    @EnvironmentObject private var internalListStore: InternalListStore
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
 
     /// Shared auth-failure state; its `reason` feeds the diagnostics report.
@@ -225,7 +224,6 @@ struct SettingsView: View {
                     .environmentObject(container)
                     .environmentObject(accountStore)
                     .environmentObject(workspaceStore)
-                    .environmentObject(internalListStore)
                     .environmentObject(localizationManager)
             }
 
@@ -397,7 +395,6 @@ struct SettingsView: View {
                         AutoBlockListPickerView()
                             .environmentObject(container)
                             .environmentObject(accountStore)
-                            .environmentObject(internalListStore)
                             .environmentObject(localizationManager)
                     } label: {
                         settingLabel(loc("settings.autoblock.lists"), icon: "list.bullet.clipboard", tint: .successGreen)
@@ -649,6 +646,5 @@ enum DiagnosticsReport {
         .environmentObject(HTTPRequestDebugStore.shared)
         .environmentObject(LiveAIService())
         .environmentObject(AccountStore(preview: true))
-        .environmentObject(InternalListStore())
         .environmentObject(ModerationWorkspaceStore(preview: true))
 }

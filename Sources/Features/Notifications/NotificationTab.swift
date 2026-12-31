@@ -13,7 +13,6 @@ struct NotificationTab: View {
     @EnvironmentObject private var workspaceStore: ModerationWorkspaceStore
     @EnvironmentObject private var mutedWordsStore: MutedWordsStore
     @EnvironmentObject private var analyticsStore: AnalyticsStore
-    @EnvironmentObject private var internalListStore: InternalListStore
     @State private var availableTargetLists: [BlueskyList] = []
     @State private var imagePreview: ImagePreviewCollection?
     @State private var videoPreviewURL: URL?
@@ -110,8 +109,8 @@ struct NotificationTab: View {
                             navigationPath.append(TimelineRoute.thread(postURI: uri))
                         }
                     },
-                    onBlockAuthor: makeAuthorCallbacks(author: entry.relatedPost?.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore).onBlock,
-                    onAddAuthorToList: makeAuthorCallbacks(author: entry.relatedPost?.author, accountStore: accountStore, blueskyClient: container.liveClient, internalListStore: internalListStore).onAddToList,
+                    onBlockAuthor: makeAuthorCallbacks(author: entry.relatedPost?.author, accountStore: accountStore, blueskyClient: container.liveClient).onBlock,
+                    onAddAuthorToList: makeAuthorCallbacks(author: entry.relatedPost?.author, accountStore: accountStore, blueskyClient: container.liveClient).onAddToList,
                     availableTargetLists: availableTargetLists,
                     onTapImage: { index in
                         let allImages = entry.relatedPost?.embed?.images ?? []
@@ -187,17 +186,6 @@ struct NotificationTab: View {
         } catch {
             AppLogger.moderation.error("Failed to load target lists: \(error.localizedDescription, privacy: .public)")
         }
-        let internalLists = internalListStore.lists.map { internalList in
-            BlueskyList(
-                id: "internal:\(internalList.id.uuidString)",
-                name: internalList.name,
-                description: "Internal",
-                memberCount: internalList.memberCount,
-                kind: .internal,
-                cid: nil
-            )
-        }
-        lists.append(contentsOf: internalLists)
         availableTargetLists = lists.sorted { lhs, rhs in
             if lhs.kind != rhs.kind {
                 return lhs.kind.sortOrder < rhs.kind.sortOrder
