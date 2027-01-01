@@ -49,10 +49,12 @@ struct NotificationRow: View {
 
             if let relatedPost {
                 relatedPostCard(relatedPost)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 38)
             }
         }
         .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(notification.isRead ? 0.7 : 1)
     }
 
