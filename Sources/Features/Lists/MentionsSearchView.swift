@@ -122,6 +122,14 @@ struct MentionsSearchView: View {
                         callbacks: entryCallbacks
                     )
                     .buttonStyle(.plain)
+                    .background {
+                        // Whole-row tap target like the Timeline: blank areas around the
+                        // content open the thread, while inner buttons, links, images and
+                        // the avatar keep their own handlers.
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectedPostURI = entry.post.uri }
+                    }
                     .postInfiniteScroll(
                         entry: entry,
                         entries: viewModel.entries,
@@ -153,16 +161,10 @@ struct MentionsSearchView: View {
             await refresh()
         }
         .pageTitle(Text(loc: "mentions.title"))
-        .sheet(item: $selectedPostURI) { uri in
-            NavigationStack {
-                ThreadView(postURI: uri, searchAccount: searchAccount)
-                    .environmentObject(accountStore)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ToolbarCloseButton()
-                        }
-                    }
-            }
+        .navigationDestination(item: $selectedPostURI) { uri in
+            ThreadView(postURI: uri, searchAccount: searchAccount)
+                .environmentObject(accountStore)
+                .environmentObject(container)
         }
         .fullScreenCover(item: $imagePreview) { preview in
             ImageCarouselView(urls: preview.urls, initialIndex: preview.initialIndex) {
