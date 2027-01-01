@@ -1661,11 +1661,24 @@ struct RelationshipsView: View {
 
     /// Orders actors newest-first: block records by their block date, followers/following by
     /// the account creation date (the age shown on each row). Undated entries sink to the bottom.
+    /// Also de-duplicates by DID (keeping the freshest block date) so streaming batches merged
+    /// into cached or previous results never show the same actor twice.
     private func sortedActors(_ list: [BlueskyActor]) -> [BlueskyActor] {
+        var byDID: [String: BlueskyActor] = [:]
+        for actor in list {
+            if let existing = byDID[actor.did] {
+                if (actor.blockedDate ?? .distantPast) > (existing.blockedDate ?? .distantPast) {
+                    byDID[actor.did] = actor
+                }
+            } else {
+                byDID[actor.did] = actor
+            }
+        }
+        let unique = Array(byDID.values)
         if mode == .blocking || mode == .blockedBy {
-            list.sorted { ($0.blockedDate ?? .distantPast) > ($1.blockedDate ?? .distantPast) }
+            return unique.sorted { ($0.blockedDate ?? .distantPast) > ($1.blockedDate ?? .distantPast) }
         } else {
-            list.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+            return unique.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
         }
     }
 
@@ -1755,8 +1768,7 @@ struct RelationshipsView: View {
         guard !batch.isEmpty else {
             return
         }
-        actors.append(contentsOf: batch)
-        actors.sort { ($0.blockedDate ?? .distantPast) > ($1.blockedDate ?? .distantPast) }
+        actors = sortedActors(actors + batch)
         if isLoading {
             isLoading = false
         }

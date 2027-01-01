@@ -7,10 +7,18 @@ import UIKit
 /// Supports text, images (up to 10), GIFs (beta), video, alt text, reply controls
 /// (who can reply), and thread-gate rules.
 struct ComposePostView: View {
-    @Bindable var viewModel: ComposePostViewModel
+    /// Own the view model as @State so parent re-renders (e.g. periodic feed
+    /// refreshes handing in a freshly constructed ComposePostViewModel) cannot
+    /// replace the instance and wipe the text, images and alt text the user is
+    /// editing.
+    @State private var viewModel: ComposePostViewModel
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var localizationManager: LocalizationManager
+
+    init(viewModel: ComposePostViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
 
     // MARK: - Body
 
